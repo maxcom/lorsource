@@ -144,64 +144,15 @@ All users in the test database have password `passwd`:
   are in place in a build without tests (`-DskipTests`) as well.
 - The directories the dev server writes to (`target/uploads/{gallery,images,gallery/preview,photos}` for `upload.path`)
   are created by `maven-antrun-plugin` at `process-resources`; the application never creates them itself.
-- Markup editors (`.markup-tabs` in the topic, comment, profile and group forms) are split in two:
-  - `markup-editor.js` (global `MarkupEditor`) is the logic: commands for Markdown and LORCODE, finding markup that is
-    already there, editing the textarea. It must not touch the DOM at load time — that is what keeps it loadable in Node
-    for the JS tests.
-  - `add-form.js` builds the UI on top of it (preview tabs `initPreviewTabs`, toolbar `initMarkupToolbar`); styles live
-    in `sass/_form.scss`.
-  - Enter in a list item continues the list, and a second Enter on the empty item leaves it — a LORCODE list gets its
-    closing `[/list]`. Inside code blocks Enter is left to the browser. The logic is `editor.newline()` in
-    `markup-editor.js`, the key handlers live in `initMarkupToolbar`. Shift+Enter stays a plain line break, and a
-    `beforeinput` handler covers mobile keyboards that do not report Enter in `keydown`.
-  Pages load both files with a single call — `$script(['/js/markup-editor.js?<lor:assetVersion/>',
-  '/js/add-form.js?<lor:assetVersion/>'], 'markup-editor')` — which fetches them in parallel; they execute in
-  either order. `$script.ready('markup-editor')` fires once both have executed, and only code running inside it may
-  touch `MarkupEditor`: `initPreviewTabs` waits for it itself, so it is safe to call from anywhere (including a
-  DOM-ready callback, which does *not* wait for the second file). A page that needs code after loading uses
-  `$script.ready('markup-editor', function () {...})`. `markup-editor-loading.test.js` checks that every page
-  registers the name — without it `initPreviewTabs` would never run.
-- The reply field of the inline comment form (`#commentForm` inside `.comment-form-inline` on the topic page) is sized by
-  CSS alone (`sass/_form.scss`): 5 lines by default (`min-height`), it grows with the text (`field-sizing: content`) up
-  to the window (`max-height`) and then scrolls; in browsers without `field-sizing` it stays 5 lines. The resize handle
-  is kept but height-only (`resize: vertical` on `#commentForm`/`#messageForm` textareas in `sass/_base.scss` — width
-  must not be user-changeable): a drag sets an inline height, and the field stops following the text until the page is
-  reloaded. 5 lines is a plain `em` value over an explicit `line-height`.
-- The autoscroll of the inline comment form (`revealInlineForm` in `add-form.js`) measures the *visible* viewport
-  (`window.visualViewport`, falling back to `innerHeight`) and keeps recalculating while the on-screen keyboard
-  opens: the keyboard appears only after `focus()`, and iOS Safari and Android Chrome ≥ 108 shrink
-  `visualViewport` but not `innerHeight`. Every recalculation re-measures the form, which keeps growing after it opens
-  (toolbar, captcha, reply field). The placement (`inlineFormScrollTarget`): a form that fits is shown whole with a
-  32 px gap under it; a form that does not fit but whose reply field and everything below it (hints, captcha, buttons)
-  do fit shows those above the gap and cuts the tabs at the top; only when even that does not fit is the field alone
-  guaranteed.
-- The browser also scrolls the page to the focused field itself when the keyboard opens, racing our scroll; on iOS
-  Safari the result depended on where the form was on the screen. On touch devices (`(pointer: coarse)`) the reply
-  field therefore has to be out of the keyboard's way before `focus()` (`inlineFormBeforeKeyboardTarget`): the
-  keyboard is expected to take the share of the viewport learned from its last opening (`sessionStorage`
-  `lor.keyboardShare`; a share under 15 % is browser chrome, not a keyboard) or half of it. When the whole form fits
-  above that edge, it is put right above it — the place it keeps after the keyboard has opened, on a tablet in
-  portrait the middle of the screen rather than its top. When only the field fits above the edge, the form is left
-  alone unless the field would end up under the keyboard, and only then is it moved to the top. The move starts
-  before `focus()` as an ease-out animation (`easeOutCubic`) lasting 250–350 ms (`preKeyboardScrollDuration`): long
-  enough to get the field out of the keyboard's way within 80 ms, stretched further for smoothness at 60 Hz. As long
-  as the viewport has the height it had at opening — the keyboard has not opened yet, or has been dismissed again —
-  the form is only kept out of the keyboard's way; a dismissed keyboard does not move it back. Once the viewport has
-  changed, the page scroll is followed as well (`watchPageScroll`): a scroll that has settled is answered with a
-  recalculation; while someone else is scrolling — the browser, `isForeignScroll` — our animation is stopped and
-  none is started; a scroll by the user (`touchmove`, `wheel`) stops the following.
-- The maths and the watching are top-level functions (`visibleViewportRect`, `inlineFormScrollTarget`,
-  `inlineFormScrollTop`, `inlineFormBeforeKeyboardTarget`, `preKeyboardScrollDuration`, `keyboardShareOf`,
-  `knownKeyboardShare`, `rememberKeyboardShare`, `isForeignScroll`, `watchViewportResize`, `watchPageScroll`) covered by
-  `src/test/js/inline-form-scroll.test.js`; only the DOM measurements and the jQuery calls are left in
-  `revealInlineForm` itself. Desktop Chrome cannot emulate the on-screen keyboard: the touch flow is checked there by
-  stubbing `visualViewport` (`height`, `pageTop`) and dispatching synthetic `resize`/`scroll` events; how iOS Safari and
-  Android Chrome really scroll on focus has to be verified on a device.
 - Node.js is downloaded by the build solely to run the JS tests (see Running Tests); there is no `package.json`.
-- The editor logic is covered by the JS tests; layout and DOM behaviour have no automated tests — verify those in a
-  browser against the dev server.
 - Committed pre-built artifacts: `js/highlight.min.js` (rebuild via `./build-hljs <path-to-highlight.js-checkout>`),
   `js/script.min.js`.
+- Markup editors (`.markup-tabs` in the topic, comment, profile and group forms) are split in two: `markup-editor.js`
+  (global `MarkupEditor`) is the logic — commands for Markdown and LORCODE, editing the textarea; it must not touch the
+  DOM at load time, which keeps it loadable in Node. `add-form.js` builds the UI on top of it (toolbar
+  `initMarkupToolbar`, preview tabs `initPreviewTabs`) and the inline comment form of the topic page; styles live in
+  `sass/_form.scss`. Loading order, Enter in lists, the autoscroll and on-screen keyboard handling of the inline form,
+  and what the JS tests cover are described in `doc/markup-editor.md` — read it before changing these files.
 
 ### Ops Scripts (production)
 
@@ -272,6 +223,7 @@ src/
 │   ├── js/                         # JS tests (node:test): markup-editor.js and its loading
 │   └── resources/                  # test Spring configs (common.xml, database.xml), log4j2-test.xml
 sql/                                # liquibase (main.xml, updates/) + demo.db
+doc/                                # docs: data retention rules, markup editor and inline comment form
 .devcontainer/                      # Docker Compose dev environment + init-db.sh
 ```
 
@@ -283,4 +235,5 @@ sql/                                # liquibase (main.xml, updates/) + demo.db
 ## To LLM
 
 Update this file if the changes you have done are worth updating here. The intent of this file is to give you a rough
-idea of the project, from where you can explore further, if needed.
+idea of the project, from where you can explore further, if needed. Implementation details do not belong here: the
+markup editor and the inline comment form are described in `doc/markup-editor.md` — update that document instead.
