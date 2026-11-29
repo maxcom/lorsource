@@ -541,9 +541,11 @@ const INLINE_FORM_FIELD_GAP = 16;
  *
  * Форма помещается целиком — прижимаем её низ к видимому низу, оставив под ней INLINE_FORM_BOTTOM_GAP:
  * видны и капча, и кнопки. Если места с отступом не хватает, отступ уступает — форма видна целиком,
- * но уже без него. Не помещается (планшет с экранной клавиатурой, телефон) — важнее курсор:
- * поле ответа должно быть видно целиком, а если и оно не влезает — его верх ставится к видимому верху.
- * Верх формы при этом остаётся в кадре, насколько это возможно.
+ * но уже без него. Не помещается — уступает верх формы: если полю с подсказками, капчей и кнопками места
+ * хватает, они видны целиком над тем же отступом, а вкладки с тулбаром срезаются. Не помещается и это
+ * (поле разрослось из-за цитаты) — важнее курсор: поле ответа должно быть видно целиком, а если и оно
+ * не влезает — его верх ставится к видимому верху. Верх формы при этом остаётся в кадре, насколько это
+ * возможно.
  *
  * Возвращает верх видимой части после прокрутки либо null, если прокручивать не нужно.
  */
@@ -556,6 +558,14 @@ function inlineFormScrollTarget(form, visible) {
       return null;
     }
     return Math.min(formBottom + INLINE_FORM_BOTTOM_GAP - visibleHeight, form.top);
+  }
+
+  const fieldAndRest = formBottom - form.msgTop;
+  if (fieldAndRest + INLINE_FORM_BOTTOM_GAP <= visibleHeight) {
+    if (form.msgTop >= visible.top && formBottom + INLINE_FORM_BOTTOM_GAP <= visible.bottom) {
+      return null;
+    }
+    return formBottom + INLINE_FORM_BOTTOM_GAP - visibleHeight;
   }
 
   if (form.msgTop >= visible.top && form.msgBottom + INLINE_FORM_FIELD_GAP <= visible.bottom) {
@@ -584,15 +594,45 @@ function inlineFormScrollTop(visibleTop, visible, scrollTop) {
  * часть окна. Иначе форму не трогаем: пересчёт по ходу открытия клавиатуры (inlineFormScrollTarget) сдвинет
  * её, только если понадобится.
  *
+ * Исключение — когда над клавиатурой помещается вся форма: её место известно заранее, вплотную над
+ * клавиатурой (правило то же, что и после её открытия), и форма сразу ставится туда — после открытия
+ * клавиатуры она уже не двигается.
+ *
  * Возвращает верх видимой части после прокрутки либо null, если прокручивать не нужно.
  */
 function inlineFormBeforeKeyboardTarget(form, visible, keyboardShare) {
-  const keyboardTop = visible.top + (visible.bottom - visible.top) * (1 - keyboardShare);
+  const keyboardTop = expectedKeyboardTop(visible, keyboardShare);
+
+  if (form.height + INLINE_FORM_BOTTOM_GAP <= keyboardTop - visible.top) {
+    return inlineFormScrollTarget(form, {top: visible.top, bottom: keyboardTop});
+  }
+
   if (form.msgBottom + INLINE_FORM_FIELD_GAP <= keyboardTop) {
     return null;
   }
 
   return form.top === visible.top ? null : form.top;
+}
+
+// где окажется верх экранной клавиатуры (в координатах документа), если она займёт keyboardShare окна
+function expectedKeyboardTop(visible, keyboardShare) {
+  return visible.top + (visible.bottom - visible.top) * (1 - keyboardShare);
+}
+
+/*
+ * Сколько длится прокрутка, выводящая поле ответа из-под будущей клавиатуры (easeOutCubic). Из всего пути
+ * distance поле уходит из-под неё за escape px, и это должно случиться за KEYBOARD_ESCAPE_TIME: дальше
+ * клавиатура открывается, и браузер может прокрутить страницу сам. При easeOutCubic долю пути p проходят
+ * за долю времени 1 − ∛(1 − p); если поле успевает и при более медленной прокрутке, она растягивается —
+ * на 60 Гц быстрая выглядит прыжком. Границы: короче PRE_KEYBOARD_SCROLL_DURATION — прыжок, длиннее
+ * MAX_PRE_KEYBOARD_SCROLL_DURATION — поле уходит слишком поздно.
+ */
+function preKeyboardScrollDuration(distance, escape) {
+  const part = Math.min(Math.max(escape / distance, 0), 1);
+  const timeToEscape = part === 0 ? 0 : 1 - Math.cbrt(1 - part);
+  const duration = timeToEscape === 0 ? Infinity : KEYBOARD_ESCAPE_TIME / timeToEscape;
+
+  return Math.min(Math.max(duration, PRE_KEYBOARD_SCROLL_DURATION), MAX_PRE_KEYBOARD_SCROLL_DURATION);
 }
 
 // доля окна, которую займёт экранная клавиатура, пока она не открывалась ни разу в этой вкладке:
@@ -639,10 +679,13 @@ const KEYBOARD_OPEN_TIMEOUT = 3000;
 const KEYBOARD_SETTLE_TIMEOUT = 250;
 // паузу после последнего события прокрутки, чтобы считать прокрутку законченной (мс)
 const KEYBOARD_SCROLL_SETTLE_TIMEOUT = 100;
-// сколько длится прокрутка к форме и сколько — та, что выводит поле из-под будущей клавиатуры
-// до её открытия (мс)
+// сколько длится прокрутка к форме (мс)
 const FORM_SCROLL_DURATION = 300;
+// границы для preKeyboardScrollDuration (мс)
 const PRE_KEYBOARD_SCROLL_DURATION = 250;
+const MAX_PRE_KEYBOARD_SCROLL_DURATION = 350;
+// за какое время после начала прокрутки до клавиатуры поле ответа должно уйти из-под неё (мс)
+const KEYBOARD_ESCAPE_TIME = 80;
 // насколько прокрутка может отличаться от рассчитанной, чтобы считать форму стоящей на месте (px):
 // браузер округляет дробную позицию
 const SCROLL_TOLERANCE = 1;
@@ -1041,8 +1084,9 @@ $script.ready('jquery', function() {
        *
        * На устройстве с экранной клавиатурой (основное управление — касание) поле ответа должно уйти
        * из-под будущей клавиатуры до focus(): иначе страницу к нему прокручивает браузер. Нужная для этого
-       * прокрутка (inlineFormBeforeKeyboardTarget) начинается до focus() и идёт быстро, с разгоном
-       * в начале (easeOutCubic), чтобы к открытию клавиатуры поле уже было видно. Пока у окна та же высота,
+       * прокрутка (inlineFormBeforeKeyboardTarget) начинается до focus() и идёт с разгоном в начале
+       * (easeOutCubic), чтобы к открытию клавиатуры поле уже было видно; её длительность подбирает
+       * preKeyboardScrollDuration. Пока у окна та же высота,
        * что при открытии формы (клавиатура ещё не открылась или уже закрыта), форму лишь держат вне пути
        * клавиатуры; когда окно сжалось, её ставят по расчёту inlineFormScrollTarget. Прокрутку страницы за
        * формой сопровождает watchPageScroll.
@@ -1066,6 +1110,7 @@ $script.ready('jquery', function() {
         let yielding = false;
         let maxShare = 0;
 
+        // escape — сколько из пути до нового scrollTop выводит поле ответа из-под будущей клавиатуры
         const formScrollTop = () => {
           const visible = visibleViewportRect(window);
           const share = touchDevice ? keyboardShareOf(visibleHeightAtOpen, visible.bottom - visible.top) : null;
@@ -1087,11 +1132,25 @@ $script.ready('jquery', function() {
           };
 
           const keyboardPending = touchDevice && visible.bottom - visible.top === visibleHeightAtOpen;
-          const visibleTop = keyboardPending
-            ? inlineFormBeforeKeyboardTarget(form, visible, knownKeyboardShare(storage))
-            : inlineFormScrollTarget(form, visible);
+          if (!keyboardPending) {
+            const visibleTop = inlineFormScrollTarget(form, visible);
 
-          return visibleTop === null ? null : inlineFormScrollTop(visibleTop, visible, win.scrollTop());
+            return visibleTop === null
+              ? null
+              : {scrollTop: inlineFormScrollTop(visibleTop, visible, win.scrollTop()), escape: 0};
+          }
+
+          const keyboardShare = knownKeyboardShare(storage);
+          const keyboardTop = expectedKeyboardTop(visible, keyboardShare);
+          const visibleTop = inlineFormBeforeKeyboardTarget(form, visible, keyboardShare);
+          if (visibleTop === null) {
+            return null;
+          }
+
+          return {
+            scrollTop: inlineFormScrollTop(visibleTop, visible, win.scrollTop()),
+            escape: Math.max(0, form.msgBottom + INLINE_FORM_FIELD_GAP - keyboardTop)
+          };
         };
 
         const scrollToForm = (beforeKeyboard) => {
@@ -1102,7 +1161,7 @@ $script.ready('jquery', function() {
           const target = formScrollTop();
 
           // пересчёт приходит и после нашей собственной прокрутки — тогда форма уже на месте
-          if (target === null || Math.abs(win.scrollTop() - target) <= SCROLL_TOLERANCE) {
+          if (target === null || Math.abs(win.scrollTop() - target.scrollTop) <= SCROLL_TOLERANCE) {
             return;
           }
 
@@ -1110,8 +1169,10 @@ $script.ready('jquery', function() {
           page.stop(true);
           written = win.scrollTop();
           animating = true;
-          page.animate({scrollTop: target}, {
-            duration: beforeKeyboard ? PRE_KEYBOARD_SCROLL_DURATION : FORM_SCROLL_DURATION,
+          page.animate({scrollTop: target.scrollTop}, {
+            duration: beforeKeyboard
+              ? preKeyboardScrollDuration(target.scrollTop - written, target.escape)
+              : FORM_SCROLL_DURATION,
             easing: beforeKeyboard ? 'easeOutCubic' : 'swing',
             step: function (now) {
               // html и body анимируются порознь: запомнить надо запись того, кто прокручивает страницу

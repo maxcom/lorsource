@@ -29,13 +29,13 @@ const addFormSource = fs.readFileSync(path.join(__dirname, '../../main/webapp/js
 // переданы параметрами
 const addForm = new Function('window', '$script', '$', addFormSource
     + '\nreturn {visibleViewportRect, inlineFormScrollTarget, inlineFormScrollTop, inlineFormBeforeKeyboardTarget,'
-    + ' keyboardShareOf, knownKeyboardShare, rememberKeyboardShare, isForeignScroll, watchViewportResize,'
-    + ' watchPageScroll};')(
+    + ' preKeyboardScrollDuration, keyboardShareOf, knownKeyboardShare, rememberKeyboardShare, isForeignScroll,'
+    + ' watchViewportResize, watchPageScroll};')(
   {}, {ready() {}}, () => {});
 const {
   visibleViewportRect, inlineFormScrollTarget, inlineFormScrollTop, inlineFormBeforeKeyboardTarget,
-  keyboardShareOf, knownKeyboardShare, rememberKeyboardShare, isForeignScroll, watchViewportResize,
-  watchPageScroll
+  preKeyboardScrollDuration, keyboardShareOf, knownKeyboardShare, rememberKeyboardShare, isForeignScroll,
+  watchViewportResize, watchPageScroll
 } = addForm;
 
 // Планшет в горизонтальной ориентации: окно 800px, с экранной клавиатурой видно верхние 450px
@@ -115,6 +115,15 @@ describe('куда прокрутить форму ответа', () => {
     assert.equal(inlineFormScrollTarget(shortForm, visibleRect(400, 330)), 1000);
   });
 
+  test('форма не помещается, но поле с кнопками помещаются — они целиком над клавиатурой, верх срезан', () => {
+    // телефон: видно 411px, форма 420px. От поля (1050) до низа формы 370px — с отступом влезает
+    assert.equal(inlineFormScrollTarget(replyForm(1000, 420), visibleRect(1000, 411)), 1041);
+  });
+
+  test('поле с кнопками уже над клавиатурой — прокручивать не нужно', () => {
+    assert.equal(inlineFormScrollTarget(replyForm(1000, 420), visibleRect(1041, 411)), null);
+  });
+
   test('форма не помещается: верх формы на 16px ниже видимого верха, поле видно целиком', () => {
     assert.equal(inlineFormScrollTarget(replyForm(1000, 500), visibleRect(400, VISIBLE_WITH_KEYBOARD)), 984);
   });
@@ -169,8 +178,8 @@ describe('до открытия клавиатуры', () => {
   // клавиатура займёт половину окна: её верх — в 400px от видимого верха
   const half = 0.5;
 
-  test('полю достаётся места над клавиатурой — форму не трогаем', () => {
-    // поле 250..362, до верха клавиатуры остаётся ещё 38px
+  test('полю достаётся места над клавиатурой, а всей форме нет — форму не трогаем', () => {
+    // поле 250..362, до верха клавиатуры остаётся ещё 38px; доведётся, когда клавиатура откроется
     assert.equal(inlineFormBeforeKeyboardTarget(replyForm(200), visibleRect(0, WINDOW_HEIGHT), half), null);
   });
 
@@ -179,13 +188,46 @@ describe('до открытия клавиатуры', () => {
     assert.equal(inlineFormBeforeKeyboardTarget(replyForm(300), visibleRect(0, WINDOW_HEIGHT), half), 300);
   });
 
-  test('та же форма там, где клавиатура занимает треть окна, — места хватает', () => {
-    assert.equal(inlineFormBeforeKeyboardTarget(replyForm(300), visibleRect(0, WINDOW_HEIGHT), 1 / 3), null);
+  test('планшет в вертикали: форма внизу экрана переезжает только до клавиатуры', () => {
+    // окно 1180px, клавиатура займёт 30%: верх на 826px. Прокрутка на 340 ставит форму 800..1134 в 460..794 —
+    // низ на 32px выше клавиатуры
+    assert.equal(inlineFormBeforeKeyboardTarget(replyForm(800, 334), visibleRect(0, 1180), 0.3), 340);
+  });
+
+  test('та же форма уже над клавиатурой — не трогаем', () => {
+    // форма 150..484, с отступом 516 <= 826
+    assert.equal(inlineFormBeforeKeyboardTarget(replyForm(150, 334), visibleRect(0, 1180), 0.3), null);
+  });
+
+  test('телефон: над клавиатурой вся форма не помещается — верхом к верху', () => {
+    // окно 750px, клавиатура 47%: верх на 397px. Форма 600..990 с отступом 1022px — не влезает, поле тоже
+    assert.equal(inlineFormBeforeKeyboardTarget(replyForm(600, 390), visibleRect(0, 750), 0.47), 600);
   });
 
   test('форма уже верхом у видимого верха — прокручивать не нужно', () => {
     // окно в 200px: верх клавиатуры на 500px, поле 450..562 — под ним
     assert.equal(inlineFormBeforeKeyboardTarget(replyForm(400, 500), visibleRect(400, 200), half), null);
+  });
+});
+
+describe('сколько длится прокрутка до клавиатуры', () => {
+  // easeOutCubic: долю пути part проходят за долю времени 1 − ∛(1 − part)
+  const timeFor = (part) => 1 - Math.cbrt(1 - part);
+
+  test('подбирается так, чтобы поле ушло из-под клавиатуры за 80 мс — остаток пути медленнее', () => {
+    const duration = preKeyboardScrollDuration(300, 180); // 60% пути выводят поле из-под клавиатуры
+
+    assert.ok(Math.abs(duration - 304) < 1, `длительность ${duration}`);
+    assert.ok(Math.abs(timeFor(0.6) * duration - 80) < 0.5, 'поле уйдёт не за 80 мс');
+  });
+
+  test('дольше 350 мс не растягивается', () => {
+    assert.equal(preKeyboardScrollDuration(460, 166), 350); // хватило бы и 577 мс
+    assert.equal(preKeyboardScrollDuration(300, 0), 350); // поле и так вне опасности
+  });
+
+  test('короче 250 мс не делает, даже если полю далеко до безопасного места', () => {
+    assert.equal(preKeyboardScrollDuration(580, 427), 250); // по расчёту вышло бы 223
   });
 });
 
