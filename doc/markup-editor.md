@@ -62,7 +62,11 @@ the keyboard appears only after `focus()`, and iOS Safari and Android Chrome ≥
 `innerHeight`. Every recalculation re-measures the form, which keeps growing after it opens (toolbar, captcha, reply
 field). The placement (`inlineFormScrollTarget`): a form that fits is shown whole with a 32 px gap under it; a form
 that does not fit but whose reply field and everything below it (hints, captcha, buttons) do fit shows those above the
-gap and cuts the tabs at the top; only when even that does not fit is the field alone guaranteed.
+gap and cuts the tabs at the top; only when even that does not fit is the field alone guaranteed. Once the keyboard has
+opened — the viewport is no longer as tall as when the form opened — the gap is not pursued (`gap` is 0): on iOS the top
+of the visible viewport is then the top of the screen, under the status bar, and the gap used to drag a form that was
+already whole under the status bar with a second scroll. A whole form now stays where the pre-keyboard scroll put it; a
+form cut by the keyboard is scrolled by exactly the cut.
 
 ### On-screen keyboard
 

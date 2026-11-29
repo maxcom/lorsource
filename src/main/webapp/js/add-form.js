@@ -535,37 +535,41 @@ const INLINE_FORM_BOTTOM_GAP = 32;
 const INLINE_FORM_FIELD_GAP = 16;
 
 /*
- * Куда прокрутить страницу, чтобы открытая форма ответа оказалась в видимой части окна visible.
- * Обе заданы в координатах документа: окно — верхом и низом, форма — верхом top, высотой height
- * и границами поля ответа msgTop..msgBottom.
+ * Куда прокрутить страницу, чтобы открытая форма ответа оказалась в видимой части окна visible,
+ * оставив под ней отступ gap. Обе заданы в координатах документа: окно — верхом и низом, форма — верхом
+ * top, высотой height и границами поля ответа msgTop..msgBottom.
  *
- * Форма помещается целиком — прижимаем её низ к видимому низу, оставив под ней INLINE_FORM_BOTTOM_GAP:
- * видны и капча, и кнопки. Если места с отступом не хватает, отступ уступает — форма видна целиком,
- * но уже без него. Не помещается — уступает верх формы: если полю с подсказками, капчей и кнопками места
- * хватает, они видны целиком над тем же отступом, а вкладки с тулбаром срезаются. Не помещается и это
+ * Форма помещается целиком — прижимаем её низ к видимому низу, оставив под ней отступ: видны и капча,
+ * и кнопки. Если места с отступом не хватает, отступ уступает — форма видна целиком, но уже без него.
+ * Не помещается — уступает верх формы: если полю с подсказками, капчей и кнопками места хватает, они
+ * видны целиком над тем же отступом, а вкладки с тулбаром срезаются. Не помещается и это
  * (поле разрослось из-за цитаты) — важнее курсор: поле ответа должно быть видно целиком, а если и оно
  * не влезает — его верх ставится к видимому верху. Верх формы при этом остаётся в кадре, насколько это
  * возможно.
  *
+ * С открытой экранной клавиатурой отступ не нужен (gap 0, см. revealInlineForm): на iOS верх видимой части —
+ * тогда верх экрана под статус-баром, и погоня за отступом заталкивает туда форму, которая и так видна
+ * целиком.
+ *
  * Возвращает верх видимой части после прокрутки либо null, если прокручивать не нужно.
  */
-function inlineFormScrollTarget(form, visible) {
+function inlineFormScrollTarget(form, visible, gap = INLINE_FORM_BOTTOM_GAP) {
   const visibleHeight = visible.bottom - visible.top;
   const formBottom = form.top + form.height;
 
   if (form.height <= visibleHeight) {
-    if (form.top >= visible.top && formBottom + INLINE_FORM_BOTTOM_GAP <= visible.bottom) {
+    if (form.top >= visible.top && formBottom + gap <= visible.bottom) {
       return null;
     }
-    return Math.min(formBottom + INLINE_FORM_BOTTOM_GAP - visibleHeight, form.top);
+    return Math.min(formBottom + gap - visibleHeight, form.top);
   }
 
   const fieldAndRest = formBottom - form.msgTop;
-  if (fieldAndRest + INLINE_FORM_BOTTOM_GAP <= visibleHeight) {
-    if (form.msgTop >= visible.top && formBottom + INLINE_FORM_BOTTOM_GAP <= visible.bottom) {
+  if (fieldAndRest + gap <= visibleHeight) {
+    if (form.msgTop >= visible.top && formBottom + gap <= visible.bottom) {
       return null;
     }
-    return formBottom + INLINE_FORM_BOTTOM_GAP - visibleHeight;
+    return formBottom + gap - visibleHeight;
   }
 
   if (form.msgTop >= visible.top && form.msgBottom + INLINE_FORM_FIELD_GAP <= visible.bottom) {
@@ -1133,7 +1137,7 @@ $script.ready('jquery', function() {
 
           const keyboardPending = touchDevice && visible.bottom - visible.top === visibleHeightAtOpen;
           if (!keyboardPending) {
-            const visibleTop = inlineFormScrollTarget(form, visible);
+            const visibleTop = inlineFormScrollTarget(form, visible, touchDevice ? 0 : INLINE_FORM_BOTTOM_GAP);
 
             return visibleTop === null
               ? null

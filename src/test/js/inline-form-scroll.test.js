@@ -146,6 +146,21 @@ describe('куда прокрутить форму ответа', () => {
   test('форма не помещается, но поле и так видно — прокручивать не нужно', () => {
     assert.equal(inlineFormScrollTarget(replyForm(1000, 500), visibleRect(1000, VISIBLE_WITH_KEYBOARD)), null);
   });
+
+  test('клавиатура открылась: форма видна целиком, но без отступа — прокручивать не нужно', () => {
+    // iPhone с клавиатурой: видно [100..720], форма [300..700] — целиком, но отступу в 32px места нет
+    assert.equal(inlineFormScrollTarget(replyForm(300), visibleRect(100, 620), 0), null);
+    // с отступом видимый верх — 112 = 700 + 32 − 620: низ формы с отступом у видимого низа
+    assert.equal(inlineFormScrollTarget(replyForm(300), visibleRect(100, 620)), 112);
+  });
+
+  test('клавиатура открылась: форма срезана снизу — прокручивается ровно на срез, низ у видимого низа', () => {
+    assert.equal(inlineFormScrollTarget(replyForm(600), visibleRect(100, 620), 0), 380);
+  });
+
+  test('клавиатура открылась: полю с кнопками места не хватает — вкладки срезаны на отступ меньше', () => {
+    assert.equal(inlineFormScrollTarget(replyForm(1000, 420), visibleRect(1000, 411), 0), 1009);
+  });
 });
 
 describe('от верха видимой части к прокрутке', () => {
