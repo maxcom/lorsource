@@ -16,6 +16,7 @@
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
 <%@ taglib tagdir="/WEB-INF/tags" prefix="lor" %>
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%--@elvariable id="template" type="ru.org.linux.site.Template"--%>
 <%--@elvariable id="currentUser" type="ru.org.linux.user.User"--%>
 
@@ -46,6 +47,9 @@ $script.ready('jquery', function() {
   <a href="/people/${currentUser.nick}/edit" class="btn btn-default">Редактировать профиль</a>
   <c:if test="${canLoadUserpic}">
     <a class="btn btn-default" href="/addphoto.jsp">Добавить фотографию</a>
+  </c:if>
+  <c:if test="${not canLoadUserpic}">
+    <a class="btn btn-default disabled" title="${fn:escapeXml(canLoadUserpicReason)}"><i class="icon-lock"></i> Добавить фотографию</a>
   </c:if>
   <a href="/people/${currentUser.nick}/settings" class="btn btn-selected">Настройки</a>
 </nav>
@@ -165,9 +169,6 @@ $script.ready('jquery', function() {
 
 <h2>Другие настройки</h2>
 <ul>
-<c:if test="${canLoadUserpic}">
-  <li><a href="/addphoto.jsp">Добавить фотографию</a></li>
-</c:if>
 <li><a href="/people/${nick}/edit">Изменение регистрации</a></li>
 <li><a href="<c:url value="/user-filter"/>">Настройка фильтрации сообщений</a>
 <c:if test="${currentUser.maxScore >= 100 && !template.moderatorSession && !currentUser.administrator && !currentUser.frozen}">

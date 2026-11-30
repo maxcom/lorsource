@@ -77,7 +77,9 @@ class EditProfileController(
 
       val mv = new ModelAndView("edit-profile")
 
-      mv.getModel.put("canLoadUserpic", editProfileChecker.checkLoadUserpic.permitted)
+      val userpicCheck = editProfileChecker.checkLoadUserpic
+      mv.getModel.put("canLoadUserpic", userpicCheck.permitted)
+      mv.getModel.put("canLoadUserpicReason", userpicCheck.reason)
       val editProfileInfoCheck = editProfileChecker.checkEditProfileInfo
       
       mv.getModel.put("canEditInfo", editProfileInfoCheck.permitted)
@@ -177,7 +179,9 @@ class EditProfileController(
 
       val mv = new ModelAndView("edit-profile")
 
-      mv.getModel.put("canLoadUserpic", editProfileChecker.checkLoadUserpic.permitted)
+      val userpicCheck = editProfileChecker.checkLoadUserpic
+      mv.getModel.put("canLoadUserpic", userpicCheck.permitted)
+      mv.getModel.put("canLoadUserpicReason", userpicCheck.reason)
       val canEditProfileInfo = editProfileChecker.checkEditProfileInfo.permitted
 
       mv.getModel.put("canEditInfo", canEditProfileInfo)

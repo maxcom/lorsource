@@ -16,12 +16,14 @@ package ru.org.linux.user
 
 import munit.FunSuite
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
 import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
+import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
 
@@ -44,6 +46,10 @@ object EditProfileControllerWebTest:
   private val XSS_NAME_ESCAPED = "&lt;img src=x onerror=alert(1)&gt;"
   private val XSS_TOWN = "Город & '<b>town</b>"
   private val XSS_TOWN_ESCAPED = "Город &amp; &#39;&lt;b&gt;town&lt;/b&gt;"
+
+  // ниже порога EditProfileChecker.checkLoadUserpic
+  private val LowUserpicScore = 10
+  private val LowUserpicScoreReason = "низкий score < 45"
 
 @ContextHierarchy(Array(new ContextConfiguration(value = Array("classpath:database.xml")),
   new ContextConfiguration(classes = Array(classOf[SimpleIntegrationTestConfiguration]))))
@@ -69,6 +75,30 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
     userService.updateUser(user, JB_NAME, JB_URL, Some(JB_EMAIL), JB_TOWN, Some(JB_PASS), JB_INFO, MarkupType.Lorcode, "127.0.0.1")
     springDB.localTx { userDao.acceptNewEmail(user, JB_EMAIL) }
     springDB.localTx { userDao.unblock(user) }
+
+  private def setScore(user: User, score: Int): Unit =
+    springDB.run:
+      sql"UPDATE users SET score=$score WHERE id=${user.id}".update.apply()
+
+  private def fetchPage(auth: String, path: String*): Document =
+    val cr = basicRequest
+      .get(MainUrl.addPath(path))
+      .cookie(AuthCookie, auth)
+      .send(backend)
+
+    assertEquals(cr.code, StatusCode.Ok, "status code")
+
+    Jsoup.parse(cr.body.merge, cr.request.uri.toString())
+
+  private def assertLockedUserpicButton(doc: Document, label: String): Unit =
+    val locked = doc.select("a.btn.disabled")
+
+    assertEquals(1, locked.size, "exactly one locked button")
+    assertEquals(label, locked.first.text, "button label")
+    assertEquals(LowUserpicScoreReason, locked.first.attr("title"), "popover reason")
+    assertEquals(1, locked.select("i.icon-lock").size, "lock icon")
+    assertEquals("", locked.first.attr("href"), "locked button has no href")
+    assert(doc.select("a[href=/addphoto.jsp], form[action=addphoto.jsp]").isEmpty, "addphoto must not be reachable")
 
   override def beforeEach(context: BeforeEach): Unit =
     rescueMaxcom()
@@ -339,6 +369,28 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
       doc.select("label.error[for=name]").text.trim, "error message")
 
     assertEquals(MAXCOM_NAME, userDao.getUser(userDao.findUserId("maxcom")).getName, "name unchanged in DB")
+
+  test("Кнопка загрузки userpic заблокирована и показывает причину при низком score"):
+    val jb = userDao.getUser(userDao.findUserId("JB"))
+    val originalScore = jb.getScore
+
+    setScore(jb, LowUserpicScore)
+
+    try
+      val auth = doLogin("JB", JB_PASS)
+
+      val editPage = fetchPage(auth, "people", "JB", "edit")
+      assertLockedUserpicButton(editPage, "Добавить фотографию")
+
+      val settingsPage = fetchPage(auth, "people", "JB", "settings")
+      assertLockedUserpicButton(settingsPage, "Добавить фотографию")
+
+      val profilePage = fetchPage(auth, "people", "JB", "profile")
+      assertLockedUserpicButton(profilePage, "Изменить")
+    finally
+      setScore(jb, originalScore)
+      // getUser перечитывает из БД и обновляет idToUserCache — иначе другие тесты увидят JB с низким score
+      userService.getUser("JB")
 
   private def getAuthCookie(cr: Response[?]): String =
     cr.unsafeCookies.find(_.name == AuthCookie).map(_.value).orNull

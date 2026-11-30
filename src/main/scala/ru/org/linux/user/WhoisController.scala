@@ -143,7 +143,9 @@ class WhoisController(userStatisticsService: UserStatisticsService, userDao: Use
     if (viewByOwner) {
       currentUserOpt.opt.foreach { implicit authorized =>
         mv.getModel.put("hasRemarks", remarkDao.hasRemarks(user))
-        mv.getModel.put("canLoadUserpic", editProfileChecker.checkLoadUserpic.permitted)
+        val userpicCheck = editProfileChecker.checkLoadUserpic
+        mv.getModel.put("canLoadUserpic", userpicCheck.permitted)
+        mv.getModel.put("canLoadUserpicReason", userpicCheck.reason)
       }
     }
 

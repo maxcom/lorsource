@@ -162,6 +162,9 @@
                 <button type="submit" class="btn btn-default btn-small">Изменить</button>
             </form>
         </c:if>
+        <c:if test="${viewByOwner && not canLoadUserpic}">
+            <a class="btn btn-default btn-small disabled" title="${fn:escapeXml(canLoadUserpicReason)}"><i class="icon-lock"></i> Изменить</a>
+        </c:if>
         </span>
     </c:if>
 </div>

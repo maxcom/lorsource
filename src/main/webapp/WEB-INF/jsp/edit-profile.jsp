@@ -3,6 +3,7 @@
 <%@ taglib tagdir="/WEB-INF/tags" prefix="lor" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%--
   ~ Copyright 1998-2026 Linux.org.ru
   ~    Licensed under the Apache License, Version 2.0 (the "License");
@@ -46,6 +47,9 @@ $script.ready("plugins", function() {
   <a href="/people/${currentUser.nick}/edit" class="btn btn-selected">Редактировать профиль</a>
   <c:if test="${canLoadUserpic}">
     <a class="btn btn-default" href="/addphoto.jsp">Добавить фотографию</a>
+  </c:if>
+  <c:if test="${not canLoadUserpic}">
+    <a class="btn btn-default disabled" title="${fn:escapeXml(canLoadUserpicReason)}"><i class="icon-lock"></i> Добавить фотографию</a>
   </c:if>
   <a class="btn btn-default" href="/people/${form.nick}/settings">Настройки</a>
 </nav>

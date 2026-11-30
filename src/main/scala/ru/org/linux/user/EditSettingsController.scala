@@ -70,7 +70,9 @@ class EditSettingsController(profileDao: ProfileDao, editProfileChecker: EditPro
 
     params.put("avatarsList", DefaultProfile.getAvatars.asJava)
 
-    params.put("canLoadUserpic", Boolean.box(editProfileChecker.checkLoadUserpic.permitted))
+    val userpicCheck = editProfileChecker.checkLoadUserpic
+    params.put("canLoadUserpic", Boolean.box(userpicCheck.permitted))
+    params.put("canLoadUserpicReason", userpicCheck.reason)
 
     new ModelAndView("edit-settings", params)
   }
