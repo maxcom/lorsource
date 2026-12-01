@@ -1039,6 +1039,9 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.5.6</version>
         <configuration>
+          <!-- ImageUtil работает через java.awt (Graphics2D): без headless macOS считает тестовую JVM
+               GUI-приложением — в Dock появляется иконка java и перехватывается фокус -->
+          <argLine>-Djava.awt.headless=true</argLine>
           <trimStackTrace>false</trimStackTrace>
           <redirectTestOutputToFile>true</redirectTestOutputToFile>
           <includes>
@@ -1067,6 +1070,7 @@
               <goal>verify</goal>
             </goals>
             <configuration>
+              <argLine>-Djava.awt.headless=true</argLine>
               <includes>
                 <include>**/*IntegrationTest.java</include>
                 <include>**/*WebTest.java</include>
@@ -1206,6 +1210,7 @@
 
           <useTestScope>true</useTestScope>
           <systemProperties>
+            <java.awt.headless>true</java.awt.headless>
             <java.net.preferIPv4Stack>true</java.net.preferIPv4Stack>
             <log4j2.configurationFile>${project.basedir}/src/test/resources/log4j2-test.xml</log4j2.configurationFile>
           </systemProperties>
