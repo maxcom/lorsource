@@ -68,6 +68,22 @@ class SiteConfig(
 
   def getAdminEmailAddress: String = properties.getProperty("admin.emailAddress")
 
+  /** Нижняя граница случайной задержки ответа при входе и восстановлении пароля, защита от перебора и тайминг-атак.
+    * Диапазон включительный. При отсутствии ключа берётся значение по умолчанию: потеря настройки не должна снимать
+    * защиту.
+    */
+  val loginDelayMinMillis: Int =
+    properties.getProperty("LoginDelayMin", SiteConfig.DefaultLoginDelayMinMillis.toString).toInt
+
+  /** Верхняя граница задержки. */
+  val loginDelayMaxMillis: Int =
+    properties.getProperty("LoginDelayMax", SiteConfig.DefaultLoginDelayMaxMillis.toString).toInt
+
+  require(
+    loginDelayMinMillis >= 0 && loginDelayMaxMillis >= loginDelayMinMillis,
+    s"Invalid login delay: LoginDelayMin=$loginDelayMinMillis, LoginDelayMax=$loginDelayMaxMillis"
+  )
+
   /** Разрешено ли модераторам править чужие комментарии.
     *
     * @return
@@ -203,3 +219,6 @@ class SiteConfig(
 
 object SiteConfig:
   private val ErrMsg = "Invalid MainUrl property: "
+
+  val DefaultLoginDelayMinMillis = 1000
+  val DefaultLoginDelayMaxMillis = 3000

@@ -34,6 +34,7 @@ import ru.org.linux.auth.LoginController.delayResponse
 import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.email.EmailService
 import ru.org.linux.realtime.RealtimeEventHub
+import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.{UserDao, UserPermissionService, UserService}
 
 import java.time.ZoneId
@@ -56,6 +57,7 @@ class LoginController(
     loginAttemptCache: LoginAttemptCache,
     authenticationManager: AuthenticationManager,
     scheduler: Scheduler,
+    siteConfig: SiteConfig,
     emailService: EmailService,
     @Qualifier("realtimeHubWS") realtimeHubWS: ActorRef[RealtimeEventHub.Protocol])
     extends StrictLogging:
@@ -73,7 +75,7 @@ class LoginController(
       if session.authorized then
         Future.successful(new ModelAndView(new RedirectView(safeRedirectUrl(form.redirectUrl)))).asJava
       else
-        delayResponse(scheduler):
+        delayResponse(scheduler, siteConfig.loginDelayMinMillis, siteConfig.loginDelayMaxMillis):
           // метка ставится атомарно ДО проверки пароля: параллельная попытка с тем же IP/ником
           // требует captcha, а не выполняет bcrypt бесплатно; cancel() в finally снимает метку,
           // если попытка не завершилась явной неудачей (recordFailedAttempt заместил её — cancel no-op)
@@ -236,14 +238,19 @@ object LoginController:
     url != null && url.nonEmpty && url.charAt(0) == '/' &&
       (url.length == 1 || (url.charAt(1) != '/' && url.charAt(1) != '\\')) && !url.exists(c => c < ' ' || c == '\u007f')
 
-  def delayResponse[T](scheduler: Scheduler)(resp: => T): CompletionStage[T] =
+  /** Случайная задержка из включительного диапазона [minMillis, maxMillis]; maxMillis >= minMillis. */
+  def delayMillis(minMillis: Int, maxMillis: Int): Int = Random.nextInt(maxMillis - minMillis + 1) + minMillis
+
+  def delayResponse[T](scheduler: Scheduler, minMillis: Int, maxMillis: Int)(resp: => T): CompletionStage[T] =
     val r = Try(resp)
+    val delay = delayMillis(minMillis, maxMillis)
 
-    val delay = Random.nextInt(2000) + 1000
+    if delay <= 0 then
+      Future.fromTry(r).asJava
+    else
+      val p = Promise[T]()
 
-    val p = Promise[T]()
+      scheduler.scheduleOnce(delay.millis):
+        p.complete(r)
 
-    scheduler.scheduleOnce(delay.millis):
-      p.complete(r)
-
-    p.future.asJava
+      p.future.asJava

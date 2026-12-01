@@ -40,6 +40,8 @@
       <list>
         <value>/WEB-INF/config.properties.dist</value>
         <value>/WEB-INF/config.properties</value>
+        <!-- Только для Jetty интеграционных тестов; в продакшене и на dev-сервере файла нет (см. pom.xml, copy-test-config) -->
+        <value>/WEB-INF/config-test.properties</value>
       </list>
     </property>
     <property name="ignoreResourceNotFound" value="true"/>

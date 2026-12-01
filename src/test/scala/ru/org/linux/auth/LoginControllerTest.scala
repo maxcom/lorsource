@@ -15,6 +15,14 @@
 package ru.org.linux.auth
 
 import munit.FunSuite
+import org.apache.pekko.actor.Scheduler
+import org.mockito.Mockito
+import ru.org.linux.spring.SiteConfig
+
+import java.util.Properties
+import java.util.concurrent.{ExecutionException, TimeUnit}
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 
 class LoginControllerTest extends FunSuite:
   test("safeRedirectUrl keeps same-site relative paths") {
@@ -60,4 +68,82 @@ class LoginControllerTest extends FunSuite:
     assertEquals(LoginController.safeRedirectUrl(null), "/")
     assertEquals(LoginController.safeRedirectUrl("news/"), "/")
     assertEquals(LoginController.safeRedirectUrl("~/news/"), "/")
+  }
+
+  private def siteConfig(loginDelayMin: String = null, loginDelayMax: String = null): SiteConfig =
+    val properties = new Properties()
+    properties.setProperty("MainUrl", "http://test-lor:8080/")
+    if loginDelayMin != null then
+      properties.setProperty("LoginDelayMin", loginDelayMin)
+    if loginDelayMax != null then
+      properties.setProperty("LoginDelayMax", loginDelayMax)
+    new SiteConfig(properties)
+
+  test("SiteConfig reads the login delay bounds from the properties") {
+    val config = siteConfig("10", "20")
+    assertEquals(config.loginDelayMinMillis, 10)
+    assertEquals(config.loginDelayMaxMillis, 20)
+  }
+
+  test("SiteConfig keeps the default login delay when the keys are missing") {
+    val config = siteConfig()
+    assertEquals(config.loginDelayMinMillis, SiteConfig.DefaultLoginDelayMinMillis)
+    assertEquals(config.loginDelayMaxMillis, SiteConfig.DefaultLoginDelayMaxMillis)
+  }
+
+  test("SiteConfig rejects an invalid login delay range") {
+    intercept[IllegalArgumentException](siteConfig("3000", "1000"))
+    intercept[IllegalArgumentException](siteConfig("-1", "1000"))
+  }
+
+  test("delayMillis is fixed when the range is empty") {
+    assertEquals(LoginController.delayMillis(0, 0), 0)
+    assertEquals(LoginController.delayMillis(500, 500), 500)
+  }
+
+  test("delayMillis stays within the inclusive range and varies") {
+    val delays = (1 to 1000).map(_ => LoginController.delayMillis(1000, 3000))
+    assert(delays.forall(d => d >= 1000 && d <= 3000))
+    assert(delays.distinct.size > 1)
+  }
+
+  test("delayResponse completes immediately without the scheduler when the delay is zero") {
+    val scheduler = Mockito.mock(classOf[Scheduler])
+
+    val result = LoginController.delayResponse(scheduler, 0, 0)(42).toCompletableFuture
+
+    assert(result.isDone)
+    assertEquals(result.getNow(0), 42)
+    Mockito.verifyZeroInteractions(scheduler)
+  }
+
+  test("delayResponse fails the stage with the original exception when the delay is zero") {
+    val scheduler = Mockito.mock(classOf[Scheduler])
+    val failure = new IllegalStateException("boom")
+
+    val result = LoginController.delayResponse[Int](scheduler, 0, 0)(throw failure).toCompletableFuture
+
+    assert(result.isCompletedExceptionally)
+    assertEquals(intercept[ExecutionException](result.get()).getCause, failure)
+    Mockito.verifyZeroInteractions(scheduler)
+  }
+
+  test("delayResponse delivers the result only when the scheduler runs the deferred completion") {
+    val scheduler = Mockito.mock(classOf[Scheduler])
+
+    val result = LoginController.delayResponse(scheduler, 20, 20)(42).toCompletableFuture
+
+    // мок не запускает отложенное завершение, поэтому проверка ниже не зависит от времени
+    val scheduled = Mockito
+      .mockingDetails(scheduler)
+      .getInvocations
+      .asScala
+      .find(_.getMethod.getName == "scheduleOnce")
+      .getOrElse(fail("delayResponse did not schedule the completion"))
+    assertEquals(scheduled.getArgument[FiniteDuration](0), 20.millis)
+    assertEquals(result.isDone, false)
+
+    scheduled.getArgument[Function0[Unit]](1)()
+
+    assertEquals(result.get(5, TimeUnit.SECONDS), 42)
   }

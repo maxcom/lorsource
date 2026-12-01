@@ -24,6 +24,11 @@ Secret=secret
 captcha.private=0x0000000000000000000000000000000000000000
 captcha.public=10000000-ffff-ffff-ffff-000000000001
 
+# случайная задержка ответа (в миллисекундах) при входе и восстановлении пароля: защита от перебора
+# и тайминг-атак.
+LoginDelayMin=1000
+LoginDelayMax=3000
+
 EnableHsts=false
 # admin.emailAddress=bugz@linux.org.ru
 admin.emailAddress=specify_your_real_email_if_you_want_receive_messages

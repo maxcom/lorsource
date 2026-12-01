@@ -25,7 +25,7 @@ fi
 sudo systemctl stop $SERVICE
 ./mvnw -P production liquibase:update
 sudo rm -rf /var/cache/tomcat/work/Catalina/localhost/ROOT/
-sudo rsync --exclude WEB-INF/config.properties --delete-after -t -r -v target/lor-1.0-SNAPSHOT/ /var/lib/tomcat/webapps/ROOT
+sudo rsync --exclude WEB-INF/config.properties --exclude WEB-INF/config-test.properties --delete-after -t -r -v target/lor-1.0-SNAPSHOT/ /var/lib/tomcat/webapps/ROOT
 sudo touch /var/lib/tomcat/webapps/ROOT/WEB-INF/web.xml
 
 sudo cp deploy/server.xml /opt/tomcat/conf/server.xml

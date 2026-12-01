@@ -950,6 +950,40 @@
               <goal>run</goal>
             </goals>
           </execution>
+          <execution>
+            <!-- Конфигурация Jetty интеграционных тестов, грузится последним из locations бина properties
+                 (applicationContext.xml) и перекрывает остальные файлы. Только pre-integration-test, не package:
+                 install_www собирает clean package, и иначе файл уехал бы в продакшен. Должен выполняться до
+                 start-jetty, поэтому объявлен раньше jetty-плагина -->
+            <id>copy-test-config</id>
+            <phase>pre-integration-test</phase>
+            <configuration>
+              <target>
+                <copy file="${basedir}/src/test/resources/config-test.properties"
+                      todir="${project.build.directory}/${project.build.finalName}/WEB-INF"
+                      overwrite="true"/>
+              </target>
+            </configuration>
+            <goals>
+              <goal>run</goal>
+            </goals>
+          </execution>
+          <execution>
+            <!-- Убирает config-test.properties из exploded WAR перед каждой сборкой: war-plugin не удаляет лишние
+                 файлы, и после mvn verify файл иначе попал бы в следующую сборку без clean, например на dev-сервер
+                 (jetty:run-war). Для тестов его возвращает copy-test-config на pre-integration-test -->
+            <id>remove-test-config</id>
+            <phase>prepare-package</phase>
+            <configuration>
+              <target>
+                <delete file="${project.build.directory}/${project.build.finalName}/WEB-INF/config-test.properties"
+                        quiet="true"/>
+              </target>
+            </configuration>
+            <goals>
+              <goal>run</goal>
+            </goals>
+          </execution>
         </executions>
       </plugin>
 

@@ -88,6 +88,13 @@ To run the JS tests without Maven: `node --test src/test/js/`.
   `src/main/webapp/WEB-INF/config.properties` (**gitignored**) is optional and only overrides values of `.dist`
   (`applicationContext.xml` loads both and ignores missing files). The devcontainer init creates a minimal one holding
   just the OpenSearch URL of the compose network.
+- For the integration-test Jetty a third file, `src/test/resources/config-test.properties`, is copied into the exploded
+  WAR's `WEB-INF/` at `pre-integration-test` (`maven-antrun-plugin`, execution `copy-test-config`) and overrides both. It
+  sets `LoginDelayMin`/`LoginDelayMax` to 0: the random 1–3 s login and password-reset response delay would otherwise cost
+  ~2 s per login in every web test. Keep the copy bound to `pre-integration-test`, never to `package` — `install_www`
+  builds `clean package`, and the zero delay would reach production. The war plugin does not remove stale files, so the
+  execution `remove-test-config` (`prepare-package`) deletes the file from the exploded WAR before every build and
+  `install_www` excludes it from rsync as well.
 - CI (`.github/workflows/it.yml`): PostgreSQL 16 service container + Temurin JDK 25, runs `mvn verify`.
 
 ### Devcontainer (Docker Compose: Maven + PostgreSQL 16 + OpenSearch 3.6)
@@ -221,7 +228,7 @@ src/
 ├── test/
 │   ├── scala/ru/org/linux/         # Scala tests (MUnit); no src/test/java
 │   ├── js/                         # JS tests (node:test): markup-editor.js and its loading
-│   └── resources/                  # test Spring configs (common.xml, database.xml), log4j2-test.xml
+│   └── resources/                  # test Spring configs (common.xml, database.xml, config-test.properties), log4j2-test.xml
 sql/                                # liquibase (main.xml, updates/) + demo.db
 doc/                                # docs: data retention rules, markup editor and inline comment form
 .devcontainer/                      # Docker Compose dev environment + init-db.sh

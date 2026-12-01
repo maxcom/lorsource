@@ -25,6 +25,7 @@ import org.springframework.web.servlet.ModelAndView
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.auth.{AccessViolationException, CaptchaService, LoginController, SecretTokenService}
 import ru.org.linux.email.EmailService
+import ru.org.linux.spring.SiteConfig
 
 import java.time.Instant
 import java.util.concurrent.CompletionStage
@@ -39,7 +40,8 @@ class LostPasswordController(
     userPermissionService: UserPermissionService,
     secretTokenService: SecretTokenService,
     captchaService: CaptchaService,
-    scheduler: Scheduler):
+    scheduler: Scheduler,
+    siteConfig: SiteConfig):
   @RequestMapping(method = Array(RequestMethod.GET))
   def showForm(@unused @ModelAttribute("form") form: LostPasswordRequest): ModelAndView =
     new ModelAndView("lostpwd-form")
@@ -53,7 +55,7 @@ class LostPasswordController(
       @RequestAttribute("captchaRequired")
       captchaRequired: Boolean): CompletionStage[ModelAndView] =
     MaybeAuthorized { currentUser =>
-      LoginController.delayResponse(scheduler):
+      LoginController.delayResponse(scheduler, siteConfig.loginDelayMinMillis, siteConfig.loginDelayMaxMillis):
         val email = form.email
 
         if Strings.isNullOrEmpty(email) then
