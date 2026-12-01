@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2019 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -14,31 +14,48 @@
  */
 package ru.org.linux.util.image;
 
-import org.imgscalr.Scalr;
-import org.w3c.dom.Node;
-import ru.org.linux.util.BadImageException;
-
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Transparency;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import java.io.DataInputStream;
+import java.io.EOFException;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.Locale;
 import javax.imageio.IIOException;
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
 import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.plugins.jpeg.JPEGImageWriteParam;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.ImageOutputStream;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpressionException;
 import javax.xml.xpath.XPathFactory;
-import java.awt.image.BufferedImage;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.io.File;
-import java.io.IOException;
-import java.util.Arrays;
-import java.util.Iterator;
+import org.imgscalr.Scalr;
+import org.w3c.dom.Node;
+import ru.org.linux.util.BadImageException;
 
 /**
  */
 public class ImageUtil {
   public static String[] supportedFormat = {"JPEG", "gif", "png"};
+
+  private static final byte[] ExifHeader = "Exif\0\0".getBytes(StandardCharsets.US_ASCII);
+  private static final int ExifOrientationTag = 0x0112;
+  private static final int ExifTypeShort = 3;
+  private static final float JpegQuality = 0.85f;
 
   /**
    * Get image info without animation
@@ -86,7 +103,8 @@ public class ImageUtil {
     if(!Arrays.asList(supportedFormat).contains(formatName)) {
       throw new BadImageException("Does unsupported format "+formatName);
     }
-    boolean animated = hasAnimatedPng(reader) || reader.getNumImages(true) > 1;
+    // Several JPEGs in one stream is the MPF preview that phone cameras append after the main image, not animation
+    boolean animated = hasAnimatedPng(reader) || (!"JPEG".equals(formatName) && reader.getNumImages(true) > 1);
     int height = reader.getHeight(0);
     int width = reader.getWidth(0);
     iis.close();
@@ -129,6 +147,283 @@ public class ImageUtil {
     } catch (IIOException ex) {
       throw new BadImageException("Can't resize image", ex);
     }
+  }
+
+  /**
+   * Prepares an uploaded image for storing: scales it down to fit into {@code maxDimension}x{@code maxDimension}
+   * (smaller images keep their size), applies the EXIF orientation and re-encodes it without metadata
+   * (EXIF, XMP, IPTC, ICC profile). JPEG is written back as JPEG, other supported formats as PNG;
+   * transparency is preserved.
+   *
+   * @param target       overwritten if exists
+   * @return parameters of the written image
+   */
+  public static ImageParam normalizeImage(File source, File target, int maxDimension)
+      throws BadImageException, IOException {
+    Files.deleteIfExists(target.toPath());
+
+    ImageInputStream iis = ImageIO.createImageInputStream(source);
+
+    if (iis == null) {
+      throw new BadImageException("Invalid image");
+    }
+
+    BufferedImage result;
+    String formatName;
+
+    try {
+      Iterator<ImageReader> iter = ImageIO.getImageReaders(iis);
+
+      if (!iter.hasNext()) {
+        throw new BadImageException("Invalid image");
+      }
+
+      ImageReader reader = iter.next();
+
+      try {
+        reader.setInput(iis, true, true);
+        formatName = reader.getFormatName();
+
+        BufferedImage image;
+
+        try {
+          image = reader.read(0, null);
+        } catch (IOException ex) {
+          BadImageException bad = new BadImageException("Can't decode image");
+
+          bad.initCause(ex);
+
+          throw bad;
+        }
+
+        if (image == null) {
+          throw new BadImageException("Can't decode image");
+        }
+
+        BufferedImage scaled = image;
+        int width = image.getWidth();
+        int height = image.getHeight();
+
+        if (Math.max(width, height) > maxDimension) {
+          // FIT_TO_WIDTH keeps the width of a landscape image within the box, FIT_TO_HEIGHT the height of a portrait one
+          scaled = Scalr.resize(image, Scalr.Method.QUALITY,
+              width >= height ? Scalr.Mode.FIT_TO_WIDTH : Scalr.Mode.FIT_TO_HEIGHT, maxDimension);
+        }
+
+        // the orientation is applied after scaling: orient() copies its input, and a copy of a full-size
+        // phone photo would double the peak memory of the request
+        result = orient(scaled, readExifOrientation(source));
+      } finally {
+        reader.dispose();
+      }
+    } finally {
+      iis.close();
+    }
+
+    boolean jpeg = "JPEG".equals(formatName);
+
+    write(result, jpeg ? "jpeg" : "png", target);
+
+    return new ImageParam(jpeg ? "JPEG" : "png", false, result.getHeight(), result.getWidth(), target.length());
+  }
+
+  private static void write(BufferedImage image, String formatName, File target) throws IOException {
+    Iterator<ImageWriter> iter = ImageIO.getImageWritersByFormatName(formatName);
+
+    if (!iter.hasNext()) {
+      throw new IOException("No writer for " + formatName);
+    }
+
+    ImageWriter writer = iter.next();
+    ImageOutputStream ios = ImageIO.createImageOutputStream(target);
+
+    if (ios == null) {
+      throw new IOException("Can't write " + target);
+    }
+
+    try (ios) {
+      writer.setOutput(ios);
+      // null metadata: nothing from the source (EXIF, XMP, IPTC, ICC profile) is carried over
+      writer.write(null, new IIOImage(image, null, null), writeParam(formatName));
+    } finally {
+      writer.dispose();
+    }
+  }
+
+  private static ImageWriteParam writeParam(String formatName) {
+    if (!"jpeg".equals(formatName)) {
+      return null;
+    }
+
+    JPEGImageWriteParam param = new JPEGImageWriteParam(Locale.ROOT);
+
+    param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+    param.setCompressionQuality(JpegQuality);
+
+    return param;
+  }
+
+  /**
+   * Rotates or mirrors the image as the EXIF orientation prescribes and converts it to plain sRGB,
+   * so the ICC profile of the source is no longer needed.
+   */
+  private static BufferedImage orient(BufferedImage image, int orientation) {
+    int width = image.getWidth();
+    int height = image.getHeight();
+    int type = image.getColorModel().getTransparency() == Transparency.OPAQUE
+        ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB;
+
+    AffineTransform transform = switch (orientation) {
+      case 2 -> new AffineTransform(-1, 0, 0, 1, width, 0);        // mirror horizontally
+      case 3 -> new AffineTransform(-1, 0, 0, -1, width, height);  // rotate 180
+      case 4 -> new AffineTransform(1, 0, 0, -1, 0, height);       // mirror vertically
+      case 5 -> new AffineTransform(0, 1, 1, 0, 0, 0);             // transpose
+      case 6 -> new AffineTransform(0, 1, -1, 0, height, 0);       // rotate 90 clockwise
+      case 7 -> new AffineTransform(0, -1, -1, 0, height, width);  // transverse
+      case 8 -> new AffineTransform(0, -1, 1, 0, 0, width);        // rotate 270 clockwise
+      default -> new AffineTransform();
+    };
+
+    boolean swapped = orientation >= 5 && orientation <= 8;
+
+    BufferedImage result = new BufferedImage(swapped ? height : width, swapped ? width : height, type);
+
+    Graphics2D g = result.createGraphics();
+
+    try {
+      g.drawImage(image, transform, null);
+    } finally {
+      g.dispose();
+    }
+
+    return result;
+  }
+
+  /**
+   * Reads the EXIF orientation tag of a JPEG file.
+   *
+   * @return orientation 1..8; 1 if the file is not JPEG, has no EXIF or the tag is absent or corrupt
+   */
+  static int readExifOrientation(File file) throws IOException {
+    try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
+      if (in.readUnsignedShort() != 0xFFD8) {  // SOI
+        return 1;
+      }
+
+      while (true) {
+        int marker;
+
+        do {
+          marker = in.read();
+        } while (marker == 0xFF);  // fill bytes
+
+        if (marker == 0xDA || marker == 0xD9) {  // SOS, EOI: EXIF could only precede them
+          return 1;
+        }
+
+        if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {  // TEM, RSTn: no length field
+          continue;
+        }
+
+        if (marker < 0) {
+          throw new EOFException();
+        }
+
+        int length = in.readUnsignedShort();
+
+        if (length < 2) {  // corrupt segment: no payload
+          return 1;
+        }
+
+        if (marker == 0xE1) {
+          byte[] data = new byte[length - 2];
+
+          in.readFully(data);
+
+          if (startsWith(data, ExifHeader)) {
+            return parseExifOrientation(data, ExifHeader.length);
+          }
+        } else if (in.skipBytes(length - 2) != length - 2) {
+          throw new EOFException();
+        }
+      }
+    } catch (EOFException ex) {
+      return 1;
+    }
+  }
+
+  private static int parseExifOrientation(byte[] exif, int tiffStart) {
+    if (exif.length < tiffStart + 8) {
+      return 1;
+    }
+
+    boolean littleEndian = exif[tiffStart] == 'I' && exif[tiffStart + 1] == 'I';
+    boolean bigEndian = exif[tiffStart] == 'M' && exif[tiffStart + 1] == 'M';
+
+    if (!littleEndian && !bigEndian) {
+      return 1;
+    }
+
+    if (readUint16(exif, tiffStart + 2, littleEndian) != 42) {
+      return 1;
+    }
+
+    int ifd = tiffStart + readInt32(exif, tiffStart + 4, littleEndian);
+
+    if (ifd < tiffStart || ifd + 2 > exif.length) {
+      return 1;
+    }
+
+    int entries = readUint16(exif, ifd, littleEndian);
+
+    for (int i = 0; i < entries; i++) {
+      int entry = ifd + 2 + i * 12;
+
+      if (entry + 12 > exif.length) {
+        break;
+      }
+
+      if (readUint16(exif, entry, littleEndian) == ExifOrientationTag
+          && readUint16(exif, entry + 2, littleEndian) == ExifTypeShort) {
+        int orientation = readUint16(exif, entry + 8, littleEndian);
+
+        return orientation >= 1 && orientation <= 8 ? orientation : 1;
+      }
+    }
+
+    return 1;
+  }
+
+  private static int readUint16(byte[] data, int offset, boolean littleEndian) {
+    if (littleEndian) {
+      return (data[offset] & 0xFF) | ((data[offset + 1] & 0xFF) << 8);
+    }
+
+    return ((data[offset] & 0xFF) << 8) | (data[offset + 1] & 0xFF);
+  }
+
+  private static int readInt32(byte[] data, int offset, boolean littleEndian) {
+    if (littleEndian) {
+      return (data[offset] & 0xFF) | ((data[offset + 1] & 0xFF) << 8)
+          | ((data[offset + 2] & 0xFF) << 16) | ((data[offset + 3] & 0xFF) << 24);
+    }
+
+    return ((data[offset] & 0xFF) << 24) | ((data[offset + 1] & 0xFF) << 16)
+        | ((data[offset + 2] & 0xFF) << 8) | (data[offset + 3] & 0xFF);
+  }
+
+  private static boolean startsWith(byte[] data, byte[] prefix) {
+    if (data.length < prefix.length) {
+      return false;
+    }
+
+    for (int i = 0; i < prefix.length; i++) {
+      if (data[i] != prefix[i]) {
+        return false;
+      }
+    }
+
+    return true;
   }
 }
 

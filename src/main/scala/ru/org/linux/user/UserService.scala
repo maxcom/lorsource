@@ -21,6 +21,7 @@ import org.apache.pekko.actor.typed.ActorRef
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
+import ru.org.linux.gallery.Image
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.msgbase.UserAgentDao
 import ru.org.linux.realtime.RealtimeEventHub
@@ -41,8 +42,9 @@ import scala.jdk.CollectionConverters.*
 import scala.util.{Failure, Success, Try}
 
 object UserService {
-  val MaxFileSize: Int = 100 * 1024
   val MinImageSize = 50
+
+  /** Сторона сохраняемой аватарки не превышает этого значения: большее изображение уменьшается, меньшее — нет. */
   val MaxImageSize = 300
 
   val DisabledUserpic: Userpic = Userpic("/img/p.gif", 1, 1)
@@ -86,6 +88,7 @@ class UserService(siteConfig: SiteConfig, userDao: UserDao, ignoreListDao: Ignor
     }
     idToUserCache.invalidate(user.id)
 
+  /** Лимиты загружаемого файла — те же, что у изображений в темах ([[ru.org.linux.gallery.Image]]). */
   @throws(classOf[UserErrorException])
   @throws(classOf[IOException])
   @throws(classOf[BadImageException])
@@ -94,21 +97,21 @@ class UserService(siteConfig: SiteConfig, userDao: UserDao, ignoreListDao: Ignor
       throw new UserErrorException("Сбой загрузки изображения: не файл")
     }
 
+    if (file.length > Image.MaxFileSize) {
+      throw new UserErrorException("Сбой загрузки изображения: слишком большой файл")
+    }
+
     val param = ImageUtil.imageCheck(file)
 
     if (param.isAnimated) {
       throw new UserErrorException("Сбой загрузки изображения: анимация не допустима")
     }
 
-    if (param.getSize > UserService.MaxFileSize) {
-      throw new UserErrorException("Сбой загрузки изображения: слишком большой файл")
-    }
-
-    if (param.getHeight < UserService.MinImageSize || param.getHeight > UserService.MaxImageSize) {
+    if (param.getHeight < UserService.MinImageSize || param.getHeight > Image.MaxDimension) {
       throw new UserErrorException("Сбой загрузки изображения: недопустимые размеры фотографии")
     }
 
-    if (param.getWidth < UserService.MinImageSize || param.getWidth > UserService.MaxImageSize) {
+    if (param.getWidth < UserService.MinImageSize || param.getWidth > Image.MaxDimension) {
       throw new UserErrorException("Сбой загрузки изображения: недопустимые размеры фотографии")
     }
 

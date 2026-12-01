@@ -31,6 +31,7 @@ import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.rights.EditProfileChecker
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.util.BadImageException
+import ru.org.linux.util.image.ImageUtil
 
 import java.io.File
 import java.io.IOException
@@ -62,11 +63,15 @@ class UserpicController(siteConfig: SiteConfig, userService: UserService,
       new ModelAndView("addphoto", "error", "изображение не задано")
     } else {
       val uploadedFile = Files.createTempFile("userpic-", "")
+      val normalizedFile = Files.createTempFile("userpic-normalized-", "")
 
       try {
         file.transferTo(uploadedFile)
 
-        val extension = userService.checkUserPic(uploadedFile.toFile).getExtension
+        userService.checkUserPic(uploadedFile.toFile)
+
+        val normalized = ImageUtil.normalizeImage(uploadedFile.toFile, normalizedFile.toFile, UserService.MaxImageSize)
+        val extension = normalized.getExtension
 
         val random = new Random
 
@@ -81,7 +86,7 @@ class UserpicController(siteConfig: SiteConfig, userService: UserService,
           done = !photofile.exists()
         }
 
-        Files.move(uploadedFile, photofile.toPath)
+        Files.move(normalizedFile, photofile.toPath)
         photofile.setReadable(true, false)
 
         userService.setPhoto(currentUser.user, photoname)
@@ -107,6 +112,7 @@ class UserpicController(siteConfig: SiteConfig, userService: UserService,
           new ModelAndView("addphoto", "error", "Сбой загрузки изображения")
       } finally {
         Files.deleteIfExists(uploadedFile)
+        Files.deleteIfExists(normalizedFile)
       }
     }
   }
