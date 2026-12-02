@@ -127,7 +127,7 @@ class UserService(siteConfig: SiteConfig, userDao: UserDao, ignoreListDao: Ignor
       avatarStyle
     }
 
-    val emailHash = StringUtil.md5hash(email.toLowerCase)
+    val emailHash = StringUtil.gravatarHash(email)
 
     s"https://secure.gravatar.com/avatar/$emailHash?s=$size&r=g&d=$nonExist&f=y"
   }

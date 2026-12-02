@@ -82,10 +82,14 @@ public final class StringUtil {
     return "Без заглавия";
   }
 
-  public static String md5hash(String pass) {
-    return Hashing.md5().hashString(pass, StandardCharsets.UTF_8).toString();
+  /**
+   * Идентификатор Gravatar по спецификации сервиса (https://docs.gravatar.com/rest/hash/):
+   * обрезка пробелов, нижний регистр, SHA-256. MD5 Gravatar больше не рекомендует.
+   */
+  public static String gravatarHash(String email) {
+    return Hashing.sha256().hashString(email.strip().toLowerCase(), StandardCharsets.UTF_8).toString();
   }
-  
+
   public static String hmacSha256(String key, String message) {
     try {
       SecretKeySpec secretKey = new SecretKeySpec(

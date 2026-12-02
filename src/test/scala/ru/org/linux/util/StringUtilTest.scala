@@ -45,3 +45,13 @@ class StringUtilTest extends FunSuite:
   test("makeTitle empty"):
     assertEquals("Без заглавия", StringUtil.makeTitle("  "))
     assertEquals("Без заглавия", StringUtil.makeTitle(null))
+
+  test("gravatarHash trims, lower-cases and hashes with SHA-256"):
+    // вектор из https://docs.gravatar.com/rest/hash/
+    val expected = "84059b07d4be67b806386c0aad8070a23f18836bbaae342275dc0a83414c32ee"
+    assertEquals(expected, StringUtil.gravatarHash("MyEmailAddress@example.com "))
+    assertEquals(expected, StringUtil.gravatarHash("myemailaddress@example.com"))
+
+  test("gravatarHash of the anonymous placeholder email"):
+    assertEquals("81992bbe1d0981d6d121af56fa0d2b6a4bc64423d85d7577b9e05c840ec45067",
+      StringUtil.gravatarHash("anonymous@linux.org.ru"))
