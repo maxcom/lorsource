@@ -32,7 +32,7 @@ class AddCommentChecker(groupService: GroupService, postScoreChecker: PostScoreC
     Unrestricted
       .restrict(topic.deleted, "топик удален")
       .restrict(topic.expired, "топик перемещен в архив")
-      .restrict(topic.draft, "черновик топики еще не опубликован")
+      .restrict(topic.draft, "черновик топика ещё не опубликован")
       .restrict(postScoreChecker.postScoreCheckerChain(user, restriction, viewByAuthor))
 
   def checkCommentPosting(group: Group, topic: Topic)(using session: AnySession): Permission =
