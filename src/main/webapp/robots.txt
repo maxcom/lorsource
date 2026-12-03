@@ -20,7 +20,6 @@ Disallow: /delete_comment.jsp
 Disallow: /addphoto.jsp
 Disallow: /dw.jsp
 Disallow: /activate.jsp
-Disallow: /delete_image
 Disallow: /api/
 Disallow: /reactions
 Disallow: /*/*/*/thread

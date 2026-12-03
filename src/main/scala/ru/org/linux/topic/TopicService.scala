@@ -23,7 +23,7 @@ import org.springframework.validation.Errors
 import org.springframework.web.multipart.MultipartFile
 import ru.org.linux.auth.AuthorizedSession
 import ru.org.linux.edithistory.{EditHistoryDao, EditHistoryObjectTypeEnum, EditHistoryRecord}
-import ru.org.linux.gallery.{ImageService, UploadedImagePreview}
+import ru.org.linux.gallery.{Image, ImageService, UploadedImagePreview}
 import ru.org.linux.group.{Group, GroupPermissionService}
 import ru.org.linux.markup.MessageTextService
 import ru.org.linux.msgbase.{MessageText, MsgbaseDao}
@@ -131,13 +131,14 @@ class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: S
 
   private def modifyTopic(newMsg: Topic, oldMsg: Topic, user: User, newTags: Option[Seq[String]], newText: MessageText,
                           pollVariants: Option[Seq[PollVariant]], multiselect: Boolean,
-                          images: Seq[UploadedImagePreview])(using Transaction): Boolean = {
+                          images: Seq[UploadedImagePreview], deleteImages: Seq[Image])(using Transaction): Boolean = {
     var editHistoryRecord = EditHistoryRecord(
       msgid = oldMsg.id,
       editor = user.id,
       objectType = EditHistoryObjectTypeEnum.TOPIC)
 
     val oldText = msgbaseDao.getMessageText(oldMsg.id).text
+    // набор изображений до правки: история по нему различает добавленные и удалённые
     val oldImages = imageService.allImagesForTopic(oldMsg)
 
     var modified = false
@@ -198,6 +199,13 @@ class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: S
       modified = true
     }
 
+    deleteImages.foreach { image =>
+      imageService.deleteImage(image)
+      editHistoryRecord = editHistoryRecord.copy(oldaddimages = Some(oldImages.map(_.id)))
+
+      modified = true
+    }
+
     pollVariants.foreach { newPollVariants =>
       val oldPoll = pollDao.getPollByTopicId(oldMsg.id)
 
@@ -215,13 +223,17 @@ class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: S
     modified
   }
 
+  /** Новые (`images`) и удаляемые (`deleteImages`) изображения применяются в одной транзакции с остальными
+    * правками и попадают в одну запись истории.
+    */
   def updateAndCommit(newMsg: Topic, oldMsg: Topic, user: User, newTags: Option[Seq[String]],
                       newText: MessageText, commit: Boolean, publish: Boolean, changeGroupId: Option[Int], bonus: Int,
                       pollVariants: Option[Seq[PollVariant]], multiselect: Boolean,
-                      editorBonus: Map[User, Int], images: Seq[UploadedImagePreview]): Boolean = {
+                      editorBonus: Map[User, Int], images: Seq[UploadedImagePreview],
+                      deleteImages: Seq[Image]): Boolean = {
     val (modified, users) = springDB.localTx {
       val modified = modifyTopic(newMsg = newMsg, oldMsg = oldMsg, user = user, newTags = newTags, newText = newText,
-        pollVariants = pollVariants, multiselect = multiselect, images = images)
+        pollVariants = pollVariants, multiselect = multiselect, images = images, deleteImages = deleteImages)
 
       val notified = if (!newMsg.draft && !newMsg.expired) {
         val section = sectionService.getSection(oldMsg.sectionId)
@@ -273,6 +285,15 @@ class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: S
     }
   }
 
+  /** Обработка слотов загрузки изображений формы ([[ImageTopicRequest]]). Свободному слоту может прийти файл
+    * или пустая часть; слоты сверх лимита (`imageLimit - currentImageCount`) игнорируются.
+    *
+    * @param currentImageCount
+    *   сколько изображений уже есть у топика и останется после правки: от них отсчитывается лимит слотов
+    * @return
+    *   превью новых изображений; при этом `form.uploadedImages` перезаписывается — имена всех превью и
+    *   свободные слоты до лимита
+    */
   def processUploads(form: ImageTopicRequest, group: Group, errors: Errors, currentImageCount: Int = 0)
                      (using postingUser: AuthorizedSession): Seq[UploadedImagePreview] = {
     val section = sectionService.getSection(group.sectionId)

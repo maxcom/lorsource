@@ -27,7 +27,7 @@ import ru.org.linux.auth.*
 import ru.org.linux.auth.AuthUtil.{AuthorizedOnly, CorrectorOrModerator}
 import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.edithistory.{EditHistoryObjectTypeEnum, EditHistoryService}
-import ru.org.linux.gallery.UploadedImagePreview
+import ru.org.linux.gallery.{Image, UploadedImagePreview}
 import ru.org.linux.group.{GroupPermissionService, GroupService}
 import ru.org.linux.msgbase.{MessageText, MsgbaseDao}
 import ru.org.linux.poll.{Poll, PollDao, PollVariant}
@@ -149,6 +149,8 @@ class EditTopicController(
     val messageText = msgbaseDao.getMessageText(message.id)
 
     params.put("imagepost", Boolean.box(permissionService.isImagePostingAllowed(preparedTopic.section)))
+    // лимит слотов загрузки: от него скрипт формы считает свободные слоты, когда отмечают изображения
+    params.put("imageLimit", Integer.valueOf(permissionService.imageLimit(preparedTopic.section)))
     params.put("mode", messageText.markup.title)
     params.put("modeFormId", messageText.markup.formId)
 
@@ -196,6 +198,19 @@ class EditTopicController(
         Math.max(
           0,
           permissionService.imageLimit(preparedTopic.section) - preparedTopic.images.size()))
+
+    form.deleteImages = new Array[Int](0)
+
+  /** Отмеченные в форме id сверяются с изображениями самого топика: чужой или уже удалённый id
+    * игнорируется.
+    */
+  private def imagesMarkedForDelete(preparedTopic: PreparedTopic, form: EditTopicRequest): Seq[Image] =
+    val marked = Option(form.deleteImages).getOrElse(Array.empty[Int]).toSet
+
+    if marked.isEmpty then
+      Seq.empty
+    else
+      preparedTopic.images.asScala.view.map(_.image).filter(image => marked.contains(image.id)).toSeq
 
   private def checkModified(
       preparedTopic: PreparedTopic,
@@ -295,11 +310,15 @@ class EditTopicController(
       if !preview && !errors.hasErrors then
         CSRFProtectionService.checkCSRF(request, errors)
 
+      val imagesToDelete = imagesMarkedForDelete(preparedTopic, form)
+
+      // отмеченные к удалению изображения освобождают слоты загрузки, а в разделе imagepost хотя бы одно
+      // изображение должно остаться — им может быть и загруженное в этой же правке
       val imagePreviews = topicService.processUploads(
         form,
         preparedTopic.group,
         errors,
-        preparedTopic.images.size())
+        preparedTopic.images.size() - imagesToDelete.size)
 
       val currentPoll: Option[Poll] =
         if preparedTopic.section.isPollPostAllowed && form.poll != null then
@@ -313,8 +332,10 @@ class EditTopicController(
       val pollChanged = currentPoll.exists: poll =>
         buildNewPoll(poll, form).variants != poll.variants || form.multiselect != poll.multiSelect
 
+      // удаление изображений — тоже правка контента: редактору с правом правки только тегов она недоступна
       val modified =
-        checkModified(preparedTopic, newMsg, form, oldRawTitle, oldText, imagePreviews) || pollChanged
+        checkModified(preparedTopic, newMsg, form, oldRawTitle, oldText, imagePreviews) || pollChanged ||
+          imagesToDelete.nonEmpty
 
       if !editable && modified then
         throw new AccessViolationException("нельзя править это сообщение, только теги")
@@ -366,7 +387,8 @@ class EditTopicController(
           pollVariants = newPoll.map(_.variants),
           multiselect = form.multiselect,
           editorBonus = form.editorBonusScala,
-          images = imagePreviews
+          images = imagePreviews,
+          deleteImages = imagesToDelete
         )
 
         if changed || commit || doPublish then
@@ -393,7 +415,8 @@ class EditTopicController(
             newTags.map(t => TagService.namesToRefs(t.asJava).asScala.toSeq).getOrElse(Seq.empty),
             newPoll,
             newText,
-            imagePreviews)
+            imagePreviews,
+            excludeImages = imagesToDelete.map(_.id).toSet)
         )
 
         new ModelAndView("edit", params.asJava)

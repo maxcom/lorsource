@@ -16,25 +16,21 @@ package ru.org.linux.gallery
 
 import munit.FunSuite
 import org.mockito.Mockito
-import ru.org.linux.edithistory.EditHistoryDao
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.spring.SiteConfig
-import ru.org.linux.topic.TopicDao
 import ru.org.linux.user.UserService
 
 /** Юнит-тесты для [[ImageService]] (выборочно). */
 class ImageServiceTest extends FunSuite:
   private val siteConfig = Mockito.mock(classOf[SiteConfig])
   private val imageDao = Mockito.mock(classOf[ImageDao])
-  private val editHistoryDao = Mockito.mock(classOf[EditHistoryDao])
-  private val topicDao = Mockito.mock(classOf[TopicDao])
   private val userService = Mockito.mock(classOf[UserService])
   private val springDB = Mockito.mock(classOf[SpringDB])
 
   private def newService(): ImageService =
     Mockito.when(siteConfig.getUploadPath).thenReturn("/tmp/lor-image-service-test")
     Mockito.when(siteConfig.getSecureUrl).thenReturn("http://localhost/")
-    new ImageService(imageDao, editHistoryDao, topicDao, userService, siteConfig, springDB)
+    new ImageService(imageDao, userService, siteConfig, springDB)
 
   test("prepareImageReturnsNoneForPurged"):
     val service = newService()

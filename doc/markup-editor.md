@@ -89,6 +89,23 @@ Once the viewport has changed, the page scroll is followed as well (`watchPageSc
 answered with a recalculation; while someone else is scrolling — the browser, `isForeignScroll` — our animation is
 stopped and none is started; a scroll by the user (`touchmove`, `wheel`) stops the following.
 
+## Image deletion in the edit form
+
+The edit form of a topic (`edit.jsp`) shows every saved image with a «удалить» checkbox (`form.deleteImages`); the
+marked images are deleted together with the rest of the edit by `EditTopicController` — that part needs no
+JavaScript. Upload slots are the hidden `uploadedImages[i]` and the file input `images[i]` of the slot `i`
+(`ImageTopicRequest`); a named slot — an already uploaded preview — has no file input. That is why the file parts
+carry the slot index: without it the parts of the free slots do not line up with the slots, and the second image
+uploaded after a preview replaced the first one instead of joining it.
+
+Without JavaScript a slot freed by a marked image appears only after a server round (the preview re-renders the
+form). With JavaScript `initImageDeletion` (`add-form.js`) keeps the number of free file inputs equal to
+`freeImageSlots(limit, saved, checked, uploaded)` = `limit − uploaded − (saved − checked)`: it appends the pair
+`uploadedImages[k]` + `images[k]` to the slot container (`.edit-image-slots`; `data-image-limit` and `data-accept`
+come from the JSP) or removes the last free slots, the script-added ones first. `confirmImageDeletion` asks for a
+confirmation in the `submitHandler` of `setupFormWithSpinner`, before the form is locked, unless nothing is marked
+or the pressed button is `preview`. A row with a marked image is dimmed by CSS (`:has()`), without JavaScript.
+
 ## Tests
 
 The maths and the watching are top-level functions (`visibleViewportRect`, `inlineFormScrollTarget`,
@@ -111,6 +128,7 @@ browser against the dev server.
 | `markup-editor-loading.test.js` | Every page registers the `markup-editor` bundle — without it `initPreviewTabs` would never run |
 | `markup-toolbar-observer.test.js` | `initMarkupToolbar` observes only the textarea with `ResizeObserver` |
 | `inline-form-scroll.test.js` | The top-level functions of the autoscroll listed above |
+| `edit-images.test.js` | The image deletion of the edit form: the free upload slot count (`freeImageSlots`, `imageSlotChange`), the submit confirmation (`confirmImageDeletion`) and `initImageDeletion` on a fake DOM — a slot is added on marking, removed on unmarking, indexed after the named slots |
 
 How the tests are run and how they load `add-form.js` without the DOM is described in `AGENTS.md` (Running Tests,
 Testing).

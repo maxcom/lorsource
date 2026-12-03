@@ -56,12 +56,16 @@ class TopicPrepareService(sectionService: SectionService, groupService: GroupSer
     prepareTopic(message, tags, minimizeCut = false, None, text, Seq.empty, warnings, imageLazyLoad = false,
       ignoreList = ignoreList)
 
+  /** Предпросмотр топика: `images` — новые изображения, `excludeImages` — id сохранённых изображений,
+    * отмеченных для удаления (в предпросмотре их нет).
+    */
   def prepareTopicPreview(topic: Topic, tags: Seq[TagRef], newPoll: Option[Poll], text: MessageText,
-                          images: Seq[UploadedImagePreview])(using AnySession): PreparedTopic = {
+                          images: Seq[UploadedImagePreview], excludeImages: Set[Int] = Set.empty)
+                         (using AnySession): PreparedTopic = {
     val imageObjects = images.map(_.toImage)
 
     prepareTopic(topic, tags, minimizeCut = false, newPoll.map(pollPrepareService.preparePollPreview),
-      text, imageObjects, imageLazyLoad = false, ignoreList = currentIgnoreList)
+      text, imageObjects, imageLazyLoad = false, ignoreList = currentIgnoreList, excludeImages = excludeImages)
   }
 
   def prepareEditInfo(editInfo: EditInfoSummary, topic: Topic)(using session: AnySession): PreparedEditInfoSummary = {
@@ -84,7 +88,7 @@ class TopicPrepareService(sectionService: SectionService, groupService: GroupSer
    */
   private def prepareTopic(topic: Topic, tags: Seq[TagRef], minimizeCut: Boolean, poll: Option[PreparedPoll],
                            text: MessageText, images: Seq[Image] = Seq.empty, warnings: Seq[Warning] = Seq.empty,
-                           imageLazyLoad: Boolean, ignoreList: Set[Int])
+                           imageLazyLoad: Boolean, ignoreList: Set[Int], excludeImages: Set[Int] = Set.empty)
                            (using session: AnySession): PreparedTopic = {
     val group = groupService.getGroup(topic.groupId)
     val author = userService.getUserCached(topic.authorUserId)
@@ -115,7 +119,7 @@ class TopicPrepareService(sectionService: SectionService, groupService: GroupSer
 
     val preparedImages = if (section.imagepost || section.imageAllowed) {
       val currentImages = if (topic.id != 0) {
-        imageService.allImagesForTopic(topic)
+        imageService.allImagesForTopic(topic).filterNot(image => excludeImages.contains(image.id))
       } else {
         Seq.empty
       }

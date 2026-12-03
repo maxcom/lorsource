@@ -22,12 +22,20 @@ import sttp.client4.*
 import sttp.client4.httpclient.HttpClientSyncBackend
 import sttp.model.{HeaderNames, StatusCode, Uri}
 
+import java.io.File
+import scala.jdk.CollectionConverters.*
+import sttp.client4.BasicBodyPart
+import sttp.model.Part
+
 trait WebHelper extends FunFixtures { self: BaseFunSuite =>
   val AuthCookie = "remember_me"
   val MainUrl: Uri = Uri.unsafeParse("http://127.0.0.1:8080/")
 
   val TestUser = "Shaman007"
   val TestPassword = "passwd"
+
+  val GalleryGroup = 19393 // раздел «Галерея» (imagepost: формы add.jsp и edit.jsp — multipart)
+  val GalleryImage = "src/test/resources/images/i_want_to_be_a_hero__apng_animated__by_tamalesyatole-d5ht8eu.png"
 
   val backend: SyncBackend = HttpClientSyncBackend()
 
@@ -66,6 +74,35 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
 
       Left(doc.select(".error").text())
     }
+  }
+
+  /** Создаёт галерейный топик с изображениями и возвращает его id; один и тот же файл можно передать
+    * несколько раз.
+    */
+  def createGalleryTopic(auth: String, title: String, images: File*): Int = {
+    val response = basicRequest
+      .multipartBody(Seq[Part[BasicBodyPart]](
+          multipart("section", Section.Gallery.toString),
+          multipart("group", GalleryGroup.toString),
+          multipart("title", title),
+          multipart("msg", "текст галерейного топика"),
+          multipart("csrf", "csrf")) ++ images.map(multipartFile("images", _)))
+      .cookie(AuthCookie, auth)
+      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
+      .followRedirects(false)
+      .post(MainUrl.addPath("add.jsp"))
+      .send(backend)
+
+    assertEquals(response.code, StatusCode.Ok, s"не удалось создать галерейный топик: ${response.body.merge}")
+
+    val doc = Jsoup.parse(response.body.merge, MainUrl.toString)
+
+    assert(doc.select(".error").asScala.isEmpty, s"ошибки создания галерейного топика: ${doc.select(".error").text()}")
+
+    doc.select("a[href]").asScala
+      .find(_.text().contains("Перейти к сообщению"))
+      .map(_.attr("href").split("/").last.toInt)
+      .getOrElse(fail("ссылка на созданный топик не найдена"))
   }
 
   def deleteComment(auth: String, commentId: Int, reason: String = "test cleanup"): Unit = {

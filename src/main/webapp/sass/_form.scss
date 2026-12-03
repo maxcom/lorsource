@@ -443,3 +443,22 @@ form .error {
 .preview-button-js-hidden {
   display: none !important;
 }
+
+/* изображения в форме правки топика (edit.jsp): миниатюры сохранённых изображений с чекбоксом «удалить» */
+.edit-image {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin-bottom: 0.5em;
+
+  img {
+    height: 50px;
+    width: auto;
+  }
+
+  // отмеченное к удалению изображение приглушается — без JavaScript; браузер без :has() (Pale Moon)
+  // показывает просто отмеченный чекбокс
+  &:has(input[type="checkbox"]:checked) {
+    opacity: 0.5;
+  }
+}

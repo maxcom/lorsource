@@ -40,6 +40,7 @@ window.setupFormWithSpinner = function(options) {
       let submitted = false;
 
       initPreviewTabs($form[0]);
+      initImageDeletion($form[0]);
 
       const warnOnUnload = (e) => {
         if ($textarea.val() !== $textarea[0].defaultValue && !submitted) {
@@ -60,6 +61,7 @@ window.setupFormWithSpinner = function(options) {
         ...options.validateOptions,
         submitHandler: (form) => {
           if (submitted) { return; }
+          if (!confirmImageDeletion(form, clickedButton)) { return; }
           submitted = true;
           window.removeEventListener('beforeunload', warnOnUnload);
 
@@ -79,6 +81,97 @@ window.setupFormWithSpinner = function(options) {
     });
   });
 };
+
+/*
+ * Удаление изображений в форме правки топика (edit.jsp). Без JavaScript чекбоксы «удалить» уходят с формой
+ * как есть, а слоты загрузки под освободившиеся места появляются только после серверного предпросмотра.
+ * С JavaScript слот появляется сразу при отметке (initImageDeletion), а отправка формы с отмеченными
+ * изображениями спрашивает подтверждение (confirmImageDeletion).
+ */
+
+function freeImageSlots(imageLimit, savedImages, checkedImages, uploadedImages) {
+  return Math.max(0, imageLimit - uploadedImages - (savedImages - checkedImages));
+}
+
+function imageSlotChange(wanted, current) {
+  return wanted > current ? {add: wanted - current, remove: 0} : {add: 0, remove: current - wanted};
+}
+
+/* Возвращает true, когда форму можно отправлять: отмеченных изображений нет, нажат «Предпросмотр» (он ничего
+ * не удаляет) или пользователь согласился на удаление.
+ */
+function confirmImageDeletion(form, clickedButton) {
+  const marked = form.querySelectorAll('input[name="deleteImages"]:checked').length;
+
+  if (marked === 0 || (clickedButton && clickedButton.name === 'preview')) {
+    return true;
+  }
+
+  return window.confirm(`Отмеченные изображения (${marked}) будут удалены вместе с сохранением правки. Продолжить?`);
+}
+
+/* Следит за чекбоксами «удалить» и приводит число свободных слотов к freeImageSlots: добавляет в конец
+ * контейнера слот с теми же именами, uploadedImages[k] + images[k] (см. ImageTopicRequest), или убирает
+ * последние свободные слоты вместе с выбранным в них файлом — место снова занято, и это видно сразу.
+ * Контейнер слотов есть только в edit.jsp; на остальных страницах с setupFormWithSpinner ничего не делает.
+ */
+function initImageDeletion(form) {
+  const box = form.querySelector('[data-image-limit]');
+  if (!box) return;
+
+  // атрибут value здесь равносилен свойству: у hidden-поля, в отличие от текстового, они нераздельны
+  // (режим default по стандарту HTML), поэтому селектор видит и поставленный скриптом hidden.value,
+  // и серверное value=""
+  const uploaded = () => box.querySelectorAll('input[name^="uploadedImages["]:not([value=""])').length;
+  const free = () => box.querySelectorAll('input[type="file"]').length;
+  const checkboxes = () => form.querySelectorAll('input[name="deleteImages"]');
+  const checked = () => form.querySelectorAll('input[name="deleteImages"]:checked').length;
+
+  const addSlot = () => {
+    const index = box.querySelectorAll('input[name^="uploadedImages["]').length;
+
+    const hidden = document.createElement('input');
+    hidden.type = 'hidden';
+    hidden.name = `uploadedImages[${index}]`;
+    hidden.value = '';
+
+    const file = document.createElement('input');
+    file.type = 'file';
+    file.name = `images[${index}]`;
+    file.accept = box.dataset.accept;
+
+    const label = document.createElement('label');
+    label.textContent = 'Добавить изображение: ';
+    label.appendChild(file);
+
+    box.appendChild(hidden);
+    box.appendChild(label);
+  };
+
+  // свободные слоты всегда идут после именованных, а добавленные скриптом — последними: убирать можно с конца
+  const removeLastSlot = () => {
+    const files = box.querySelectorAll('input[type="file"]');
+    const file = files[files.length - 1];
+    const index = file.name.slice('images['.length, -1);
+
+    box.querySelector(`input[name="uploadedImages[${index}]"]`)?.remove();
+    (file.closest('label') || file).remove();
+  };
+
+  const sync = () => {
+    const wanted = freeImageSlots(Number(box.dataset.imageLimit), checkboxes().length, checked(), uploaded());
+    const change = imageSlotChange(wanted, free());
+
+    for (let i = 0; i < change.add; i++) {
+      addSlot();
+    }
+    for (let i = 0; i < change.remove; i++) {
+      removeLastSlot();
+    }
+  };
+
+  checkboxes().forEach((input) => input.addEventListener('change', sync));
+}
 
 /*
  * Иконки тулбара — Primer Octicons 19.42.0 (MIT License, Copyright (c) GitHub Inc.)

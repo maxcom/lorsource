@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2024 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -23,6 +23,11 @@ import java.util
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 import scala.jdk.CollectionConverters.*
 
+/** Слоты загрузки изображений формы. `uploadedImages(i)` — имя уже загруженного превью в i-м слоте или null
+  * (свободный слот); файл приходит частью запроса `images[i]` и только у свободного слота. Нумеровать части
+  * по индексу слота обязательно: у именованных слотов input'а файла нет, и без индекса части не совпадают
+  * со слотами (см. [[TopicService.processUploads]]).
+  */
 trait ImageTopicRequest:
   def images: Array[MultipartFile]
   def uploadedImages: Array[String]
@@ -51,7 +56,7 @@ class AddTopicRequest(
     @BeanProperty
     var uploadedImages: Array[String] = new Array[String](0),
     @BeanProperty
-    var images: Array[MultipartFile] = null,
+    var images: Array[MultipartFile] = new Array[MultipartFile](0),
     @BeanProperty
     var nick: User = null,
     @BeanProperty
@@ -98,9 +103,12 @@ class EditTopicRequest(
     @BeanProperty
     var uploadedImages: Array[String] = new Array[String](0),
     @BeanProperty
-    var images: Array[MultipartFile] = null,
+    var images: Array[MultipartFile] = new Array[MultipartFile](0),
     @BeanProperty
-    var lastEdit: java.lang.Long = null)
+    var lastEdit: java.lang.Long = null,
+    /** id изображений, отмеченных в форме для удаления; применяются вместе с остальными правками */
+    @BeanProperty
+    var deleteImages: Array[Int] = new Array[Int](0))
     extends ImageTopicRequest:
   def this() = this(title = null) // нужен конструктор по умолчанию для spring
 

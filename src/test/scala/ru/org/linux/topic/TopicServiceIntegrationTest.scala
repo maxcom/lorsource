@@ -18,6 +18,7 @@ import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.ContextConfiguration
 import ru.org.linux.PekkoConfiguration
+import ru.org.linux.gallery.Image
 import ru.org.linux.group.GroupService
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.msgbase.{MessageText, MsgbaseDao}
@@ -106,7 +107,8 @@ class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport
       pollVariants = None,
       multiselect = false,
       editorBonus = Map.empty,
-      images = Seq.empty)
+      images = Seq.empty,
+      deleteImages = Seq.empty)
 
     assert(changed, "изменился только текст")
     assertEquals(topicDao.getById(id).rawTitle, RawTitle)
@@ -132,11 +134,48 @@ class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport
       pollVariants = None,
       multiselect = false,
       editorBonus = Map.empty,
-      images = Seq.empty)
+      images = Seq.empty,
+      deleteImages = Seq.empty)
 
     assert(changed, "изменился только заголовок")
     assertEquals(topicDao.getById(id).rawTitle, newTitle)
     assertEquals(oldTitles(id), List(RawTitle))
+
+  test("deleting an image marks it deleted and records the image set before the edit"):
+    val id = createTopic(RawTitle)
+    val imageId = springDB.localTx:
+      sql"INSERT INTO images (topic, extension, main) VALUES ($id, 'jpg', false) RETURNING id"
+        .map(rs => rs.int(1)).single.apply().get
+
+    val oldMsg = topicDao.getById(id)
+    val form = new EditTopicRequest(msgid = oldMsg, title = RawTitle)
+    val newMsg = Topic.fromEditRequest(groupService.getGroup(oldMsg.groupId), oldMsg, form, publish = false)
+
+    val changed = topicService.updateAndCommit(
+      newMsg = newMsg,
+      oldMsg = oldMsg,
+      user = user,
+      newTags = None,
+      newText = msgbaseDao.getMessageText(id),
+      commit = false,
+      publish = false,
+      changeGroupId = None,
+      bonus = 0,
+      pollVariants = None,
+      multiselect = false,
+      editorBonus = Map.empty,
+      images = Seq.empty,
+      deleteImages = Seq(Image(imageId, id, s"images/$imageId/original.jpg", deleted = false)))
+
+    assert(changed, "изменился только набор изображений")
+
+    val deleted = springDB.run:
+      sql"SELECT deleted FROM images WHERE id = $imageId".map(rs => rs.boolean(1)).single.apply()
+    assertEquals(deleted, Some(true))
+
+    val oldImageSets = springDB.run:
+      sql"SELECT oldaddimages::text FROM edit_info WHERE msgid = $id".map(rs => rs.string(1)).list.apply()
+    assertEquals(oldImageSets, List(s"{$imageId}"))
 
   test("commit pays bonus once, repeated commit is rejected without double pay"):
     val id = createTopic(RawTitle)
@@ -160,7 +199,8 @@ class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport
         pollVariants = None,
         multiselect = false,
         editorBonus = Map.empty,
-        images = Seq.empty)
+        images = Seq.empty,
+        deleteImages = Seq.empty)
       ()
 
     commitTopic(5)

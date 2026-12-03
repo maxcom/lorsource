@@ -27,9 +27,7 @@ import scala.jdk.CollectionConverters.*
 
 object CsrfRecoveryWebTest:
   private val TestGroup = 4068
-  private val GalleryGroup = 19393 // раздел «Галерея» (imagepost: форма правки всегда multipart)
   private val GalleryTitle = "CSRF recovery gallery test"
-  private val GalleryImage = "src/test/resources/images/i_want_to_be_a_hero__apng_animated__by_tamalesyatole-d5ht8eu.png"
   private val Marker = "csrf-recovery-marker-text"
   private val CookieToken = "actual-cookie-token"
 
@@ -202,38 +200,11 @@ class CsrfRecoveryWebTest extends FunSuite with WebHelper:
 
       deleteTopic(auth, topicId)
 
-  /** Галерейный топик: раздел с imagepost, т.е. форма и create, и edit — multipart (CsrfFilter не видит параметры
-    * таких запросов, CSRF проверяется вручную в контроллере).
+  /** Галерейный топик (createGalleryTopic): раздел с imagepost, форма правки edit.jsp — multipart (CsrfFilter
+    * не видит параметры таких запросов, CSRF проверяется вручную в контроллере).
     */
-  private def createGalleryTopic(auth: String): Int =
-    val response = basicRequest
-      .multipartBody(
-        multipart("section", Section.Gallery.toString),
-        multipart("group", GalleryGroup.toString),
-        multipart("title", GalleryTitle),
-        multipart("msg", "исходный текст галерейного топика"),
-        multipart("csrf", "csrf"),
-        multipartFile("images", new File(GalleryImage)))
-      .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
-      .followRedirects(false)
-      .post(MainUrl.addPath("add.jsp"))
-      .send(backend)
-
-    assertEquals(response.code, StatusCode.Ok, s"не удалось создать галерейный топик: ${response.body.merge}")
-
-    val doc = Jsoup.parse(response.body.merge, MainUrl.toString)
-
-    assert(doc.select(".error").asScala.isEmpty, s"ошибки создания галерейного топика: ${doc.select(".error").text()}")
-
-    doc.select("a[href]").asScala
-      .find(_.text().contains("Перейти к сообщению"))
-      .map(_.attr("href").split("/").last.toInt)
-      .getOrElse(fail("ссылка на созданный топик не найдена"))
-  end createGalleryTopic
-
   authorized().test("edit.jsp: multipart-форма галереи при сбое CSRF возвращает форму, повторный сабмит правит"): auth =>
-    val topicId = createGalleryTopic(auth)
+    val topicId = createGalleryTopic(auth, GalleryTitle, new File(GalleryImage))
 
     try
       val failed = basicRequest

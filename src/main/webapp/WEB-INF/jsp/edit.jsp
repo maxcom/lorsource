@@ -29,6 +29,8 @@
 <%--@elvariable id="commit" type="java.lang.Boolean"--%>
 <%--@elvariable id="groups" type="java.util.List<ru.org.linux.group.Group>"--%>
 <%--@elvariable id="template" type="ru.org.linux.site.Template"--%>
+<%--@elvariable id="imagepost" type="java.lang.Boolean"--%>
+<%--@elvariable id="imageLimit" type="java.lang.Integer"--%>
 <%--@elvariable id="topicMenu" type="ru.org.linux.topic.TopicMenu"--%>
 
 <jsp:include page="/WEB-INF/jsp/head.jsp"/>
@@ -129,35 +131,51 @@
   </c:if>
 
   <c:if test="${imagepost}">
+    <c:set var="imageAccept" value=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif"/>
     <div class="control-group">
-      <c:choose>
-        <c:when test="${newPreparedMessage !=null}">
-          <c:set var="images" value="${newPreparedMessage.images}"/>
-        </c:when>
-        <c:otherwise>
-          <c:set var="images" value="${preparedMessage.images}"/>
-        </c:otherwise>
-      </c:choose>
-      <c:forEach var="image" items="${images}">
-        <div style="display: flex; align-items: center; gap: 1em">
-            <a href="${image.fullName}" target="_blank">
-              <img src="${image.mediumName}" style="height: 50px; width: auto">
-            </a>
-            <c:if test="${image.image.id != 0}">
-              <a href="/delete_image?id=${image.image.id}">удалить изображение</a>
-            </c:if>
+      <%-- сохранённые изображения топика: из полного списка, чтобы после предпросмотра отмеченные
+           к удалению не исчезали из формы и отметку можно было снять --%>
+      <c:forEach var="image" items="${preparedMessage.images}">
+        <div class="edit-image">
+          <a href="${image.fullName}" target="_blank">
+            <img src="${image.mediumName}" alt="">
+          </a>
+          <c:if test="${topicMenu.topicEditable}">
+            <label><form:checkbox path="deleteImages" value="${image.image.id}"/> удалить</label>
+          </c:if>
         </div>
       </c:forEach>
 
-      <c:forEach var="image" items="${form.uploadedImages}" varStatus="i">
-        <form:hidden path="uploadedImages[${i.index}]"/>
+      <%-- новые, ещё не сохранённые изображения превью: у загруженного, но не сохранённого, id == 0 --%>
+      <c:if test="${newPreparedMessage != null}">
+        <c:forEach var="image" items="${newPreparedMessage.images}">
+          <c:if test="${image.image.id == 0}">
+            <div class="edit-image">
+              <a href="${image.fullName}" target="_blank">
+                <img src="${image.mediumName}" alt="">
+              </a>
+            </div>
+          </c:if>
+        </c:forEach>
+      </c:if>
 
-        <c:if test="${image == null}">
-          <label>Добавить изображение:
-           <input type="file" name="images" accept=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif">
-          </label>
-        </c:if>
-      </c:forEach>
+      <%-- data-image-limit и data-accept читает add-form.js: при отметке изображения к удалению он добавляет
+           сюда слот с теми же именами, uploadedImages[k] + images[k] (см. ImageTopicRequest) --%>
+      <div class="edit-image-slots" data-image-limit="${imageLimit}" data-accept="${imageAccept}">
+        <c:forEach var="image" items="${form.uploadedImages}" varStatus="i">
+          <form:hidden path="uploadedImages[${i.index}]"/>
+
+          <c:if test="${image == null}">
+            <label>Добавить изображение:
+              <input type="file" name="images[${i.index}]" accept="${imageAccept}">
+            </label>
+          </c:if>
+        </c:forEach>
+      </div>
+
+      <c:if test="${topicMenu.topicEditable}">
+        <p class="help-block">Отмеченные изображения удаляются вместе с сохранением правки.</p>
+      </c:if>
     </div>
   </c:if>
 

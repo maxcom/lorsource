@@ -63,8 +63,8 @@ Test stdout/stderr is redirected to files (`redirectTestOutputToFile`), not the 
 when debugging.
 
 **JS tests:** `src/test/js/*.test.js` use the built-in `node:test` runner (no npm dependencies) and cover the markup
-editor logic in `src/main/webapp/js/markup-editor.js`, its loading order and the pages' script wiring, and the
-websocket reconnect of `realtime.js` by page visibility.
+editor logic in `src/main/webapp/js/markup-editor.js`, its loading order and the pages' script wiring, the
+websocket reconnect of `realtime.js` by page visibility and the image deletion helpers of the edit form.
 `exec-maven-plugin` runs them in `process-test-classes`, right
 before Surefire, so `mvn test` includes them; they honour `-DskipTests` but not `-Dmaven.test.skip=true`. Output goes
 to the console and a JUnit report is written to `target/js-tests.junit.xml`. Node itself is downloaded on the first
@@ -127,7 +127,8 @@ After an edit, with the server running:
   `target/lor-1.0-SNAPSHOT` and the page links to them under the new stamp — no `package`, no restart.
 - JSP: `mvn -DskipTests package`, then reload the page. Jasper notices the changed file within a few seconds
   (`modificationTestInterval`); no restart.
-- Scala or Java: `mvn -DskipTests package`, then restart.
+- Scala or Java: `mvn -DskipTests package`, then restart. A **deleted** source file needs `mvn clean` first: the
+  incremental build leaves its stale `.class` in `target/classes`, and the removed bean stays registered.
 
 A new file whose URL carries the stamp must be added to `AssetVersion.Files` — the stamp follows only the listed files.
 
@@ -158,9 +159,10 @@ All users in the test database have password `passwd`:
 - Markup editors (`.markup-tabs` in the topic, comment, profile and group forms) are split in two: `markup-editor.js`
   (global `MarkupEditor`) is the logic — commands for Markdown and LORCODE, editing the textarea; it must not touch the
   DOM at load time, which keeps it loadable in Node. `add-form.js` builds the UI on top of it (toolbar
-  `initMarkupToolbar`, preview tabs `initPreviewTabs`) and the inline comment form of the topic page; styles live in
+  `initMarkupToolbar`, preview tabs `initPreviewTabs`), the inline comment form of the topic page and the image
+  deletion of the edit form; styles live in
   `sass/_form.scss`. Loading order, Enter in lists, the autoscroll and on-screen keyboard handling of the inline form,
-  and what the JS tests cover are described in `doc/markup-editor.md` — read it before changing these files.
+  the image deletion, and what the JS tests cover are described in `doc/markup-editor.md` — read it before changing these files.
 
 ### Ops Scripts (production)
 
@@ -229,7 +231,7 @@ src/
 │       └── qrerror/                # standalone 502 page for CDN (self-contained)
 ├── test/
 │   ├── scala/ru/org/linux/         # Scala tests (MUnit); no src/test/java
-│   ├── js/                         # JS tests (node:test): markup-editor.js, its loading, realtime.js reconnect
+│   ├── js/                         # JS tests (node:test): markup-editor.js, its loading, realtime.js reconnect, edit form image deletion
 │   └── resources/                  # test Spring configs (common.xml, database.xml, config-test.properties), log4j2-test.xml
 sql/                                # liquibase (main.xml, updates/) + demo.db
 doc/                                # docs: data retention rules, markup editor and inline comment form
@@ -245,4 +247,5 @@ doc/                                # docs: data retention rules, markup editor 
 
 Update this file if the changes you have done are worth updating here. The intent of this file is to give you a rough
 idea of the project, from where you can explore further, if needed. Implementation details do not belong here: the
-markup editor and the inline comment form are described in `doc/markup-editor.md` — update that document instead.
+markup editor, the inline comment form and the image deletion of the edit form are described in `doc/markup-editor.md`
+— update that document instead.

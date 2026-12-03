@@ -21,10 +21,9 @@ import org.springframework.stereotype.Service
 import org.springframework.validation.Errors
 import org.springframework.web.multipart.MultipartFile
 import ru.org.linux.auth.AuthorizedSession
-import ru.org.linux.edithistory.{EditHistoryDao, EditHistoryObjectTypeEnum, EditHistoryRecord}
-import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.spring.SiteConfig
-import ru.org.linux.topic.{PreparedGalleryItem, PreparedImage, Topic, TopicDao}
+import ru.org.linux.topic.{PreparedGalleryItem, PreparedImage, Topic}
 import ru.org.linux.user.{User, UserService}
 import ru.org.linux.util.BadImageException
 import ru.org.linux.util.image.{ImageInfo, ImageUtil}
@@ -37,32 +36,18 @@ import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
 @Service
-class ImageService(imageDao: ImageDao, editHistoryDao: EditHistoryDao,
-                   topicDao: TopicDao, userService: UserService, siteConfig: SiteConfig,
-                   springDB: SpringDB)
+class ImageService(imageDao: ImageDao, userService: UserService, siteConfig: SiteConfig, springDB: SpringDB)
   extends StrictLogging {
 
   private val previewPath = new File(siteConfig.getUploadPath + "/gallery/preview")
   private val galleryPath = new File(siteConfig.getUploadPath + "/images")
   private val htmlPath = siteConfig.getUploadPath
 
-  def deleteImage(image: Image)(using session: AuthorizedSession): Unit = {
-    springDB.localTx {
-      val info = {
-        val oldImages = imageDao.allImagesForTopic(image.topicId)
-
-        EditHistoryRecord(
-          editor = session.user.id,
-          msgid = image.topicId,
-          oldaddimages = Some(oldImages.map(_.id)),
-          objectType = EditHistoryObjectTypeEnum.TOPIC)
-      }
-
-      imageDao.deleteImage(image)
-      editHistoryDao.insert(info)
-      topicDao.updateLastmod(image.topicId)
-    }
-  }
+  /** Пометить изображение удалённым (`images.deleted`). Историю правки и `lastmod` топика записывает
+    * вызывающий — [[ru.org.linux.topic.TopicService.modifyTopic]], в той же транзакции, что и остальные
+    * правки топика.
+    */
+  def deleteImage(image: Image)(using Transaction): Unit = imageDao.deleteImage(image)
 
   def prepareGalleryItem(item: GalleryItem): PreparedGalleryItem = {
     PreparedGalleryItem(item, userService.getUserCached(item.userid), new ImageInfo(htmlPath + item.image.getMedium))

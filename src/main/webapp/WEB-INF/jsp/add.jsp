@@ -165,7 +165,7 @@
         <form:hidden path="uploadedImages[${i.index}]"/>
         <c:if test="${v == null}">
           <label>Изображение #${i.index}:
-            <input type="file" name="images" accept=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif">
+            <input type="file" name="images[${i.index}]" accept=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif">
           </label>
         </c:if>
       </c:forEach>
