@@ -22,6 +22,14 @@
   // один запрос вместо отдельного запроса на каждого потребителя; результат
   // рассылается страничным скриптам документным событием events-refresh
   function updateEventsCount() {
+    // результат запроса покажут счётчики в шапке или страница уведомлений нового дизайна
+    // (#counter_block слушает events-refresh); у анонимного посетителя нет ни того, ни другого —
+    // запрос не нужен
+    if ($('#main_events_count').length === 0 && $('#main_events_count_number').length === 0 &&
+        $('#counter_block').length === 0) {
+      return;
+    }
+
     $.ajax({
       url: '/notifications-count',
       cache: false
@@ -128,6 +136,137 @@
     return Boolean(window._commentSubmitting) || $('#commentForm').find('.spinner').length > 0;
   }
 
+  // Соединение живёт, только пока страница видима. iOS, отправив браузер в фон, закрывает
+  // соединение, но страницу не уведомляет: onclose не приходит, readyState остаётся OPEN,
+  // а сообщений больше нет. Поэтому в фон страница уходит с закрытым соединением, а при
+  // возврате подключается заново — подписка на топик уходит снова, и сервер присылает
+  // пропущенные комментарии.
+  let ws = null;
+  let wsUrl = null;
+  let reconnectTimer = null;
+  // счётчик уведомлений страница отдаёт свежим. Доверять ему можно, пока первое соединение
+  // не закончилось — закрылось, упало, не открывшись, или брошено при уходе в фон: с этого
+  // момента кадры events-refresh пропущены, и перед следующим open счётчик уточняется
+  let counterFresh = true;
+
+  function connect() {
+    const socket = new WebSocket(`${wsUrl}ws`);
+
+    ws = socket;
+
+    // обработчики проверяют, что сокет всё ещё текущий: события сокета, закрытого при уходе
+    // в фон, могут прийти позже и не должны ничего менять
+    socket.onopen = function () {
+      if (ws !== socket) {
+        socket.close();
+        return;
+      }
+
+      if (RealtimeContext.topic) {
+        socket.send(`${RealtimeContext.topic} ${RealtimeContext.cid}`);
+      }
+
+      if (!counterFresh) {
+        scheduleEventsCountUpdate();
+      }
+    };
+
+    socket.onmessage = function (event) {
+      if (ws !== socket) {
+        return;
+      }
+
+      if (typeof event.data !== 'string') {
+        return;
+      }
+
+      const data = event.data;
+
+      if (data === EVENTS_REFRESH) {
+        updateEventsCount();
+        return;
+      }
+
+      if (!data.startsWith(COMMENT_PREFIX) && !data.startsWith(COMMENTS_PREFIX)) {
+        return;
+      }
+
+      // при отправке комментария страница вот-вот перезагрузится — уведомление не показываем
+      if (isCommentSubmitting()) {
+        socket.close();
+        return;
+      }
+
+      if (data.startsWith(COMMENTS_PREFIX)) {
+        const parts = data.substring(COMMENTS_PREFIX.length).split(' ');
+        const firstCid = Number(parts[0]);
+        const count = Number(parts[1]);
+
+        if (Number.isInteger(firstCid) && Number.isInteger(count) && firstCid > 0 && count > 0) {
+          onMissedComments(firstCid, count);
+        }
+      } else {
+        const cid = Number(data.substring(COMMENT_PREFIX.length));
+
+        if (Number.isInteger(cid) && cid > 0) {
+          onLiveComment(cid);
+        }
+      }
+
+      scheduleEventsCountUpdate();
+    };
+
+    socket.onclose = function () {
+      if (ws !== socket) {
+        return;
+      }
+
+      ws = null;
+      counterFresh = false;
+
+      // в фоне не переподключаемся: подключимся, когда страница снова станет видимой
+      if (document.visibilityState !== 'hidden') {
+        scheduleReconnect();
+      }
+    };
+  }
+
+  function scheduleReconnect() {
+    if (reconnectTimer !== null) {
+      return;
+    }
+
+    reconnectTimer = setTimeout(function () {
+      reconnectTimer = null;
+      connect();
+    }, RECONNECT_DELAY);
+  }
+
+  function cancelReconnect() {
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }
+
+  function disconnect() {
+    cancelReconnect();
+
+    const socket = ws;
+
+    ws = null;
+    counterFresh = false;
+
+    if (socket !== null) {
+      socket.close();
+    }
+  }
+
+  function connectNow() {
+    cancelReconnect();
+    connect();
+  }
+
   const RealtimeContext = {
     started: false,
     setupTopic: function (topic, link, cid) {
@@ -135,12 +274,14 @@
       RealtimeContext.link = link;
       RealtimeContext.cid = cid;
     },
-    start: function (wsUrl) {
+    start: function (url) {
+      // view-topic.jsp и footer.jsp вызывают start оба — подключается только первый
       if (RealtimeContext.started) {
         return;
       }
 
       RealtimeContext.started = true;
+      wsUrl = url;
 
       $script.ready('jquery', function () {
         $(function () {
@@ -148,62 +289,28 @@
             return;
           }
 
-          const ws = new WebSocket(`${wsUrl}ws`);
-
-          ws.onmessage = function (event) {
-            if (typeof event.data !== 'string') {
-              return;
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'hidden') {
+              disconnect();
+            } else if (ws === null) {
+              connectNow();
             }
+          });
 
-            const data = event.data;
-
-            if (data === EVENTS_REFRESH) {
-              updateEventsCount();
-              return;
+          // после возврата из кэша истории соединения может уже не быть — подключаемся, не дожидаясь visible
+          window.addEventListener('pageshow', function (event) {
+            if (event.persisted && ws === null) {
+              connectNow();
             }
+          });
 
-            if (!data.startsWith(COMMENT_PREFIX) && !data.startsWith(COMMENTS_PREFIX)) {
-              return;
-            }
-
-            // при отправке комментария страница вот-вот перезагрузится — уведомление не показываем
-            if (isCommentSubmitting()) {
-              ws.close();
-              return;
-            }
-
-            if (data.startsWith(COMMENTS_PREFIX)) {
-              const parts = data.substring(COMMENTS_PREFIX.length).split(' ');
-              const firstCid = Number(parts[0]);
-              const count = Number(parts[1]);
-
-              if (Number.isInteger(firstCid) && Number.isInteger(count) && firstCid > 0 && count > 0) {
-                onMissedComments(firstCid, count);
-              }
-            } else {
-              const cid = Number(data.substring(COMMENT_PREFIX.length));
-
-              if (Number.isInteger(cid) && cid > 0) {
-                onLiveComment(cid);
-              }
-            }
-
-            scheduleEventsCountUpdate();
-          };
-
-          if (RealtimeContext.topic) {
-            ws.onopen = function () {
-              ws.send(`${RealtimeContext.topic} ${RealtimeContext.cid}`);
-            };
+          if (document.visibilityState === 'hidden') {
+            // страница открыта в фоновой вкладке: подключимся, когда её покажут, а счётчик
+            // уведомлений к тому времени устареет
+            counterFresh = false;
+          } else {
+            connect();
           }
-
-          ws.onclose = function () {
-            RealtimeContext.started = false;
-
-            setTimeout(function () {
-              RealtimeContext.start(wsUrl);
-            }, RECONNECT_DELAY);
-          };
         });
       });
     }

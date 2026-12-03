@@ -63,7 +63,8 @@ Test stdout/stderr is redirected to files (`redirectTestOutputToFile`), not the 
 when debugging.
 
 **JS tests:** `src/test/js/*.test.js` use the built-in `node:test` runner (no npm dependencies) and cover the markup
-editor logic in `src/main/webapp/js/markup-editor.js`, its loading order and the pages' script wiring.
+editor logic in `src/main/webapp/js/markup-editor.js`, its loading order and the pages' script wiring, and the
+websocket reconnect of `realtime.js` by page visibility.
 `exec-maven-plugin` runs them in `process-test-classes`, right
 before Surefire, so `mvn test` includes them; they honour `-DskipTests` but not `-Dmaven.test.skip=true`. Output goes
 to the console and a JUnit report is written to `target/js-tests.junit.xml`. Node itself is downloaded on the first
@@ -202,8 +203,9 @@ All users in the test database have password `passwd`:
 - Integration tests require the database; OpenSearch tests use Testcontainers (Docker required)
 - JS (`src/test/js`): `node:test` + `node:assert/strict`, no dependencies. Editor tests go through the public API
   (`MarkupEditor`) with a fake textarea (`fake-textarea.js`); there is no DOM in Node, so the tests of `add-form.js`
-  run it inside a function with stubbed `window`/`$script`/`$` and read the JSPs as text. Helpers must not be named
-  `*.test.js`, the Maven run picks up only that pattern
+  run it inside a function with stubbed `window`/`$script`/`$` and read the JSPs as text. The reconnect tests of
+  `realtime.js` run it the same way with a fake `WebSocket` and `document` and `t.mock.timers`. Helpers must not be
+  named `*.test.js`, the Maven run picks up only that pattern
 
 ### Database Access
 
@@ -227,7 +229,7 @@ src/
 │       └── qrerror/                # standalone 502 page for CDN (self-contained)
 ├── test/
 │   ├── scala/ru/org/linux/         # Scala tests (MUnit); no src/test/java
-│   ├── js/                         # JS tests (node:test): markup-editor.js and its loading
+│   ├── js/                         # JS tests (node:test): markup-editor.js, its loading, realtime.js reconnect
 │   └── resources/                  # test Spring configs (common.xml, database.xml, config-test.properties), log4j2-test.xml
 sql/                                # liquibase (main.xml, updates/) + demo.db
 doc/                                # docs: data retention rules, markup editor and inline comment form
