@@ -99,6 +99,29 @@ class UserEventDaoIntegrationTest extends FunSuite with TransactionalTestSupport
       UserEventFilterEnum.ALL)
     assertEquals(eventsAfterDelete.size, 0)
 
+  test("deleteTopicEvents removes GROUP events"):
+    userEventDao.addEvent(
+      eventType = UserEventFilterEnum.GROUP.getType,
+      userId = UserEventDaoIntegrationTest.TestUserId,
+      isPrivate = false,
+      topicId = Some(UserEventDaoIntegrationTest.TestTopicId),
+      commentId = None,
+      message = None
+    )
+
+    def groupEventsOfTestTopic = userEventDao.getRepliesForUser(
+      UserEventDaoIntegrationTest.TestUserId,
+      showPrivate = true,
+      50,
+      0,
+      UserEventFilterEnum.GROUP).filter(_.topicId == UserEventDaoIntegrationTest.TestTopicId)
+
+    assert(groupEventsOfTestTopic.nonEmpty, "GROUP event is created")
+    springDB.localTx {
+      userEventDao.deleteTopicEvents(Seq(UserEventDaoIntegrationTest.TestTopicId))
+    }
+    assert(groupEventsOfTestTopic.isEmpty, "GROUP event is deleted together with the topic")
+
   test("removeSyntax"):
     springDB.localTx {
       userEventDao.deleteTopicEvents(Seq(UserEventDaoIntegrationTest.TestTopicId))

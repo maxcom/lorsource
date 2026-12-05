@@ -115,6 +115,9 @@
       <c:when test="${topic.event.eventType == 'WARNING'}">
          <span title="Уведомление модератора">⚠️</span>
       </c:when>
+      <c:when test="${topic.event.eventType == 'GROUP'}">
+        <span title="Новый топик в форуме">📁</span>
+      </c:when>
     </c:choose>
     </p>
   </div>
@@ -178,6 +181,9 @@
               <c:if test="${topic.event.closedWarning}"><s></c:if>
               <c:out value="${topic.event.eventMessage}" escapeXml="true"/>
               <c:if test="${topic.event.closedWarning}"></s></c:if>
+            </c:when>
+            <c:when test="${topic.event.eventType == 'GROUP'}">
+              <c:out value="${topic.group.title}"/>
             </c:when>
           </c:choose>
         </p>

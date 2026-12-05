@@ -25,9 +25,9 @@ import scala.jdk.CollectionConverters.*
 
 case class PreparedUserEvent(@BeanProperty event: UserEvent, messageText: Option[String], @BeanProperty author: User,
                              bonus: Option[Int], @BeanProperty section: Section,
-                             group: Group, tags: Seq[String], @BeanProperty lastId: Int, @BeanProperty date: Timestamp,
-                             commentId: Int, @BeanProperty count: Int = 1, authors: Set[User],
-                             reactions: Seq[ReactionListItem]) {
+                             @BeanProperty group: Group, tags: Seq[String], @BeanProperty lastId: Int,
+                             @BeanProperty date: Timestamp, commentId: Int, @BeanProperty count: Int = 1,
+                             authors: Set[User], reactions: Seq[ReactionListItem]) {
   def withSimilarFav(event: UserEvent, author: User): PreparedUserEvent = {
     assume(this.event.unread == event.unread)
 

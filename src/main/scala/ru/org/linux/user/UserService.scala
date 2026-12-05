@@ -206,6 +206,9 @@ class UserService(siteConfig: SiteConfig, userDao: UserDao, ignoreListDao: Ignor
 
   def getModerators: Seq[(User, Boolean)] = prepareUserWithActivity(userDao.getModerators, activityDays = 30)
 
+  /** Идентификаторы модераторов, заходивших на сайт за последние 30 суток */
+  def getActiveModeratorIds: Set[Int] = getModerators.collect { case (user, active) if active => user.id }.toSet
+
   def getCorrectors: Seq[(User, Boolean)] = prepareUserWithActivity(userDao.getCorrectors, activityDays = 30)
 
   def getRecentUserpics: Seq[(User, Userpic)] = {

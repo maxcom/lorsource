@@ -87,10 +87,12 @@ class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: S
     topicTagService.updateTags(msgid, tags)
 
     val notified = if (!previewMsg.draft) {
+      val groupSubscribers = topicGroupSubscribers(group.id, user.id)
+
       if (section.premoderated) {
-        sendEvents(message, msgid, Seq.empty, user.id)
+        sendEvents(message, msgid, Seq.empty, user.id, groupSubscribers)
       } else {
-        sendEvents(message, msgid, tags, user.id)
+        sendEvents(message, msgid, tags, user.id, groupSubscribers)
       }
     } else {
       Set.empty[Int]
@@ -103,14 +105,25 @@ class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: S
     (msgid, notified)
   }
 
+  /** Кому событие GROUP о новом топике группы: активные модераторы нового топика форума «Linux-org-ru»
+    * ([[Group.LinuxOrgRu]]) — всегда, независимо от подписок по тегам и списков игнорирования. Автору — никогда.
+    */
+  private def topicGroupSubscribers(groupId: Int, author: Int): Set[Int] =
+    if groupId == Group.LinuxOrgRu then userService.getActiveModeratorIds - author else Set.empty
+
   /**
-   * Отправляет уведомления типа REF (ссылка на пользователя) и TAG (уведомление по тегу)
-   *
-   * @param message текст сообщения
-   * @param msgid   идентификатор сообщения
-   * @param author  автор сообщения (ему не будет отправлено уведомление)
-   */
-  private def sendEvents(message: MessageText, msgid: Int, tags: Seq[String], author: Int): Set[Int] = {
+    * Отправляет уведомления типа REF (ссылка на пользователя), TAG (уведомление по тегу) и GROUP (новый топик
+    * группы).
+    *
+    * @param message текст сообщения
+    * @param msgid   идентификатор сообщения
+    * @param tags    теги сообщения
+    * @param author  автор сообщения (ему не будет отправлено уведомление)
+    * @param groupSubscribers кому отправить GROUP независимо от тегов; уже оповещённым упоминанием или тегом
+    *                        он не отправляется
+    */
+  private def sendEvents(message: MessageText, msgid: Int, tags: Seq[String], author: Int,
+                         groupSubscribers: Set[Int]): Set[Int] = {
     val notifiedUsers = userEventService.getNotifiedUsers(msgid)
 
     var userRefs = textService.mentions(message)
@@ -126,7 +139,14 @@ class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: S
     userEventService.addUserRefEvent(userRefIds, msgid)
     userEventService.addUserTagEvent(tagUsers, msgid)
 
-    userRefIds ++ tagUsers
+    // по одному уведомлению на топик: упоминанием или тегом уже оповещены
+    val tagUserSet = tagUsers.toSet
+    val groupUsers = groupSubscribers
+      .filterNot(u => notifiedUsers.contains(u) || userRefIds.contains(u) || tagUserSet.contains(u))
+
+    userEventService.addGroupEvent(groupUsers.toSeq, msgid)
+
+    userRefIds ++ tagUsers ++ groupUsers
   }
 
   private def modifyTopic(newMsg: Topic, oldMsg: Topic, user: User, newTags: Option[Seq[String]], newText: MessageText,
@@ -238,9 +258,13 @@ class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: S
       val notified = if (!newMsg.draft && !newMsg.expired) {
         val section = sectionService.getSection(oldMsg.sectionId)
 
+        // впервые опубликованный черновик для получателей GROUP — новый топик
+        val groupSubscribers =
+          if publish then topicGroupSubscribers(oldMsg.groupId, oldMsg.authorUserId) else Set.empty
+
         if (newTags.isDefined && TopicService.sendTagEventsNeeded(section, oldMsg, commit)) {
-          sendEvents(newText, oldMsg.id, newTags.get, oldMsg.authorUserId)
-        } else sendEvents(newText, oldMsg.id, Seq.empty, oldMsg.authorUserId)
+          sendEvents(newText, oldMsg.id, newTags.get, oldMsg.authorUserId, groupSubscribers)
+        } else sendEvents(newText, oldMsg.id, Seq.empty, oldMsg.authorUserId, groupSubscribers)
       } else Set.empty[Int]
 
       if publish then

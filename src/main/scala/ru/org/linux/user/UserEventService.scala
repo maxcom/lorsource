@@ -49,13 +49,7 @@ class UserEventService(userEventDao: UserEventDao, userService: UserService, spr
    * @param users   список пользователей. которых надо оповестить
    * @param topicId идентификационный номер топика
    */
-  def addUserRefEvent(users: Set[Int], topicId: Int): Unit = springDB.localTx {
-    userEventDao.insertTopicNotification(topicId, users)
-
-    users.foreach { user =>
-      userEventDao.addEvent(REFERENCE.getType, user, isPrivate = false, Some(topicId), None, None)
-    }
-  }
+  def addUserRefEvent(users: Set[Int], topicId: Int): Unit = addTopicEvent(REFERENCE, users, topicId)
 
   def getNotifiedUsers(topicId: Int): util.Set[Integer] = userEventDao.getNotifiedUsers(topicId).toSet.asJava
 
@@ -71,11 +65,29 @@ class UserEventService(userEventDao: UserEventDao, userService: UserService, spr
    * @param userIdList список ID пользователей, которых надо оповестить
    * @param topicId    идентификационный номер топика
    */
-  def addUserTagEvent(userIdList: Seq[Int], topicId: Int): Unit = springDB.localTx {
-    userEventDao.insertTopicNotification(topicId, userIdList)
+  def addUserTagEvent(userIdList: Seq[Int], topicId: Int): Unit = addTopicEvent(TAG, userIdList, topicId)
 
-    userIdList.foreach { userId =>
-      userEventDao.addEvent(TAG.getType, userId, isPrivate = false, Some(topicId), None, None)
+  /**
+    * Добавление уведомления о новом топике группы (форума).
+    *
+    * @param userIdList список ID пользователей, которых надо оповестить
+    * @param topicId    идентификационный номер топика
+    */
+  def addGroupEvent(userIdList: Seq[Int], topicId: Int): Unit = addTopicEvent(GROUP, userIdList, topicId)
+
+  /** Уведомление о топике (REF, TAG, GROUP): получатели запоминаются за топиком в topic_users_notified, поэтому
+    * повторно по этому топику не оповещаются.
+    *
+    * @param eventType тип уведомления
+    * @param users     список ID пользователей, которых надо оповестить
+    * @param topicId   идентификационный номер топика
+    */
+  private def addTopicEvent(eventType: UserEventFilterEnum, users: Iterable[Int],
+                            topicId: Int): Unit = springDB.localTx {
+    userEventDao.insertTopicNotification(topicId, users)
+
+    users.foreach { userId =>
+      userEventDao.addEvent(eventType.getType, userId, isPrivate = false, Some(topicId), None, None)
     }
   }
 
