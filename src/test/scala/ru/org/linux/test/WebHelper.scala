@@ -108,6 +108,54 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
       .getOrElse(fail("ссылка на созданный топик не найдена"))
   }
 
+  /** Сохраняет черновик топика в форуме и возвращает его id */
+  def createDraft(auth: String, groupId: Int, title: String, text: String): Either[String, Int] = {
+    val response = basicRequest
+      .body(Map(
+        "section" -> Section.Forum.toString,
+        "group" -> groupId.toString,
+        "csrf" -> "csrf",
+        "title" -> title,
+        "msg" -> text,
+        "draft" -> "Сохранить в черновики"))
+      .cookie(AuthCookie, auth)
+      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
+      .followRedirects(false)
+      .post(MainUrl.addPath("add.jsp"))
+      .send(backend)
+
+    if ((response.code == StatusCode.SeeOther || response.code == StatusCode.Found) &&
+        response.header(HeaderNames.Location).isDefined) {
+      Uri.parse(response.header(HeaderNames.Location).get).map(u => u.pathSegments.segments.last.v.toInt)
+    } else {
+      val doc = Jsoup.parse(response.body.merge, response.request.uri.toString())
+
+      Left(doc.select(".error").text())
+    }
+  }
+
+  /** Страница топика любого раздела. view-message.jsp перенаправляет на канонический адрес топика; редирект
+    * проходится вручную, иначе теряется cookie авторизации.
+    */
+  def topicPage(auth: String, topicId: Int): String = {
+    val redirect = basicRequest
+      .get(uri"${MainUrl}view-message.jsp?msgid=$topicId")
+      .cookie(AuthCookie, auth)
+      .followRedirects(false)
+      .send(backend)
+
+    assertEquals(redirect.code, StatusCode.Found, "redirect status code")
+
+    val location = redirect.header(HeaderNames.Location).getOrElse(fail("Location header missing"))
+    val topicUri = Uri.parse(MainUrl.toString.stripSuffix("/") + location).fold(e => fail(e), identity)
+
+    val response = basicRequest.get(topicUri).cookie(AuthCookie, auth).send(backend)
+
+    assertEquals(response.code, StatusCode.Ok, "status code")
+
+    response.body.merge
+  }
+
   def deleteComment(auth: String, commentId: Int, reason: String = "test cleanup"): Unit = {
     val response = basicRequest
       .body(Map(

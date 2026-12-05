@@ -27,6 +27,7 @@
 <%--@elvariable id="nextMessage" type="ru.org.linux.topic.Topic"--%>
 <%--@elvariable id="template" type="ru.org.linux.site.Template"--%>
 <%--@elvariable id="showDeleted" type="Boolean"--%>
+<%--@elvariable id="showModerationNote" type="Boolean"--%>
 <%--@elvariable id="group" type="ru.org.linux.group.Group"--%>
 <%--@elvariable id="commentsPrepared" type="java.util.List<ru.org.linux.comment.PreparedComment>"--%>
 <%--@elvariable id="page" type="Integer"--%>
@@ -170,6 +171,10 @@
     </c:if>
 </c:if>
 </c:set>
+
+<c:if test="${showModerationNote}">
+  <lor:moderation-note/>
+</c:if>
 
 <lor:topic
         memoriesInfo="${memoriesInfo}"

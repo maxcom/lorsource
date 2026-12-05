@@ -32,6 +32,9 @@ import sttp.model.{StatusCode, Uri}
   *
   * Топику выставляется postscore «только для модераторов», поэтому запрет не зависит от score тестовых пользователей.
   * Автор в течение 14 дней после удаления видит свой комментарий независимо от топика.
+  *
+  * Автору комментария, удалённого модератором, показывается предупреждение о правилах
+  * (tags/moderation-note.tag), модератору — нет.
   */
 object DeletedCommentWebTest:
   private val TestGroup = 4068
@@ -39,6 +42,7 @@ object DeletedCommentWebTest:
   private val TestTitle = "Deleted Comment View Web Test"
   private val Marker = "xyzzy-view-deleted-marker-3141"
   private val ForbiddenMessage = "Вы не можете посмотреть это удаленное сообщение"
+  private val Note = "Ваше сообщение было удалено модератором"
 
 @ContextHierarchy(
   Array(
@@ -94,11 +98,13 @@ class DeletedCommentWebTest extends FunSuite with WebHelper with SpringTestSuppo
 
       assertEquals(moderatorStatus, StatusCode.Ok, s"body: $moderatorHtml")
       assert(moderatorHtml.contains(Marker), "moderator should see deleted comment")
+      assert(!moderatorHtml.contains(Note), "moderator should not see the moderation note")
 
       val (authorStatus, authorHtml) = viewDeleted(auth, commentId)
 
       assertEquals(authorStatus, StatusCode.Ok, s"body: $authorHtml")
       assert(authorHtml.contains(Marker), "author should see own recently deleted comment")
+      assert(authorHtml.contains(Note), "author should see the moderation note: comment deleted by moderator")
 
       assertForbidden(viewDeleted(doLogin("edo", "passwd"), commentId), "только для модераторов")
 

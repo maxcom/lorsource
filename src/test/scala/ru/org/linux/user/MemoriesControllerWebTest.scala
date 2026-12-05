@@ -15,12 +15,10 @@
 package ru.org.linux.user
 
 import munit.FunSuite
-import org.jsoup.Jsoup
 import ru.org.linux.csrf.CSRFProtectionService
-import ru.org.linux.section.Section
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
-import sttp.model.{HeaderNames, StatusCode, Uri}
+import sttp.model.StatusCode
 
 /** POST /memories.jsp?add проверяет видимость топика через TopicPermissionService.checkView, как и страница топика:
   * несуществующий, удаленный и чужой черновик неотличимы друг от друга (404), обычный топик — 200.
@@ -43,32 +41,6 @@ class MemoriesControllerWebTest extends FunSuite with WebHelper:
       .post(MainUrl.addPath("memories.jsp"))
       .send(backend)
   end postAdd
-
-  private def createDraft(auth: String): Either[String, Int] =
-    val response = basicRequest
-      .body(
-        Map(
-          "section" -> Section.Forum.toString,
-          "group" -> TestGroup.toString,
-          "csrf" -> "csrf",
-          "title" -> DraftTitle,
-          "msg" -> "черновик для MemoriesControllerWebTest",
-          "draft" -> "Сохранить в черновики"
-        ))
-      .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
-      .followRedirects(false)
-      .post(MainUrl.addPath("add.jsp"))
-      .send(backend)
-
-    if (response.code == StatusCode.SeeOther || response.code == StatusCode.Found) &&
-      response.header(HeaderNames.Location).isDefined
-    then
-      Uri.parse(response.header(HeaderNames.Location).get).map(u => u.pathSegments.segments.last.v.toInt)
-    else
-      val doc = Jsoup.parse(response.body.merge, response.request.uri.toString())
-      Left(doc.select(".error").text())
-  end createDraft
 
   test("add favorite to normal topic returns 200"):
     val authorAuth = doLogin()
@@ -93,7 +65,9 @@ class MemoriesControllerWebTest extends FunSuite with WebHelper:
 
   test("add favorite to another user's draft is indistinguishable from nonexistent (404)"):
     val authorAuth = doLogin()
-    val topicId = createDraft(authorAuth).fold(v => fail(v), identity)
+    val topicId = createDraft(authorAuth, TestGroup, DraftTitle, "черновик для MemoriesControllerWebTest").fold(
+      v => fail(v),
+      identity)
 
     try
       val userAuth = doLogin("edo", "passwd")

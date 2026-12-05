@@ -17,7 +17,7 @@ package ru.org.linux.topic
 import munit.FunSuite
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
-import sttp.model.{HeaderNames, StatusCode, Uri}
+import sttp.model.StatusCode
 
 object DeleteTopicReasonXssWebTest:
   private val TestGroup = 4068
@@ -38,23 +38,7 @@ class DeleteTopicReasonXssWebTest extends FunSuite with WebHelper:
 
     deleteTopic(auth, topicId, reason = XssReason)
 
-    // view-message.jsp redirects to the canonical topic link; follow manually to keep the auth cookie
-    val redirect = basicRequest
-      .get(uri"${MainUrl}view-message.jsp?msgid=$topicId")
-      .cookie(AuthCookie, auth)
-      .followRedirects(false)
-      .send(backend)
-
-    assertEquals(redirect.code, StatusCode.Found, "redirect status code")
-
-    val location = redirect.header(HeaderNames.Location).getOrElse(fail("Location header missing"))
-    val topicUri = Uri.parse(MainUrl.toString.stripSuffix("/") + location).fold(e => fail(e), identity)
-
-    val response = basicRequest.get(topicUri).cookie(AuthCookie, auth).send(backend)
-
-    assertEquals(response.code, StatusCode.Ok, "status code")
-
-    assertReasonEscaped(response.body.merge)
+    assertReasonEscaped(topicPage(auth, topicId))
 
   authorized().test("deletion reason is escaped on user deleted-topics page"): auth =>
     val topicId = createTopic(auth, TestGroup, "Test deletion reason escaping (deleted-topics page)").fold(

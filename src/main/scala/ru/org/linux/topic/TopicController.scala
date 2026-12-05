@@ -216,6 +216,7 @@ class TopicController(sectionService: SectionService, topicDao: TopicDao, prepar
     params.put("showDeleted", Boolean.box(showDeleted))
     params.put("message", topic)
     params.put("preparedMessage", preparedMessage)
+    params.put("showModerationNote", Boolean.box(showModerationNote(topic, preparedMessage)))
 
     params.put("ogDescription", MessageTextService.trimPlainText(plainText, 160, encodeHtml = true))
     params.put("page", Integer.valueOf(page))
@@ -309,6 +310,15 @@ class TopicController(sectionService: SectionService, topicDao: TopicDao, prepar
 
     new ModelAndView("view-topic", params.asJava)
   }
+
+  /** Предупреждение о правилах на странице удалённого топика: его видит автор, чей топик удалил модератор.
+    * Только в постмодерируемых разделах: удаление неподтверждённого топика премодерируемого раздела — отказ
+    * в публикации, а не нарушение правил. Черновик не публиковался, поэтому для него предупреждения тоже нет.
+    */
+  private def showModerationNote(topic: Topic, prepared: PreparedTopic)(using session: AnySession): Boolean =
+    topic.deleted && !topic.draft && !prepared.section.premoderated &&
+      session.authorized && session.user.id == topic.authorUserId &&
+      Option(prepared.deleteInfo).exists(_.userid != topic.authorUserId)
 
   private def getCommentList(topic: Topic, showDeleted: Boolean): CommentList = {
     if (topic.isCommentsHidden && !showDeleted) {
