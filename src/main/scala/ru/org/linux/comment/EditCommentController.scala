@@ -60,7 +60,9 @@ class EditCommentController(commentService: CommentCreateService, msgbaseDao: Ms
       throw new ServletParameterException(errors.getAllErrors.asScala.map(_.getDefaultMessage).mkString(", "))
 
     val original = commentRequest.getOriginal
-    if (original == null) throw new ServletParameterException("Комментарий не задан")
+    commentService.checkRequiredParams(commentRequest, editMode = true)
+
+    commentService.checkCommentTopic(original, topic)
 
     val comment = commentRequest.getOriginal
 
@@ -100,6 +102,9 @@ class EditCommentController(commentService: CommentCreateService, msgbaseDao: Ms
   def editCommentPostHandler(@ModelAttribute("add") @Validated commentRequest: CommentRequest, errors: Errors,
                              request: HttpServletRequest, @RequestAttribute("captchaRequired")
                              captchaRequired: Boolean): ModelAndView = AuthorizedOnly { implicit currentUser =>
+    commentService.checkRequiredParams(commentRequest, editMode = true)
+    commentService.checkCommentTopic(commentRequest.getOriginal, commentRequest.getTopic)
+
     if !commentRequest.isPreviewMode && !errors.hasErrors && captchaRequired then
       captcha.checkCaptcha(request, errors)
 

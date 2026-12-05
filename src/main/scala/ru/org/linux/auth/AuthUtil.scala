@@ -281,7 +281,7 @@ object AuthUtil extends StrictLogging:
             if formUser.blocked || !formUser.activated then
               errors.rejectValue("user", null, s"Пользователь \"${formUser.nick}\" заблокирован или не активирован")
               session
-            else if !passwordEncoder.matches(formPassword.get, formUser.password) then
+            else if !formPassword.exists(password => passwordEncoder.matches(password, formUser.password)) then
               logger.warn("Password of {} does not match; remote IP: {}; {}", formUser.nick, request.getRemoteAddr)
 
               loginAttemptCache.recordFailedAttempt(request.getRemoteAddr, formUser.nick)

@@ -29,6 +29,7 @@ import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.topic.*
+import ru.org.linux.util.ServletParameterException
 import ru.org.linux.user.UserService
 import ru.org.linux.warning.WarningService.MaxWarningsPerHour
 import ru.org.linux.warning.WarningType.idToType
@@ -49,6 +50,9 @@ class WarningController(warningService: WarningService, topicDao: TopicDao, comm
   @RequestMapping(value = Array("/post-warning"), method = Array(RequestMethod.GET))
   def showForm(@ModelAttribute(value = "request") request: PostWarningRequest,
                errors: Errors): ModelAndView = AuthorizedOnly { implicit currentUser =>
+    if request.topic == null then
+      throw new ServletParameterException("тема не задана")
+
     val group = groupService.getGroup(request.topic.groupId)
 
     checkRequest(group, request, errors)
@@ -96,6 +100,9 @@ class WarningController(warningService: WarningService, topicDao: TopicDao, comm
   @RequestMapping(value = Array("/post-warning"), method = Array(RequestMethod.POST))
   def post(@ModelAttribute(value = "request") request: PostWarningRequest,
            errors: Errors): ModelAndView = AuthorizedOnly { implicit currentUser =>
+    if request.topic == null then
+      throw new ServletParameterException("тема не задана")
+
     val group = groupService.getGroup(request.topic.groupId)
 
     checkRequest(group, request, errors)
@@ -162,7 +169,9 @@ class WarningController(warningService: WarningService, topicDao: TopicDao, comm
   private def checkRequest(group: Group, request: PostWarningRequest, errors: Errors)
                          (using currentUser: AuthorizedSession): Unit = {
     assert(request.topic.groupId == group.id)
-    assert(request.comment == null || request.comment.topicId == request.topic.id)
+
+    if request.comment != null && request.comment.topicId != request.topic.id then
+      throw new ServletParameterException("некорректная тема")
 
     val topicAuthor = userService.getUserCached(request.topic.authorUserId)
 

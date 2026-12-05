@@ -17,6 +17,7 @@ package ru.org.linux.comment
 import com.google.common.base.Preconditions
 import com.typesafe.scalalogging.StrictLogging
 import jakarta.servlet.http.HttpServletRequest
+import org.jspecify.annotations.Nullable
 import org.springframework.stereotype.Service
 import org.springframework.validation.Errors
 import org.springframework.web.bind.WebDataBinder
@@ -29,7 +30,7 @@ import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.topic.{Topic, TopicDao, TopicPermissionService}
 import ru.org.linux.user.*
-import ru.org.linux.util.ExceptionBindingErrorProcessor
+import ru.org.linux.util.{ExceptionBindingErrorProcessor, ServletParameterException}
 
 import java.beans.PropertyEditorSupport
 import scala.collection.mutable
@@ -168,8 +169,32 @@ class CommentCreateService(commentDao: CommentDao, topicDao: TopicDao, userServi
     }
   }
 
+  /** Обязательные параметры формы комментария заданы: тема — всегда, редактируемый комментарий (original) — в форме
+    * правки. Иначе запрос некорректен (400), а дальше по обработчику его ждал бы NPE; ошибка привязки (неразборчивое
+    * значение) оставляет поле пустым — то же, что отсутствие параметра.
+    *
+    * @param commentRequest WEB-форма, содержащая данные
+    * @param editMode       форма правки комментария
+    */
+  @throws[ServletParameterException]
+  def checkRequiredParams(commentRequest: CommentRequest, editMode: Boolean): Unit =
+    if commentRequest.getTopic == null then
+      throw new ServletParameterException("тема не задана")
+    if editMode && commentRequest.getOriginal == null then
+      throw new ServletParameterException("Комментарий не задан")
+
+  /** Комментарий из другой темы, чем тема запроса, — некорректный запрос (400), а не нарушение прав: без явной
+    * проверки несогласованные параметры доходят до assert в CommentPrepareService.prepareCommentOnly.
+    */
+  @throws[ServletParameterException]
+  def checkCommentTopic(@Nullable comment: Comment, topic: Topic): Unit =
+    if comment != null && comment.topicId != topic.id then
+      throw new ServletParameterException("некорректная тема")
+
   @throws[UserNotFoundException]
   def prepareReplyto(add: CommentRequest, topic: Topic)(using currentUser: AnySession): Map[String, AnyRef] = {
+    checkCommentTopic(add.getReplyto, topic)
+
     if (add.getReplyto != null && permissionService.canShowReplyPreview(add.getReplyto, topic)) {
       val ignoreList = currentUser.opt.map(user => ignoreListDao.get(user.user.id)).getOrElse(Set.empty)
 

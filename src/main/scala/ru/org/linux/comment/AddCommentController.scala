@@ -54,8 +54,7 @@ class AddCommentController(commentPrepareService: CommentPrepareService,
     */
   @RequestMapping(value = Array("/add_comment.jsp"), method = Array(RequestMethod.GET))
   def showFormReply(@ModelAttribute("add") @Validated add: CommentRequest, errors: Errors): ModelAndView = MaybeAuthorizedCtx { 
-    if (add.getTopic == null)
-      throw new ServletParameterException("тема не задана")
+    commentService.checkRequiredParams(add, editMode = false)
 
     addCommentChecker.checkCommentPosting(add.getTopic).checkOrError(errors)
 
@@ -92,6 +91,8 @@ class AddCommentController(commentPrepareService: CommentPrepareService,
   @RequestMapping(value = Array("/add_comment.jsp"), method = Array(RequestMethod.POST))
   def addComment(@ModelAttribute("add") @Validated add: CommentRequest, errors: Errors, request: HttpServletRequest,
                  @RequestAttribute("captchaRequired") captchaRequired: Boolean): ModelAndView = MaybeAuthorized { /* no implicit! */ sessionUserOpt =>
+    commentService.checkRequiredParams(add, editMode = false)
+
     val attempt = AuthUtil.beginCaptchaCheckedAttempt(captcha, loginAttemptCache, sessionUserOpt, add.getNick,
       add.isPreviewMode, captchaRequired, request, errors)
 
@@ -103,8 +104,7 @@ class AddCommentController(commentPrepareService: CommentPrepareService,
 
     val comment = commentService.getComment(add, user, request)
 
-    if add.getTopic != null then
-      addCommentChecker.checkCommentPosting(add.getTopic)(using postingUser).checkOrError(errors)
+    addCommentChecker.checkCommentPosting(add.getTopic)(using postingUser).checkOrError(errors)
 
     if (textService.isEmpty(MessageText(add.getMsg, postingUser.profile.formatMode))) {
       errors.rejectValue("msg", null, "комментарий не может быть пустым")
@@ -112,15 +112,11 @@ class AddCommentController(commentPrepareService: CommentPrepareService,
 
     val msg = commentService.getCommentBody(add, user, errors, postingUser.profile.formatMode)
 
-    if (add.isPreviewMode || errors.hasErrors || comment == null) {
-      val info = if (add.getTopic != null) {
-        val postscore = postScoreChecker.commentRestrictionScore(add.getTopic)
+    if (add.isPreviewMode || errors.hasErrors) {
+      val postscore = postScoreChecker.commentRestrictionScore(add.getTopic)
 
-        Map("postscoreInfo" -> PostScoreChecker.getPostScoreInfo(postscore),
-          "comment" -> commentPrepareService.prepareCommentForEdit(comment, msg))
-      } else {
-        Map.empty
-      }
+      val info = Map("postscoreInfo" -> PostScoreChecker.getPostScoreInfo(postscore),
+        "comment" -> commentPrepareService.prepareCommentForEdit(comment, msg))
 
       new ModelAndView("add_comment", (commentService.prepareReplyto(add, add.getTopic)(using sessionUserOpt) ++ info).asJava)
     } else {
