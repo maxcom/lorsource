@@ -28,6 +28,7 @@ import ru.org.linux.exception.ExceptionResolver
 import ru.org.linux.markup.MessageTextService
 import ru.org.linux.msgbase.MsgbaseDao
 import ru.org.linux.realtime.{RealtimeEventHub, RealtimeWebsocketHandler}
+import ru.org.linux.rights.ViewDeletedCommentChecker
 import ru.org.linux.search.{MoreLikeThisService, SearchQueueListener, SearchQueueSender}
 import ru.org.linux.section.SectionService
 import ru.org.linux.user.{IgnoreListDao, MemoriesDao}
@@ -73,6 +74,7 @@ class TopicIntegrationTestConfiguration {
                        editHistoryService: EditHistoryService,
                        memoriesDao: MemoriesDao,
                        permissionService: TopicPermissionService,
+                       viewDeletedCommentChecker: ViewDeletedCommentChecker,
                        moreLikeThisService: MoreLikeThisService,
                        topicTagService: TopicTagService,
                        msgbaseDao: MsgbaseDao,
@@ -89,6 +91,7 @@ class TopicIntegrationTestConfiguration {
       editHistoryService,
       memoriesDao,
       permissionService,
+      viewDeletedCommentChecker,
       moreLikeThisService,
       topicTagService,
       msgbaseDao,

@@ -24,12 +24,16 @@ import java.time.temporal.ChronoUnit
 
 @Service
 class SlowModeChecker(deleteInfoDao: DeleteInfoDao):
-  def check(user: User): Permission =
-    Unrestricted
-      .permit(user.anonymous || user.isFrozen || user.blocked)
-      .restrict(user.getScore < 35, "большое число нарушений правил, score < 35")
-      .restrict(
-        Option(user.frozenUntil).map(_.toInstant).exists(_.isAfter(Instant.now.minus(3, ChronoUnit.DAYS))),
-        "заморозка закончилась менее трех дней назад")
-      .restrict(deleteInfoDao.getRecentScoreLoss(user) >= 30, "превышен лимит нарушений правил за последние 3 дня")
-      .seal
+  // анонимным, замороженным и заблокированным slow mode не применяется
+  def checkChain(user: User): RestrictionChain =
+    if user.anonymous || user.isFrozen || user.blocked then
+      Unrestricted
+    else
+      Unrestricted
+        .restrict(user.getScore < 35, "большое число нарушений правил, score < 35")
+        .restrict(
+          Option(user.frozenUntil).map(_.toInstant).exists(_.isAfter(Instant.now.minus(3, ChronoUnit.DAYS))),
+          "заморозка закончилась менее трех дней назад")
+        .restrict(deleteInfoDao.getRecentScoreLoss(user) >= 30, "превышен лимит нарушений правил за последние 3 дня")
+
+  def check(user: User): Permission = checkChain(user).seal

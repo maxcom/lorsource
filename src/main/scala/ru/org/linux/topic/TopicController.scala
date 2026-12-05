@@ -30,6 +30,7 @@ import ru.org.linux.edithistory.EditHistoryService
 import ru.org.linux.markup.MessageTextService
 import ru.org.linux.msgbase.MsgbaseDao
 import ru.org.linux.paginator.PagesInfo
+import ru.org.linux.rights.ViewDeletedCommentChecker
 import ru.org.linux.search.{MoreLikeThisService, MoreLikeThisTopic}
 import ru.org.linux.section.{Section, SectionScrollModeEnum, SectionService}
 import ru.org.linux.site.MessageNotFoundException
@@ -98,6 +99,7 @@ class TopicController(sectionService: SectionService, topicDao: TopicDao, prepar
                       topicPrepareService: TopicPrepareService, commentService: CommentReadService,
                       ignoreListDao: IgnoreListDao, editHistoryService: EditHistoryService,
                       memoriesDao: MemoriesDao, permissionService: TopicPermissionService,
+                      viewDeletedCommentChecker: ViewDeletedCommentChecker,
                       moreLikeThisService: MoreLikeThisService, topicTagService: TopicTagService,
                       msgbaseDao: MsgbaseDao, textService: MessageTextService,
                       warningService: WarningService) extends StrictLogging {
@@ -301,7 +303,7 @@ class TopicController(sectionService: SectionService, topicDao: TopicDao, prepar
     })
 
     params.put("showDeletedButton",
-      Boolean.box(permissionService.allowViewAllDeletedComments(topic) && !showDeleted))
+      Boolean.box(viewDeletedCommentChecker.checkViewAllDeletedComments(topic).permitted && !showDeleted))
 
     params.put("dateJumps", prepareService.buildDateJumpSet(commentsFiltered, TopicController.JUMP_MIN_DURATION).map(Integer.valueOf).asJava)
 

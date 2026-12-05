@@ -17,15 +17,14 @@ package ru.org.linux.topic
 import com.google.common.base.Preconditions
 import org.springframework.stereotype.Service
 import org.springframework.validation.{Errors, MapBindingResult}
-import ru.org.linux.auth.{AccessViolationException, AnySession, AuthorizedSession}
+import ru.org.linux.auth.{AccessViolationException, AnySession}
 import ru.org.linux.comment.{Comment, CommentReadService}
 import ru.org.linux.group.Group
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.msgbase.DeleteInfoDao
-import ru.org.linux.rights.{AddCommentChecker, SlowModeChecker}
+import ru.org.linux.rights.{AddCommentChecker, SlowModeChecker, ViewDeletedCommentChecker}
 import ru.org.linux.site.{DeleteInfo, MessageNotFoundException}
 import ru.org.linux.spring.SiteConfig
-import ru.org.linux.topic.TopicPermissionService.{POSTSCORE_HIDE_COMMENTS, ViewDeletedScore}
 import ru.org.linux.user.{User, UserConstants, UserPermissionService}
 import ru.org.linux.warning.WarningService.TopicMaxWarnings
 
@@ -44,32 +43,17 @@ object TopicPermissionService {
   val POSTSCORE_REGISTERED_ONLY: Int = -50
 
   private val LinkFollowMinScore = 100
-  private val ViewDeletedScore = 200
+  // пороги общие для удаленных топиков (checkView) и удаленных комментариев (ViewDeletedCommentChecker)
+  val ViewDeletedScore = 200
   private val DeletePeriod = Duration.ofHours(3)
-  private val ViewAfterDeleteDays = 14
+  val ViewAfterDeleteDays = 14
 }
 
 @Service
 class TopicPermissionService(commentService: CommentReadService, siteConfig: SiteConfig,
                              deleteInfoDao: DeleteInfoDao, slowModeChecker: SlowModeChecker,
-                             addCommentChecker: AddCommentChecker) {
-  def allowViewAllDeletedComments(message: Topic)(using currentUser: AnySession): Boolean = {
-    if !currentUser.moderator then
-      val topicForbidden = message.expired || message.draft ||
-          message.postscore == TopicPermissionService.POSTSCORE_MODERATORS_ONLY ||
-          message.postscore == TopicPermissionService.POSTSCORE_NO_COMMENTS ||
-          message.postscore == POSTSCORE_HIDE_COMMENTS
-
-      val userAllowed = currentUser.userOpt.exists(u => !u.anonymous && !u.isFrozen && u.score >= ViewDeletedScore)
-
-      def topicAllowedByScoreLoss = message.scoreLoss < 150
-      def userSlowMode = currentUser.userOpt.exists(u => slowModeChecker.check(u).restricted)
-
-      !topicForbidden && userAllowed && topicAllowedByScoreLoss && !userSlowMode
-    else
-      true
-  }
-
+                             addCommentChecker: AddCommentChecker,
+                             viewDeletedCommentChecker: ViewDeletedCommentChecker) {
   @throws[MessageNotFoundException]
   @throws[AccessViolationException]
   def checkView(group: Group, message: Topic, topicAuthor: User, showDeleted: Boolean)
@@ -80,8 +64,9 @@ class TopicPermissionService(commentService: CommentReadService, siteConfig: Sit
     if (!session.moderator) {
       val currentUser = session.userOpt.orNull
 
-      if (showDeleted && !allowViewAllDeletedComments(message)) {
-        throw new AccessViolationException("вы не можете смотреть удаленные комментарии")
+      if (showDeleted) {
+        viewDeletedCommentChecker.checkViewAllDeletedComments(message)
+          .checkOrThrow("вы не можете смотреть удаленные комментарии")
       }
 
       val viewByAuthor = currentUser != null && currentUser.id == message.authorUserId
@@ -301,23 +286,13 @@ class TopicPermissionService(commentService: CommentReadService, siteConfig: Sit
     }
   }
 
-  def canViewDeletedComment(topic: Topic, comment: Comment, deleteInfo: DeleteInfo)
-                           (using currentUser: AuthorizedSession): Boolean = {
-    assert(comment.topicId == topic.id)
-    assert(comment.deleted)
-
-    allowViewAllDeletedComments(topic) ||
-      (currentUser.user.id == comment.userid && !currentUser.user.isFrozen &&
-        deleteInfo.delDate.toInstant.isAfter(Instant.now.minus(TopicPermissionService.ViewAfterDeleteDays, ChronoUnit.DAYS)))
-  }
-
   def canShowReplyPreview(comment: Comment, topic: Topic)(using currentUser: AnySession): Boolean =
     if topic.deleted || topic.draft || topic.isCommentsHidden then
       false
     else if comment.deleted then
       currentUser.opt.exists: session =>
         deleteInfoDao.getDeleteInfo(comment.id).exists: info =>
-          canViewDeletedComment(topic, comment, info)(using session)
+          viewDeletedCommentChecker.checkViewDeletedComment(topic, comment, info)(using session).permitted
     else
       true
 }

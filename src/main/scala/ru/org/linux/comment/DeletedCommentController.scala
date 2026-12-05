@@ -18,12 +18,13 @@ package ru.org.linux.comment
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{RequestMapping, RequestParam}
 import org.springframework.web.servlet.ModelAndView
-import ru.org.linux.auth.{AccessViolationException, AuthorizedSession}
+import ru.org.linux.auth.AuthorizedSession
 import ru.org.linux.auth.AuthUtil.AuthorizedOnlyCtx
 import ru.org.linux.msgbase.DeleteInfoDao
+import ru.org.linux.rights.ViewDeletedCommentChecker
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.topic.TopicPermissionService.POSTSCORE_HIDE_COMMENTS
-import ru.org.linux.topic.{TopicDao, TopicPermissionService}
+import ru.org.linux.topic.TopicDao
 
 import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.{MapHasAsJava, SeqHasAsJava}
@@ -33,7 +34,7 @@ class DeletedCommentController(
     deleteInfoDao: DeleteInfoDao,
     commentReadService: CommentReadService,
     topicDao: TopicDao,
-    topicPermissionService: TopicPermissionService,
+    viewDeletedCommentChecker: ViewDeletedCommentChecker,
     commentPrepareService: CommentPrepareService):
   @RequestMapping(Array("/view-deleted"))
   def viewDeleted(
@@ -44,30 +45,31 @@ class DeletedCommentController(
       val comment = commentReadService.getById(id)
       val topic = topicDao.getById(comment.topicId)
 
-      if topicPermissionService.canViewDeletedComment(topic, comment, deleteInfo) then
-        val preparedComment = commentPrepareService.prepareCommentOnly(comment, topic, Set.empty)
+      viewDeletedCommentChecker
+        .checkViewDeletedComment(topic, comment, deleteInfo)
+        .checkOrThrow("Вы не можете посмотреть это удаленное сообщение")
 
-        val chain =
-          if topic.postscore != POSTSCORE_HIDE_COMMENTS then
-            loadChain(comment, List.empty)
-          else
-            Seq.empty
+      val preparedComment = commentPrepareService.prepareCommentOnly(comment, topic, Set.empty)
 
-        val preparedChain = chain.map(comment => commentPrepareService.prepareCommentOnly(comment, topic, Set.empty))
+      val chain =
+        if topic.postscore != POSTSCORE_HIDE_COMMENTS then
+          loadChain(comment, List.empty)
+        else
+          Seq.empty
 
-        val showModerationNote =
-          !isAutoDelete(deleteInfo.reason) && deleteInfo.userid != comment.userid &&
-            summon[AuthorizedSession].user.id == comment.userid
+      val preparedChain = chain.map(comment => commentPrepareService.prepareCommentOnly(comment, topic, Set.empty))
 
-        new ModelAndView(
-          "view-deleted",
-          Map(
-            "comment" -> preparedComment,
-            "chain" -> preparedChain.asJava,
-            "topic" -> topic,
-            "showModerationNote" -> showModerationNote).asJava)
-      else
-        throw new AccessViolationException("Вы не можете посмотреть это удаленное сообщение")
+      val showModerationNote =
+        !isAutoDelete(deleteInfo.reason) && deleteInfo.userid != comment.userid &&
+          summon[AuthorizedSession].user.id == comment.userid
+
+      new ModelAndView(
+        "view-deleted",
+        Map(
+          "comment" -> preparedComment,
+          "chain" -> preparedChain.asJava,
+          "topic" -> topic,
+          "showModerationNote" -> showModerationNote).asJava)
     }
 
   @tailrec
