@@ -11,18 +11,31 @@ Log4j2.
 
 **Important:** Spring beans are wired via XML in `src/main/webapp/WEB-INF/` (`applicationContext.xml`,
 `springapp-servlet.xml`, `springapp-security.xml`) plus Scala config classes (`SpringSecurityConfiguration.scala`,
-`PekkoConfiguration.scala`, ...). Do not assume annotation-only wiring.
+`PekkoConfiguration.scala`, ...). Do not assume annotation-only wiring. The root context (`applicationContext.xml`)
+scans `ru.org.linux` for every bean but `@Controller`, the servlet context (`springapp-servlet.xml`) scans only
+`@Controller`; the root scan also skips class names matching `.*Test.*`.
+
+Production runs on Tomcat (`deploy/`); the dev server and the integration tests run on an embedded Jetty 12.
+
+Domain naming: a **topic** is a thread and a **comment** is a reply (shared code in `msgbase`); a **group** is a forum
+inside a **section** (news, forum, gallery, polls, articles). URLs such as `/add.jsp` or `/delete.jsp` are controller
+paths: `web.xml` maps them to the DispatcherServlet and a controller claims each with `@RequestMapping`; the same-named
+files under `WEB-INF/jsp/` are only the views. `/view-message.jsp` is a legacy URL that redirects to the topic's
+canonical address.
 
 ## Build Commands
 
 ```bash
 mvn package -DskipTests    # Build WAR (exploded, in target/lor-1.0-SNAPSHOT/) without tests
-mvn compile               # Compile main sources only
+mvn compile               # Compile main sources only; also rebuilds the processed JS and CSS
 mvn test-compile          # Compile main and test sources
 ```
 
 Scala compiles **before** Java (`scala-compile-first` execution at `process-resources`) with joint compilation —
 cross-language references work in both directions.
+
+Scalafmt is not part of the Maven build: run the `scalafmt` CLI yourself (`scalafmt` formats everything,
+`scalafmt --check` only verifies); the formatter version is pinned in `.scalafmt.conf`.
 
 ### Running Tests
 
@@ -42,7 +55,8 @@ mvn test -Dtest=ru.org.linux.topic.TopicControllerIntegrationTest
 mvn test -Dtest=StringUtilTest#processTitle
 ```
 `-Dtest` overrides Surefire's includes/excludes, so this also runs a single `*IntegrationTest` class directly,
-skipping the Jetty/Liquibase lifecycle — but PostgreSQL must still be up.
+skipping the Jetty/Liquibase lifecycle — but PostgreSQL must still be up. `*WebTest` classes speak HTTP to
+`http://127.0.0.1:8080/` and need a server there — the test Jetty of the full lifecycle below.
 
 **Run integration tests / a single one:**
 ```bash
@@ -58,33 +72,32 @@ mvn integration-test -Dit.test=TopicControllerIntegrationTest
 3. Failsafe runs `*IntegrationTest` (Spring context, DB) and `*WebTest` (HTTP against the live Jetty)
 4. Jetty stops (`post-integration-test`)
 
+The test Jetty binds the same port 8080 as the dev server — stop the dev server before `mvn verify`.
+
 Test stdout/stderr is redirected to files (`redirectTestOutputToFile`), not the console — look in
 `target/surefire-reports/<Class>-output.txt` (unit) and `target/failsafe-reports/<Class>-output.txt` (integration)
 when debugging.
 
-**JS tests:** `src/test/js/*.test.js` use the built-in `node:test` runner (no npm dependencies) and cover the markup
-editor logic in `src/main/webapp/js/markup-editor.js`, its loading order and the pages' script wiring, the
-websocket reconnect of `realtime.js` by page visibility and the image deletion helpers of the edit form.
-`exec-maven-plugin` runs them in `process-test-classes`, right
-before Surefire, so `mvn test` includes them; they honour `-DskipTests` but not `-Dmaven.test.skip=true`. Output goes
-to the console and a JUnit report is written to `target/js-tests.junit.xml`. Node itself is downloaded on the first
-build by `frontend-maven-plugin` into `node/` (gitignored) — neither CI nor the devcontainer needs Node installed.
-The first build needs network access to nodejs.org; later builds reuse `node/`, which survives `mvn clean`.
-On Linux the Node binary (25 and newer) is linked against `libatomic.so.1`, which the `maven` image lacks: the CI
-workflow and the devcontainer Dockerfile install `libatomic1` for it, and so must any other Linux build host.
-
-To run the JS tests without Maven: `node --test src/test/js/`.
+**JS tests:** `src/test/js/*.test.js` use the built-in `node:test` runner (no npm dependencies) and run in
+`process-test-classes`, right before Surefire — `mvn test` includes them; they honour `-DskipTests` but not
+`-Dmaven.test.skip=true`. Output goes to the console and `target/js-tests.junit.xml`. Without Maven:
+`node --test src/test/js/`. Node is downloaded on the first build by `frontend-maven-plugin` into `node/` (gitignored,
+survives `mvn clean`; the first build needs network access to nodejs.org) — neither CI nor the devcontainer needs Node
+installed. On Linux the Node binary (25 and newer) is linked against `libatomic.so.1`, which the `maven` image lacks:
+the CI workflow and the devcontainer Dockerfile install `libatomic1` for it, and so must any other Linux build host.
 
 ### Database & Environment Prerequisites
 
 - Integration tests and the dev server need PostgreSQL with **hostname `postgres` resolvable** — the JDBC URL
-  `jdbc:postgresql://postgres:5432/lor` (user `linuxweb`/`linuxweb`) is hard-coded in `src/test/resources/database.xml`.
-  Devcontainer and CI provide this host; on bare metal add a `postgres` alias (e.g. in `/etc/hosts` → 127.0.0.1).
+  `jdbc:postgresql://postgres:5432/lor` is hard-coded in `src/test/resources/database.xml` (app user
+  `linuxweb`/`linuxweb`) and in `sql/liquibase.config` (owner `maxcom`/`maxcom`). Devcontainer and CI provide this
+  host; on bare metal add a `postgres` alias (e.g. in `/etc/hosts` → 127.0.0.1).
 - Database `lor` must exist with extensions `hstore` and `fuzzystrmatch`, loaded from `sql/demo.db`, with users
   `maxcom`, `linuxweb`, `jamwiki` (created by `.devcontainer/init-db.sh`; CI in `.github/workflows/it.yml` mirrors it).
-- Liquibase migrations: add a changeset XML to `sql/updates/` and reference it from `sql/main.xml`; applied by
-  `mvn liquibase:update` (auto-runs before integration tests). Production uses profile `-P production` with
-  `sql/production-liquibase.config`.
+- Liquibase migrations: add `sql/updates/YYYY-MM-DD-<name>.xml`. `sql/main.xml` uses `includeAll`, so there is nothing
+  to register; the files apply in filename (date) order. `mvn liquibase:update` applies them (auto-runs before
+  integration tests). Production uses profile `-P production` with `sql/production-liquibase.config`, which is
+  **gitignored** and exists only on the prod host.
 - Runtime config comes from the committed `WEB-INF/config.properties.dist` (always loaded). A local
   `src/main/webapp/WEB-INF/config.properties` (**gitignored**) is optional and only overrides values of `.dist`
   (`applicationContext.xml` loads both and ignores missing files). The devcontainer init creates a minimal one holding
@@ -125,8 +138,8 @@ After an edit, with the server running:
 
 - JS or SCSS: `mvn -DskipTests compile`, then reload the page. The server serves the static files straight from
   `target/lor-1.0-SNAPSHOT` and the page links to them under the new stamp — no `package`, no restart.
-- JSP: `mvn -DskipTests package`, then reload the page. Jasper notices the changed file within a few seconds
-  (`modificationTestInterval`); no restart.
+- JSP: `mvn -DskipTests package`, then reload the page. Jasper notices the changed file within a few seconds;
+  no restart.
 - Scala or Java: `mvn -DskipTests package`, then restart. A **deleted** source file needs `mvn clean` first: the
   incremental build leaves its stale `.class` in `target/classes`, and the removed bean stays registered.
 
@@ -148,21 +161,23 @@ All users in the test database have password `passwd`:
   (`markup-editor.js`, `add-form.js`, `realtime.js`, ...); WebJar JS libraries are unpacked and concatenated into
   `plugins.js` by `maven-antrun-plugin` at `compile` phase. A new file is shipped only if it is listed in the plugin's
   includes.
+- The WebJar builds of `swiffy-slider` and of the `moment` ru locale are converted from ESM to classic scripts by
+  regexes (`make-swiffy-classic`, `make-moment-ru-classic`); after a version bump the build fails if the minified shape
+  has changed — adjust the regexes.
 - The WAR excludes raw source CSS/JS (`warSourceExcludes`) — only processed copies ship. The pre-built
   `highlight.min.js` and `qrerror/good-penguin.png` are copied by `maven-antrun-plugin` at `process-resources`, so they
   are in place in a build without tests (`-DskipTests`) as well.
 - The directories the dev server writes to (`target/uploads/{gallery,images,gallery/preview,photos}` for `upload.path`)
   are created by `maven-antrun-plugin` at `process-resources`; the application never creates them itself.
-- Node.js is downloaded by the build solely to run the JS tests (see Running Tests); there is no `package.json`.
 - Committed pre-built artifacts: `js/highlight.min.js` (rebuild via `./build-hljs <path-to-highlight.js-checkout>`),
   `js/script.min.js`.
 - Markup editors (`.markup-tabs` in the topic, comment, profile and group forms) are split in two: `markup-editor.js`
   (global `MarkupEditor`) is the logic — commands for Markdown and LORCODE, editing the textarea; it must not touch the
   DOM at load time, which keeps it loadable in Node. `add-form.js` builds the UI on top of it (toolbar
   `initMarkupToolbar`, preview tabs `initPreviewTabs`), the inline comment form of the topic page and the image
-  deletion of the edit form; styles live in
-  `sass/_form.scss`. Loading order, Enter in lists, the autoscroll and on-screen keyboard handling of the inline form,
-  the image deletion, and what the JS tests cover are described in `doc/markup-editor.md` — read it before changing these files.
+  deletion of the edit form; styles live in `sass/_form.scss`. Loading order, the inline comment form (autoscroll,
+  on-screen keyboard) and the image deletion are described in `doc/markup-editor.md` — read it before changing these
+  files.
 
 ### Ops Scripts (production)
 
@@ -197,17 +212,23 @@ All users in the test database have password `passwd`:
 ### Testing
 
 - MUnit (`munit.FunSuite`) only — JUnit is gone. Suffixes are load-bearing: `*Test`, `*IntegrationTest`, `*WebTest`
-  (see test selection above); same package under `src/test/scala`
+  (see test selection above); same package under `src/test/scala`. A helper class must not end in one of these
+  suffixes, or Surefire/Failsafe will run it as a test
 - Spring tests: mix in `SpringTestSupport` (`ru.org.linux.test`); for per-test rolled-back transactions mix in
   `TransactionalTestSupport` (analog of `@Transactional` + rollback). If a test overrides `beforeEach`/`afterEach`,
   it **must** call `super` — otherwise the test silently runs without a transaction
 - Transactional test bodies must be synchronous (transaction is bound to the thread via ThreadLocal)
+- `*WebTest` go through HTTP with the `WebHelper` trait (`ru.org.linux.test`: `doLogin`, `createTopic`, `postComment`,
+  ...) and change the database for real — nothing is rolled back, so clean up what a test creates. A topic deleted by
+  a moderator counts against its author's daily topic limit (`max(green stars, 2)` per section), which would break
+  `createTopic` in every other test: call `WebHelper.markDeletedByAuthor`
 - Integration tests require the database; OpenSearch tests use Testcontainers (Docker required)
-- JS (`src/test/js`): `node:test` + `node:assert/strict`, no dependencies. Editor tests go through the public API
-  (`MarkupEditor`) with a fake textarea (`fake-textarea.js`); there is no DOM in Node, so the tests of `add-form.js`
-  run it inside a function with stubbed `window`/`$script`/`$` and read the JSPs as text. The reconnect tests of
-  `realtime.js` run it the same way with a fake `WebSocket` and `document` and `t.mock.timers`. Helpers must not be
-  named `*.test.js`, the Maven run picks up only that pattern
+- JS (`src/test/js`): `node:test` + `node:assert/strict`, no dependencies; cover `markup-editor.js`, `add-form.js`
+  (loading order, inline form, image deletion) and the websocket reconnect of `realtime.js`. Editor tests go through
+  the public API (`MarkupEditor`) with a fake textarea (`fake-textarea.js`); there is no DOM in Node, so the tests of
+  `add-form.js` run it inside a function with stubbed `window`/`$script`/`$` and read the JSPs as text. The reconnect
+  tests of `realtime.js` run it the same way with a fake `WebSocket` and `document` and `t.mock.timers`. Helpers must
+  not be named `*.test.js`, the Maven run picks up only that pattern
 
 ### Database Access
 
@@ -220,10 +241,10 @@ All users in the test database have password `passwd`:
 ```
 src/
 ├── main/
+│   ├── scala/ru/org/linux/         # Scala sources (most business logic, by domain package)
 │   ├── java/ru/org/linux/          # Java sources (smaller part)
-│   ├── scala/ru/org/linux/         # Scala sources (most business logic)
 │   └── webapp/                     # webapp root
-│       ├── WEB-INF/                # JSP templates, Spring XML configs, web.xml, config.properties[.dist]
+│       ├── WEB-INF/                # jsp/, tags, Spring XML configs, web.xml, urlrewrite.xml, config.properties[.dist]
 │       ├── js/                     # JS sources; js/lor/ → merged into lor.js
 │       ├── sass/                   # SASS sources (compiled to per-theme CSS)
 │       ├── help/                   # Help pages (markdown)
@@ -231,11 +252,12 @@ src/
 │       └── qrerror/                # standalone 502 page for CDN (self-contained)
 ├── test/
 │   ├── scala/ru/org/linux/         # Scala tests (MUnit); no src/test/java
-│   ├── js/                         # JS tests (node:test): markup-editor.js, its loading, realtime.js reconnect, edit form image deletion
-│   └── resources/                  # test Spring configs (common.xml, database.xml, config-test.properties), log4j2-test.xml
-sql/                                # liquibase (main.xml, updates/) + demo.db
+│   ├── js/                         # JS tests (node:test)
+│   └── resources/                  # test configs (common.xml, database*.xml), config-test.properties, log4j2-test.xml
+sql/                                # liquibase (main.xml, updates/ + demo.db)
 doc/                                # docs: data retention rules, markup editor and inline comment form
 .devcontainer/                      # Docker Compose dev environment + init-db.sh
+deploy/                             # production configs: Tomcat, systemd unit, nginx
 ```
 
 ## Git & Commit Rules
