@@ -17,6 +17,7 @@ package ru.org.linux.user
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import scalikejdbc.*
@@ -30,7 +31,7 @@ import sttp.model.StatusCode
   * удалённый комментарий для положительной — создаётся самим тестом.
   */
 object WhoisDeletedLinksWebTest:
-  private val TestGroup = 4068
+  private val TestGroup = Group.LinuxOrgRu
   private val TestTitle = "Whois deleted links web test"
 
 @ContextHierarchy(

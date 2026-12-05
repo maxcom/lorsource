@@ -17,6 +17,7 @@ package ru.org.linux.csrf
 
 import munit.FunSuite
 import org.jsoup.Jsoup
+import ru.org.linux.group.Group
 import ru.org.linux.section.Section
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
@@ -26,7 +27,7 @@ import java.io.File
 import scala.jdk.CollectionConverters.*
 
 object CsrfRecoveryWebTest:
-  private val TestGroup = 4068
+  private val TestGroup = Group.LinuxOrgRu
   private val GalleryTitle = "CSRF recovery gallery test"
   private val Marker = "csrf-recovery-marker-text"
   private val CookieToken = "actual-cookie-token"

@@ -17,6 +17,7 @@ package ru.org.linux.topic
 import munit.FunSuite
 import org.jsoup.Jsoup
 import ru.org.linux.csrf.CSRFProtectionService
+import ru.org.linux.group.Group
 import ru.org.linux.section.Section
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
@@ -25,7 +26,7 @@ import sttp.model.StatusCode
 import scala.jdk.CollectionConverters._
 
 object AddTopicControllerWebTest:
-  private val TestGroup = 4068
+  private val TestGroup = Group.LinuxOrgRu
   private val TestGroupNews = 2
   private val TestTitle = "Test Title"
 

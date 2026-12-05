@@ -15,12 +15,13 @@
 package ru.org.linux.topic
 
 import munit.FunSuite
+import ru.org.linux.group.Group
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
 
 object DeleteTopicReasonXssWebTest:
-  private val TestGroup = 4068
+  private val TestGroup = Group.LinuxOrgRu
   private val XssReason = "<img src=x onerror=alert(1)>"
   private val EscapedReason = "&lt;img src=x onerror=alert(1)&gt;"
 

@@ -15,6 +15,7 @@
 package ru.org.linux.telegram
 
 import org.springframework.stereotype.Repository
+import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.telegram.TelegramPostsDao.RequiredActiveUsers
 import ru.org.linux.topic.{Topic, TopicPermissionService}
@@ -41,7 +42,8 @@ class TelegramPostsDao(springDB: SpringDB):
             where topics.id in (
               select topic from comments join users on comments.userid=users.id join topics on (comments.topic=topics.id)
                 join groups on (groups.id=topics.groupid) join sections on (sections.id=groups.section)
-              where comments.postdate>CURRENT_TIMESTAMP-'5 hour'::interval and score>=100 and topics.groupid!=4068
+              where comments.postdate>CURRENT_TIMESTAMP-'5 hour'::interval and score>=100
+                and topics.groupid!=${Group.LinuxOrgRu}
                 and topics.open_warnings <= $TopicMaxWarnings
                 and (topics.moderate OR NOT sections.moderate)
                 and topics.id not in (select topic_id from telegram_posts) and not topics.deleted AND not comments.deleted

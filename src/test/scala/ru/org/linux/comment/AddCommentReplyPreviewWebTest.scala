@@ -18,6 +18,7 @@ package ru.org.linux.comment
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import ru.org.linux.user.SimpleIntegrationTestConfiguration
@@ -25,7 +26,7 @@ import sttp.client4.*
 import sttp.model.{StatusCode, Uri}
 
 object AddCommentReplyPreviewWebTest:
-  private val TestGroup = 4068
+  private val TestGroup = Group.LinuxOrgRu
   private val TestTitle = "Reply Preview Access Web Test"
   private val Marker = "xyzzy-deleted-comment-marker-7917"
 

@@ -17,6 +17,7 @@ package ru.org.linux.topic
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
@@ -31,7 +32,7 @@ import java.io.File
   * tags/moderation-note.tag.
   */
 object DeletedTopicModerationNoteWebTest:
-  private val TestGroup = 4068
+  private val TestGroup = Group.LinuxOrgRu
   private val TestTitle = "Deleted Topic Moderation Note Web Test"
   private val DraftText = "черновик для DeletedTopicModerationNoteWebTest"
   private val Note = "Ваше сообщение было удалено модератором"

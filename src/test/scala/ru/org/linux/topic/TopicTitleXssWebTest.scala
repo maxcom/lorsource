@@ -15,13 +15,14 @@
 package ru.org.linux.topic
 
 import munit.FunSuite
+import ru.org.linux.group.Group
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
 
 /** Заголовок хранится в БД в исходном виде, экранирование выполняется при отображении. */
 object TopicTitleXssWebTest:
-  private val TestGroup = 4068
+  private val TestGroup = Group.LinuxOrgRu
   private val XssTitle = "<img src=x onerror=alert(1)>"
   private val EscapedTitle = "&lt;img src=x onerror=alert(1)&gt;"
 

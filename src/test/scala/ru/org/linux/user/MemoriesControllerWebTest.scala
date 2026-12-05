@@ -16,6 +16,7 @@ package ru.org.linux.user
 
 import munit.FunSuite
 import ru.org.linux.csrf.CSRFProtectionService
+import ru.org.linux.group.Group
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
@@ -24,7 +25,7 @@ import sttp.model.StatusCode
   * несуществующий, удаленный и чужой черновик неотличимы друг от друга (404), обычный топик — 200.
   */
 object MemoriesControllerWebTest:
-  private val TestGroup = 4068
+  private val TestGroup = Group.LinuxOrgRu
   private val TestTitle = "Memories Controller Web Test"
   private val DraftTitle = "Memories Controller Web Test (draft)"
   private val NonexistentMsgid = 99999999

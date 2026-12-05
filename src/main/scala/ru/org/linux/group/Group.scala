@@ -22,6 +22,9 @@ import java.sql.SQLException
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 
 object Group {
+  /** Форум обратной связи «Linux-org-ru»: новые топики в нём всегда оповещают модераторов */
+  final val LinuxOrgRu = 4068
+
   @throws[SQLException]
   def buildGroup(rs: ResultSet): Group = {
     var restrict_topics = rs.getInt("restrict_topics")

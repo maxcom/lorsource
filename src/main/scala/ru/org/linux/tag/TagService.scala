@@ -237,7 +237,7 @@ class TagService(
       group: Option[Group],
       filter: Option[ForumFilter],
       deadline: Deadline): Future[Seq[TagRef]] =
-    if group.exists(g => g.id == 4068) then
+    if group.exists(_.id == Group.LinuxOrgRu) then
       Future.successful(Seq.empty)
     else
       cachedOrStale(activeTopTagsCache, activeTopTagsStaleCache, ActiveTopTags(section, group, filter), deadline) {

@@ -18,6 +18,7 @@ import munit.{FunSuite, Location}
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
 import ru.org.linux.csrf.CSRFProtectionService
+import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
@@ -37,7 +38,7 @@ import sttp.model.{StatusCode, Uri}
   * (tags/moderation-note.tag), модератору — нет.
   */
 object DeletedCommentWebTest:
-  private val TestGroup = 4068
+  private val TestGroup = Group.LinuxOrgRu
   private val GroupUrl = "linux-org-ru"
   private val TestTitle = "Deleted Comment View Web Test"
   private val Marker = "xyzzy-view-deleted-marker-3141"

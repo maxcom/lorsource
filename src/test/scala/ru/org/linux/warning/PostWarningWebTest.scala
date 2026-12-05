@@ -17,12 +17,13 @@ package ru.org.linux.warning
 
 import munit.FunSuite
 import ru.org.linux.csrf.CSRFProtectionService
+import ru.org.linux.group.Group
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.{StatusCode, Uri}
 
 object PostWarningWebTest:
-  private val TestGroup = 4068
+  private val TestGroup = Group.LinuxOrgRu
   private val TestTitle = "Post Warning Deleted Comment Web Test"
   private val Marker = "xyzzy-deleted-warning-marker-7918"
 
