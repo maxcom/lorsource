@@ -122,7 +122,7 @@
         ${topic.event.reaction}
       </c:when>
       <c:when test="${topic.event.eventType == 'WARNING'}">
-        <span title="Избранный тег">⚠️</span>
+        <span title="Уведомление модератора">⚠️</span>
       </c:when>
       <c:when test="${topic.event.eventType == 'GROUP'}">
         <span title="Новый топик в форуме">📁</span>
