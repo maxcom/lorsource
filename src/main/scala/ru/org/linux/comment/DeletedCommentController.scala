@@ -18,8 +18,8 @@ package ru.org.linux.comment
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{RequestMapping, RequestParam}
 import org.springframework.web.servlet.ModelAndView
-import ru.org.linux.auth.AccessViolationException
-import ru.org.linux.auth.AuthUtil.AuthorizedOnly
+import ru.org.linux.auth.{AccessViolationException, AuthorizedSession}
+import ru.org.linux.auth.AuthUtil.AuthorizedOnlyCtx
 import ru.org.linux.msgbase.DeleteInfoDao
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.topic.TopicPermissionService.POSTSCORE_HIDE_COMMENTS
@@ -29,54 +29,62 @@ import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.{MapHasAsJava, SeqHasAsJava}
 
 @Controller
-class DeletedCommentController(deleteInfoDao: DeleteInfoDao, commentReadService: CommentReadService,
-                               topicDao: TopicDao, topicPermissionService: TopicPermissionService,
-                               commentPrepareService: CommentPrepareService) {
+class DeletedCommentController(
+    deleteInfoDao: DeleteInfoDao,
+    commentReadService: CommentReadService,
+    topicDao: TopicDao,
+    topicPermissionService: TopicPermissionService,
+    commentPrepareService: CommentPrepareService):
   @RequestMapping(Array("/view-deleted"))
-  def viewDeleted(@RequestParam("id") id: Int): ModelAndView = AuthorizedOnly { implicit currentUser =>
-    val deleteInfo = deleteInfoDao.getDeleteInfo(id).getOrElse(throw new MessageNotFoundException(id))
-    val comment = commentReadService.getById(id)
-    val topic = topicDao.getById(comment.topicId)
+  def viewDeleted(
+      @RequestParam("id")
+      id: Int): ModelAndView =
+    AuthorizedOnlyCtx {
+      val deleteInfo = deleteInfoDao.getDeleteInfo(id).getOrElse(throw new MessageNotFoundException(id))
+      val comment = commentReadService.getById(id)
+      val topic = topicDao.getById(comment.topicId)
 
-    if (topicPermissionService.canViewDeletedComment(topic, comment, deleteInfo)) {
-      val preparedComment = commentPrepareService.prepareCommentOnly(comment, topic, Set.empty)
+      if topicPermissionService.canViewDeletedComment(topic, comment, deleteInfo) then
+        val preparedComment = commentPrepareService.prepareCommentOnly(comment, topic, Set.empty)
 
-      val chain = if (topic.postscore != POSTSCORE_HIDE_COMMENTS) {
-        loadChain(comment, List.empty)
-      } else {
-        Seq.empty
-      }
+        val chain =
+          if topic.postscore != POSTSCORE_HIDE_COMMENTS then
+            loadChain(comment, List.empty)
+          else
+            Seq.empty
 
-      val preparedChain = chain.map(comment => commentPrepareService.prepareCommentOnly(comment, topic, Set.empty))
+        val preparedChain = chain.map(comment => commentPrepareService.prepareCommentOnly(comment, topic, Set.empty))
 
-      new ModelAndView("view-deleted", Map(
-        "comment" -> preparedComment,
-        "chain" -> preparedChain.asJava,
-        "topic" -> topic
-      ).asJava)
-    } else {
-      throw new AccessViolationException("Вы не можете посмотреть это удаленное сообщение")
+        val showModerationNote =
+          !isAutoDelete(deleteInfo.reason) && deleteInfo.userid != comment.userid &&
+            summon[AuthorizedSession].user.id == comment.userid
+
+        new ModelAndView(
+          "view-deleted",
+          Map(
+            "comment" -> preparedComment,
+            "chain" -> preparedChain.asJava,
+            "topic" -> topic,
+            "showModerationNote" -> showModerationNote).asJava)
+      else
+        throw new AccessViolationException("Вы не можете посмотреть это удаленное сообщение")
     }
-  }
 
   @tailrec
-  private def loadChain(comment: Comment, acc: List[Comment]): Seq[Comment] = {
-    if (comment.replyTo != 0) {
+  private def loadChain(comment: Comment, acc: List[Comment]): Seq[Comment] =
+    if comment.replyTo != 0 then
       val parent = commentReadService.getById(comment.replyTo)
       val withParent = parent :: acc
 
-      if (parent.deleted) {
-        deleteInfoDao.getDeleteInfo(parent.id) match {
-          case Some(parentDelInfo) if parentDelInfo.reason.startsWith("7.1 ") =>
+      if parent.deleted then
+        deleteInfoDao.getDeleteInfo(parent.id) match
+          case Some(parentDelInfo) if isAutoDelete(parentDelInfo.reason) =>
             loadChain(parent, withParent)
           case _ =>
             withParent
-        }
-      } else {
+      else
         withParent
-      }
-    } else {
+    else
       acc
-    }
-  }
-}
+
+  private def isAutoDelete(reason: String): Boolean = reason.startsWith("7.1 ")
