@@ -17,7 +17,10 @@ package ru.org.linux.test
 import munit.{BaseFunSuite, FunFixtures}
 import org.jsoup.Jsoup
 import ru.org.linux.csrf.CSRFProtectionService
+import ru.org.linux.scalikejdbc.Transaction
+import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.section.Section
+import scalikejdbc.*
 import sttp.client4.*
 import sttp.client4.httpclient.HttpClientSyncBackend
 import sttp.model.{HeaderNames, StatusCode, Uri}
@@ -137,6 +140,46 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
 
     assert(response.code == StatusCode.Ok, s"Delete topic $topicId failed: ${response.code}")
   }
+
+  /** Добавляет комментарий в топик и возвращает его id; 0 — если сервер не перенаправил на новый комментарий */
+  def postComment(auth: String, groupId: Int, topicId: Int, text: String): Int = {
+    val response = basicRequest
+      .body(Map(
+        "section" -> Section.Forum.toString,
+        "group" -> groupId.toString,
+        "topic" -> topicId.toString,
+        "msg" -> text,
+        "csrf" -> "csrf"))
+      .cookie(AuthCookie, auth)
+      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
+      .followRedirects(false)
+      .post(MainUrl.addPath("add_comment.jsp"))
+      .send(backend)
+
+    assert(response.code == StatusCode.Ok || response.code == StatusCode.SeeOther, "post should succeed")
+
+    val doc = Jsoup.parse(response.body.merge, MainUrl.toString())
+
+    assert(doc.select(".error").text().isEmpty, "no errors in post")
+
+    response
+      .header(HeaderNames.Location)
+      .map(Uri.parse)
+      .flatMap(_.toOption)
+      .flatMap(_.params.get("cid"))
+      .map(_.toInt)
+      .getOrElse(0)
+  }
+
+  /** Переводит запись об удалении топика на его автора: топик, удалённый модератором, сутки считается в дневном
+    * лимите топиков автора (TopicDao.countRecentTopics), а хватит пяти таких — и createTopic перестанет работать
+    * во всех тестах. Если топик не удаляли, записи нет, и запрос ничего не меняет.
+    *
+    * Вызывать внутри транзакции: `springDB.localTx(markDeletedByAuthor(topicId))`.
+    */
+  def markDeletedByAuthor(topicId: Int)(using Transaction): Unit =
+    sql"""UPDATE del_info SET delby = (SELECT userid FROM topics WHERE id = $topicId)
+          WHERE msgid = $topicId""".update.apply()
 
   def authorized(user: String = TestUser, password: String = TestPassword): FunFixture[String] = FunFixture[String](
     setup = { _ => doLogin(user, password) },

@@ -16,18 +16,13 @@
 package ru.org.linux.comment
 
 import munit.FunSuite
-import org.jsoup.Jsoup
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
-import ru.org.linux.csrf.CSRFProtectionService
-import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
-import ru.org.linux.scalikejdbc.Transaction.given
-import ru.org.linux.section.Section
+import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import ru.org.linux.user.SimpleIntegrationTestConfiguration
-import scalikejdbc.*
 import sttp.client4.*
-import sttp.model.{HeaderNames, StatusCode, Uri}
+import sttp.model.{StatusCode, Uri}
 
 object AddCommentReplyPreviewWebTest:
   private val TestGroup = 4068
@@ -47,35 +42,6 @@ class AddCommentReplyPreviewWebTest extends FunSuite with WebHelper with SpringT
   private def replyFormUrl(topicId: Int, commentId: Int): Uri =
     MainUrl.addPath("add_comment.jsp").addParam("topic", topicId.toString).addParam("replyto", commentId.toString)
 
-  private def postComment(auth: String, topicId: Int): Int =
-    val response = basicRequest
-      .body(
-        Map(
-          "section" -> Section.Forum.toString,
-          "group" -> TestGroup.toString,
-          "topic" -> topicId.toString,
-          "msg" -> s"comment body $Marker",
-          "csrf" -> "csrf"))
-      .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
-      .followRedirects(false)
-      .post(MainUrl.addPath("add_comment.jsp"))
-      .send(backend)
-
-    assert(response.code == StatusCode.Ok || response.code == StatusCode.SeeOther, "post should succeed")
-
-    val doc = Jsoup.parse(response.body.merge, MainUrl.toString())
-
-    assert(doc.select(".error").text().isEmpty, "no errors in post")
-
-    response
-      .header(HeaderNames.Location)
-      .map(Uri.parse)
-      .flatMap(_.toOption)
-      .flatMap(_.params.get("cid"))
-      .map(_.toInt)
-      .getOrElse(0)
-
   private def getReplyFormHtml(auth: String, topicId: Int, commentId: Int): String =
     val response = basicRequest.cookie(AuthCookie, auth).get(replyFormUrl(topicId, commentId)).send(backend)
 
@@ -91,7 +57,7 @@ class AddCommentReplyPreviewWebTest extends FunSuite with WebHelper with SpringT
     var commentId = 0
 
     try
-      commentId = postComment(auth, topicId)
+      commentId = postComment(auth, TestGroup, topicId, s"comment body $Marker")
       assert(commentId > 0, "comment should be posted")
 
       deleteComment(auth, commentId)
@@ -113,21 +79,13 @@ class AddCommentReplyPreviewWebTest extends FunSuite with WebHelper with SpringT
     finally
       deleteTopic(auth, topicId)
 
-  /** Переводит запись об удалении топика на его автора. Топик, удалённый модератором, сутки считается в дневном лимите
-    * топиков автора (TopicDao.countRecentTopics): хватает пяти таких, и createTopic перестаёт работать во всех тестах.
-    * Если топик не удаляли, записи нет, и запрос ничего не меняет.
-    */
-  private def markDeletedByAuthor(topicId: Int)(using Transaction): Unit =
-    sql"""UPDATE del_info SET delby = (SELECT userid FROM topics WHERE id = $topicId)
-          WHERE msgid = $topicId""".update.apply()
-
   test("comment body in deleted topic is not disclosed via reply form preview"):
     val auth = doLogin()
 
     val topicId = createTopic(auth, TestGroup, s"$TestTitle (deleted topic)").fold(v => fail(v), identity)
 
     try
-      val commentId = postComment(auth, topicId)
+      val commentId = postComment(auth, TestGroup, topicId, s"comment body $Marker")
 
       assert(commentId > 0, "comment should be posted")
 
