@@ -50,7 +50,7 @@ object Profile {
       showPhotos = p.getBoolean(PhotosProperty),
       hideAdsense = p.getBoolean(HideAdsenseProperty),
       showGalleryOnMain = p.getBoolean(MainGalleryProperty),
-      avatarMode = p.getString(AvatarProperty),
+      avatarMode = p.getString(AvatarProperty).filter(DefaultProfile.getAvatars.contains),
       trackerMode = TrackerFilterEnum.getByValue(p.getString(TrackerMode)).filter(_.canBeDefault).getOrElse(DefaultProfile.DefaultTrackerMode),
       oldTracker = p.getBoolean(OldTracker),
       oldNotifications = p.getBoolean(OldNotifications),
