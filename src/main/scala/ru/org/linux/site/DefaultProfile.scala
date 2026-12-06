@@ -60,7 +60,7 @@ object DefaultProfile:
 
     builder.build()
 
-  private val AvatarTypes = Seq("identicon", "retro")
+  private val AvatarTypes = Seq("empty", "identicon", "retro")
   private val Themes: Map[String, Theme] = Theme.THEMES.asScala.view.map(t => t.getId -> t).toMap
 
   def isStyle(style: String): Boolean = Themes.contains(style)
