@@ -39,6 +39,7 @@ object DefaultProfile:
   val CommentsValues: Set[Int] = Set(25, 50, 100, 200, 300, 500)
 
   val DefaultTrackerMode: TrackerFilterEnum = TrackerFilterEnum.ALL
+  val DefaultAvatarMode: String = "empty"
 
   val defaultProfile: ImmutableMap[String, Object] =
     val builder = ImmutableMap.builder[String, Object]()
@@ -48,7 +49,7 @@ object DefaultProfile:
     builder.put(TopicsProperty, Int.box(30))
     builder.put(MessagesProperty, Int.box(50))
     builder.put(PhotosProperty, java.lang.Boolean.TRUE)
-    builder.put(AvatarProperty, "empty")
+    builder.put(AvatarProperty, DefaultAvatarMode)
     builder.put(HideAdsenseProperty, java.lang.Boolean.TRUE)
     builder.put(MainGalleryProperty, java.lang.Boolean.TRUE)
     builder.put(TrackerMode, DefaultTrackerMode.value)
