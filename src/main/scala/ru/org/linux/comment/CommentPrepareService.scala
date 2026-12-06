@@ -105,10 +105,10 @@ class CommentPrepareService(textService: MessageTextService, msgbaseDao: Msgbase
       (None, None)
     }
 
-    val undeletable = topicPermissionService.isUndeletable(topic, comment, deleteInfo)(using session)
-    val deletable = topicPermissionService.isCommentDeletableNow(comment, topic, hasAnswers)(using session)
-    val editable = topicPermissionService.isCommentEditableNow(comment, hasAnswers, topic, messageText.markup)(using session)
-    val warningsAllowed = topicPermissionService.canPostWarning(topic, Some(comment))(using session)
+    val undeletable = topicPermissionService.isUndeletable(topic, comment, deleteInfo)
+    val deletable = topicPermissionService.isCommentDeletableNow(comment, topic, hasAnswers)
+    val editable = topicPermissionService.isCommentEditableNow(comment, hasAnswers, topic, messageText.markup)
+    val warningsAllowed = topicPermissionService.canPostWarning(topic, Some(comment))
 
     val authorReadonly = addCommentChecker.checkCommentPostingForUser(group, topic, author).restricted
 

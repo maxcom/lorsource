@@ -84,18 +84,6 @@ class SiteConfig(
     s"Invalid login delay: LoginDelayMin=$loginDelayMinMillis, LoginDelayMax=$loginDelayMaxMillis"
   )
 
-  /** Разрешено ли модераторам править чужие комментарии.
-    *
-    * @return
-    *   true если разрешено, иначе false
-    */
-  def isModeratorAllowedToEditComments: Boolean =
-    val property = properties.getProperty("comment.isModeratorAllowedToEdit")
-    if property == null then
-      false
-    else
-      property.toBoolean
-
   /** Добавление заголовков Strict-Transport-Security.
     *
     * @return
@@ -107,37 +95,7 @@ class SiteConfig(
       false
     else
       property.toBoolean
-
-  /** По истечении какого времени с момента добавления комментарий нельзя будет изменять.
-    *
-    * @return
-    *   время в минутах
-    */
-  def getCommentExpireMinutesForEdit: Int =
-    val property = properties.getProperty("comment.expireMinutesForEdit")
-    property.toInt
-
-  /** Разрешено ли редактировать комментарии, если есть ответы.
-    *
-    * @return
-    *   true если разрешено, иначе false
-    */
-  def isCommentEditingAllowedIfAnswersExists: Boolean =
-    val property = properties.getProperty("comment.isEditingAllowedIfAnswersExists")
-    if property == null then
-      false
-    else
-      property.toBoolean
-
-  /** какое минимальное значение скора должно быть, чтобы пользователь мог редактировать комментарии.
-    *
-    * @return
-    *   минимальное значение скора
-    */
-  def getCommentScoreValueForEditing: Int =
-    val property = properties.getProperty("comment.scoreValueForEditing")
-    property.toInt
-
+  
   def getTelegramToken: String = properties.getProperty("telegram.token")
 
   def getFallbackProxyHost: String = properties.getProperty("fallback.proxy.host")

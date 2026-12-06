@@ -82,7 +82,7 @@ class EditCommentController(commentService: CommentCreateService, msgbaseDao: Ms
       formParams.put("formatModeFormId", messageText.markup.formId)
       formParams.put("formatModeTitle", messageText.markup.title)
 
-      topicPermissionService.getEditDeadline(comment).foreach(value => formParams.put("deadline", Date.from(value)))
+      formParams.put("deadline", Date.from(topicPermissionService.getEditDeadline(comment)))
 
       new ModelAndView("edit_comment", formParams)
     } else {
@@ -134,9 +134,11 @@ class EditCommentController(commentService: CommentCreateService, msgbaseDao: Ms
     if (commentRequest.isPreviewMode || errors.hasErrors || comment == null) {
       formParams.put("formatModeFormId", originalMessageText.markup.formId)
       formParams.put("formatModeTitle", originalMessageText.markup.title)
+
       val modelAndView = new ModelAndView("edit_comment", formParams)
-      val deadline = topicPermissionService.getEditDeadline(commentRequest.getOriginal)
-      deadline.foreach(value => formParams.put("deadline", Date.from(value)))
+
+      formParams.put("deadline", Date.from(topicPermissionService.getEditDeadline(commentRequest.getOriginal)))
+
       modelAndView
     } else {
       commentService.edit(commentRequest.getOriginal, comment, msg.text, request.getRemoteAddr,

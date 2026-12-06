@@ -24,13 +24,13 @@ import ru.org.linux.markup.MarkupType
 import ru.org.linux.msgbase.DeleteInfoDao
 import ru.org.linux.rights.{AddCommentChecker, SlowModeChecker, ViewDeletedCommentChecker}
 import ru.org.linux.site.{DeleteInfo, MessageNotFoundException}
-import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.{User, UserConstants, UserPermissionService}
 import ru.org.linux.warning.WarningService.TopicMaxWarnings
 
 import java.time.temporal.ChronoUnit
 import java.time.{Duration, Instant}
-import org.jspecify.annotations.Nullable
+import ru.org.linux.topic.TopicPermissionService.CommentEditPeriod
+
 import scala.jdk.CollectionConverters.MapHasAsJava
 
 object TopicPermissionService {
@@ -47,12 +47,12 @@ object TopicPermissionService {
   val ViewDeletedScore = 200
   private val DeletePeriod = Duration.ofHours(3)
   val ViewAfterDeleteDays = 14
+  private val CommentEditPeriod = Duration.ofMinutes(30)
 }
 
 @Service
-class TopicPermissionService(commentService: CommentReadService, siteConfig: SiteConfig,
-                             deleteInfoDao: DeleteInfoDao, slowModeChecker: SlowModeChecker,
-                             addCommentChecker: AddCommentChecker,
+class TopicPermissionService(commentService: CommentReadService, deleteInfoDao: DeleteInfoDao,
+                             slowModeChecker: SlowModeChecker, addCommentChecker: AddCommentChecker,
                              viewDeletedCommentChecker: ViewDeletedCommentChecker) {
   @throws[MessageNotFoundException]
   @throws[AccessViolationException]
@@ -122,22 +122,16 @@ class TopicPermissionService(commentService: CommentReadService, siteConfig: Sit
    * Проверка на права редактирования комментария.
    */
   def checkCommentsEditingAllowed(comment: Comment, topic: Topic, errors: Errors, markup: MarkupType)
-                                 (using session: AnySession): Unit = {
+                                 (using AnySession): Unit = {
     Preconditions.checkNotNull(comment)
     Preconditions.checkNotNull(topic)
 
     val haveAnswers = commentService.hasAnswers(comment)
 
-    checkCommentEditableNow(comment, session.userOpt.orNull, haveAnswers, topic, errors, markup)
+    checkCommentEditableNow(comment, haveAnswers, topic, errors, markup)
   }
 
-  def getEditDeadline(comment: Comment): Option[Instant] = 
-    if siteConfig.getCommentExpireMinutesForEdit != 0 then
-      val editDeadline = comment.postdate.toInstant.plus(Duration.ofMinutes(siteConfig.getCommentExpireMinutesForEdit.toLong))
-
-      Some.apply(editDeadline)
-    else 
-      Option.empty
+  def getEditDeadline(comment: Comment): Instant = comment.postdate.toInstant.plus(CommentEditPeriod)
 
   /**
    * Проверяем можно ли редактировать комментарий на текущий момент
@@ -146,11 +140,11 @@ class TopicPermissionService(commentService: CommentReadService, siteConfig: Sit
    * @return результат
    */
   def isCommentEditableNow(comment: Comment, haveAnswers: Boolean, topic: Topic,
-                           markup: MarkupType)(using anySession: AnySession): Boolean = {
+                           markup: MarkupType)(using AnySession): Boolean = {
     val errors = new MapBindingResult(Map.empty.asJava, "obj")
 
     addCommentChecker.checkCommentPosting(topic).checkOrError(errors)
-    checkCommentEditableNow(comment, anySession.userOpt.orNull, haveAnswers, topic, errors, markup)
+    checkCommentEditableNow(comment, haveAnswers, topic, errors, markup)
 
     !errors.hasErrors
   }
@@ -160,40 +154,32 @@ class TopicPermissionService(commentService: CommentReadService, siteConfig: Sit
    *
    * @param haveAnswers есть у комменатрия ответы
    */
-  private def checkCommentEditableNow(comment: Comment, @Nullable currentUser: User, haveAnswers: Boolean, topic: Topic,
-                                      errors: Errors, markup: MarkupType): Unit = {
+  private def checkCommentEditableNow(comment: Comment, haveAnswers: Boolean, topic: Topic,
+                                      errors: Errors, markup: MarkupType)(using session: AnySession): Unit = {
     if (comment.deleted || topic.deleted) {
       errors.reject(null, "Тема или комментарий удалены")
     }
 
-    if (currentUser == null || currentUser.anonymous) {
+    if (!session.authorized) {
       errors.reject(null, "Анонимный пользователь")
     }
+    
+    val editByAuthor = session.authorized && (session.user.id == comment.userid)
 
-    val editByAuthor = currentUser != null && (currentUser.id == comment.userid)
-
-    /* Проверка на то, что пользователь модератор */
-    val editable = currentUser != null && (currentUser.isModerator && siteConfig.isModeratorAllowedToEditComments)
-
-    if (editable || editByAuthor) {
+    if (editByAuthor) {
       /* проверка на то, что время редактирования не вышло */
-      val maybeDeadline = getEditDeadline(comment)
+      val deadline = getEditDeadline(comment)
 
-      if (maybeDeadline.isDefined && maybeDeadline.get.isBefore(Instant.now)) {
+      if (deadline.isBefore(Instant.now)) {
         errors.reject(null, "Истек срок редактирования")
       }
 
       /* Проверка на то, что у комментария нет ответов */
-      if (!siteConfig.isCommentEditingAllowedIfAnswersExists && haveAnswers) {
+      if (haveAnswers) {
         errors.reject(null, "Редактирование комментариев с ответами запрещено")
       }
-
-      /* Проверка на то, что у пользователя достаточно скора для редактирования комментария */
-      if (currentUser.score < siteConfig.getCommentScoreValueForEditing) {
-        errors.reject(null, "У вас недостаточно прав для редактирования этого комментария")
-      }
-
-      if (!UserPermissionService.legacyEditableFormats(currentUser).contains(markup)) {
+      
+      if (!UserPermissionService.legacyEditableFormats(session.user).contains(markup)) {
         errors.reject(null, "Вы не можете редактировать тексты данного формата")
       }
     } else {

@@ -25,10 +25,10 @@ import java.time.Duration
 object UserPermissionService {
   private val MaxUnactivatedPerIp = 2
   val DeprecatedFeaturesScore = 500
-  val LoginNotificationScore = 500
+  private val LoginNotificationScore = 500
 
   def allowedFormats(user: User): Set[MarkupType] = {
-    if (user==null) { // anonymous
+    if (user==null || user.anonymous) { // anonymous
       Set(Lorcode, Markdown)
     } else {
       Set(Lorcode, LorcodeUlb, Markdown)
