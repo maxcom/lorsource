@@ -93,7 +93,7 @@ object Section:
       case Forum | News =>
         TopicPermissionService.POSTSCORE_UNRESTRICTED
       case Articles | Gallery | Polls =>
-        45
+        TopicPermissionService.POSTSCORE_REGISTERED_ONLY
       case _ =>
         50
 
