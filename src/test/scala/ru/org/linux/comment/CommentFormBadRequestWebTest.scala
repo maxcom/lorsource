@@ -16,19 +16,20 @@ package ru.org.linux.comment
 
 import munit.{FunSuite, Location}
 import org.jsoup.Jsoup
+import sttp.client4.*
+import sttp.model.{StatusCode, Uri}
+
 import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.section.Section
-import ru.org.linux.test.WebHelper
-import sttp.client4.*
-import sttp.model.{StatusCode, Uri}
+import ru.org.linux.test.{DemoDb, WebHelper}
 
 /** Формы комментария и жалобы с некорректными параметрами — не заданная тема (в форме правки — ещё и правимый
   * комментарий) или комментарий из другой темы — отдают 400, а не внутреннюю ошибку: без явных проверок такие запросы
   * доходят до NPE в обработчиках и до assert в CommentPrepareService.prepareCommentOnly.
   *
-  * Топики и комментарии — из demo.db (устаревшие, но не удалённые). Топик создаётся там, где ошибка устаревшей темы
-  * закрывает путь до проверки или подменяет сообщение.
+  * Топики и комментарии — устаревшие, но не удалённые — ищутся в demo.db, а не пришпиливаются к id. Топик создаётся
+  * там, где ошибка устаревшей темы закрывает путь до проверки или подменяет сообщение.
   */
 object CommentFormBadRequestWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -36,12 +37,14 @@ object CommentFormBadRequestWebTest:
   private val Text = "текст комментария"
 
   /** Комментарий CommentId лежит в теме CommentTopic. */
-  private val CommentTopic = 1937504
-  private val CommentId = 1938061
+  private val commentTopic = DemoDb.expiredForumTopic(0)
+  private val CommentTopic = commentTopic.id
+  private val CommentId = commentTopic.commentId
 
   /** OtherTopic — другая тема, в ней лежит комментарий OtherTopicCommentId. */
-  private val OtherTopic = 1937466
-  private val OtherTopicCommentId = 1938176
+  private val otherTopic = DemoDb.expiredForumTopic(1)
+  private val OtherTopic = otherTopic.id
+  private val OtherTopicCommentId = otherTopic.commentId
 
   private val MismatchMessage = "некорректная тема"
   private val TopicMissingMessage = "тема не задана"
@@ -194,3 +197,4 @@ class CommentFormBadRequestWebTest extends FunSuite with WebHelper:
     val (status, _) = get(auth, formUrl("post-warning", "topic" -> CommentTopic, "comment" -> CommentId))
 
     assertEquals(status, StatusCode.Ok)
+end CommentFormBadRequestWebTest

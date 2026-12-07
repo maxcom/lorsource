@@ -17,14 +17,15 @@ package ru.org.linux.topic
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+import scalikejdbc.*
+import sttp.client4.*
+import sttp.model.StatusCode
+
 import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import ru.org.linux.user.SimpleIntegrationTestConfiguration
-import scalikejdbc.*
-import sttp.client4.*
-import sttp.model.StatusCode
 
 /** Правка опроса — это правка контента: редактор с правом правки только тегов (postscore = POSTSCORE_NO_COMMENTS у
   * неподтвержденного топика-опроса) не может менять варианты и мультивыбор через POST /edit.jsp.
@@ -49,8 +50,11 @@ class EditTopicControllerWebTest extends FunSuite with WebHelper with SpringTest
 
   private case class PollTopic(id: Int, variantIds: List[Int])
 
+  /** Неподтверждённый опрос виден автору и модератору, а права «только теги» проверяются на авторе: автор — тот, кем
+    * тест входит (`TestUser`).
+    */
   private def insertPollTopic()(using Transaction): PollTopic =
-    val authorId = sql"SELECT id FROM users WHERE nick = 'Shaman007'".map(rs => rs.int(1)).single.apply().get
+    val authorId = sql"SELECT id FROM users WHERE nick = ${TestUser}".map(rs => rs.int(1)).single.apply().get
 
     val topicId = sql"SELECT nextval('s_msgid')".map(rs => rs.int(1)).single.apply().get
 
@@ -141,6 +145,7 @@ class EditTopicControllerWebTest extends FunSuite with WebHelper with SpringTest
       assertEquals(variantLabels(topic.id), List(VariantA, VariantB), "poll labels must be unchanged")
     finally
       deletePollTopic(topic.id)
+    end try
 
   test("tags-only editor cannot flip poll multiselect"):
     val topic = createPollTopic()
@@ -167,6 +172,7 @@ class EditTopicControllerWebTest extends FunSuite with WebHelper with SpringTest
       assert(!isMultiselect(topic.id), "multiselect must be unchanged")
     finally
       deletePollTopic(topic.id)
+    end try
 
   test("tags-only editor can still edit tags of a poll topic"):
     val topic = createPollTopic()
@@ -191,3 +197,5 @@ class EditTopicControllerWebTest extends FunSuite with WebHelper with SpringTest
       assert(!isMultiselect(topic.id), "multiselect must be unchanged")
     finally
       deletePollTopic(topic.id)
+    end try
+end EditTopicControllerWebTest

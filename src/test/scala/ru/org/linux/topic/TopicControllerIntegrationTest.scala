@@ -20,23 +20,52 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.context.web.WebAppConfiguration
 import org.springframework.test.web.servlet.MockMvc
-import org.springframework.web.context.WebApplicationContext
-import ru.org.linux.PekkoConfiguration
-import ru.org.linux.user.UserService
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.{redirectedUrl, status}
 import org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup
+import org.springframework.web.context.WebApplicationContext
+import scalikejdbc.*
+
+import ru.org.linux.PekkoConfiguration
 import ru.org.linux.auth.IpBlockInfo
-import ru.org.linux.test.SpringTestSupport
+import ru.org.linux.section.Section
+import ru.org.linux.test.{DemoDb, SpringTestSupport}
+import ru.org.linux.user.{Profile, UserService}
+
+/** Топики берутся из demo.db запросом, а не по фиксированным id: слепок перегенерируют, и окно среза движется. */
+object TopicControllerIntegrationTest:
+  /** Топик форума с комментарием и его адрес. */
+  private val ForumTopic = DemoDb.expiredForumTopic(0)
+  private val ForumTopicUrl = s"/${Section.getUrlName(Section.Forum)}/${ForumTopic.group}/${ForumTopic.id}"
+
+  /** Публичный топик без комментариев — его адрес. */
+  private val NoCommentsTopicUrl: String =
+    DemoDb.run:
+      sql"""SELECT t.id, g.section, g.urlname
+            FROM topics t
+              JOIN groups g ON g.id = t.groupid
+              JOIN sections s ON s.id = g.section
+            WHERE NOT t.deleted AND NOT t.draft AND (t.moderate OR NOT s.moderate) AND t.stat1 = 0
+            ORDER BY t.id
+            LIMIT 1"""
+        .map(rs => s"/${Section.getUrlName(rs.int("section"))}/${rs.string("urlname")}/${rs.int("id")}")
+        .single
+        .apply()
+        .getOrElse(throw new AssertionError("в тестовой базе нет топика без комментариев"))
 
 @WebAppConfiguration
 @ContextConfiguration(classes = Array(classOf[TopicIntegrationTestConfiguration], classOf[PekkoConfiguration]))
 class TopicControllerIntegrationTest extends FunSuite with SpringTestSupport:
+  import TopicControllerIntegrationTest.*
+
   @Autowired
   var wac: WebApplicationContext = scala.compiletime.uninitialized
 
   @Autowired
   var userService: UserService = scala.compiletime.uninitialized
+
+  @Autowired
+  var topicDao: TopicDao = scala.compiletime.uninitialized
 
   private var mockMvc: MockMvc = scala.compiletime.uninitialized
 
@@ -50,28 +79,34 @@ class TopicControllerIntegrationTest extends FunSuite with SpringTestSupport:
     builder.defaultRequest(defaultReq)
     mockMvc = builder.build()
 
+  /** Число страниц выбранного топика для профиля по умолчанию: заранее неизвестно, сколько в нём комментариев. */
+  private def pages(topicId: Int): Int = topicDao.getById(topicId).getPageCount(Profile.DEFAULT.messages)
+
   test("jumpToComment"):
     mockMvc
-      .perform(get("/forum/talks/1920001?cid=1920019"))
+      .perform(get(s"$ForumTopicUrl?cid=${ForumTopic.commentId}"))
       .andExpect(status.isFound)
-      .andExpect(redirectedUrl("/forum/talks/1920001#comment-1920019"))
+      .andExpect(redirectedUrl(s"$ForumTopicUrl#comment-${ForumTopic.commentId}"))
 
   test("loadBase"):
-    mockMvc.perform(get("/forum/talks/1920001")).andExpect(status.isOk)
+    mockMvc.perform(get(ForumTopicUrl)).andExpect(status.isOk)
 
   test("loadBaseZeroComments"):
-    mockMvc.perform(get("/polls/polls/98075")).andExpect(status.isOk)
+    mockMvc.perform(get(NoCommentsTopicUrl)).andExpect(status.isOk)
 
   test("wrongPage"):
+    // страница за концом ведёт на последнюю (TopicController.getMessage)
+    val beyondLast = s"$ForumTopicUrl/page${pages(ForumTopic.id) + 10}"
+
     mockMvc
-      .perform(get("/forum/talks/1920001/page10"))
+      .perform(get(beyondLast))
       .andExpect(status.isFound)
-      .andExpect(redirectedUrl("/forum/talks/1920001"))
+      .andExpect(redirectedUrl(topicDao.getById(ForumTopic.id).getLinkPage(pages(ForumTopic.id) - 1)))
 
   test("zeroCommentsWrongPage"):
     mockMvc
-      .perform(get("/polls/polls/98075/page10"))
+      .perform(get(s"$NoCommentsTopicUrl/page10"))
       .andExpect(status.isFound)
-      .andExpect(redirectedUrl("/polls/polls/98075"))
+      .andExpect(redirectedUrl(NoCommentsTopicUrl))
 
 end TopicControllerIntegrationTest

@@ -20,10 +20,11 @@ import org.mockito.Mockito.{mock, when}
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
 import ru.org.linux.topic.Topic
-import scalikejdbc.*
 
 @ContextConfiguration(classes = Array(classOf[MemoriesDaoIntegrationTestConfiguration]))
 class MemoriesDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
@@ -49,13 +50,21 @@ class MemoriesDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
     when(topic.id).thenReturn(id)
     topic
 
+  // Записи memories в demo.db не сохраняются (см. doc/demo-db.md), поэтому проверяемая запись добавляется самим
+  // тестом; счетчики до добавления не фиксированы — в базе могут остаться записи других прогонов.
   test("getWatchCountForUser"):
-    val maxcom = userDao.getUser(1)
-    assert(memoriesDao.getWatchCountForUser(maxcom) > 0, "Should have watch count > 0")
+    val user = userDao.getUser(1)
+    val before = memoriesDao.getWatchCountForUser(user)
+
+    memoriesDao.addToMemories(user, mockTopic(testTopicId), watch = true)
+
+    assertEquals(memoriesDao.getWatchCountForUser(user), before + 1, "one more watch after adding")
 
   test("isWatchPresetForUser"):
-    val maxcom = userDao.getUser(1)
-    assert(memoriesDao.isWatchPresetForUser(maxcom), "Should have watch preset")
+    val user = userDao.getUser(1)
+    memoriesDao.addToMemories(user, mockTopic(testTopicId), watch = true)
+
+    assert(memoriesDao.isWatchPresetForUser(user), "Should have watch preset after adding")
 
   test("getWatchCountForUserWithNoMemories"):
     val anonymous = userDao.getUser(2)

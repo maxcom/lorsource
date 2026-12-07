@@ -18,6 +18,8 @@ import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.PekkoConfiguration
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.markup.MarkupType
@@ -26,9 +28,8 @@ import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.section.{Section, SectionService}
 import ru.org.linux.tag.TagService
-import ru.org.linux.test.TransactionalTestSupport
-import ru.org.linux.user.{IgnoreListDao, User, UserEventDao, UserEventFilterEnum, UserTagDao, UserService}
-import scalikejdbc.*
+import ru.org.linux.test.{DemoDb, TransactionalTestSupport}
+import ru.org.linux.user.{IgnoreListDao, User, UserEventDao, UserEventFilterEnum, UserService, UserTagDao}
 
 /** Событие GROUP — новый топик группы (форума). Новый топик форума «Linux-org-ru» оповещает активных модераторов
   * всегда, независимо от подписок по тегам (TopicService.sendEvents).
@@ -69,12 +70,15 @@ class TopicGroupEventIntegrationTest extends FunSuite with TransactionalTestSupp
   var springDB: SpringDB = scala.compiletime.uninitialized
 
   private val ModeratorNick = "svu"
-  private val AuthorNick = "Shaman007" // не модератор
   private val Title = "Тест заголовка"
   private val TopicText = "текст сообщения"
 
+  /** Автор новых топиков — обычный пользователь, не модератор: фиксированный ник из demo.db может оказаться
+    * заблокированным в новом срезе.
+    */
+  private def topicAuthor: User = userService.getUser(DemoDb.PlainUser)
+
   private def moderator: User = userService.getUser(ModeratorNick)
-  private def topicAuthor: User = userService.getUser(AuthorNick)
   private def feedbackGroup: Group = groupService.getGroup(Group.LinuxOrgRu)
 
   /** Последний вход модератора — `daysAgo` суток назад. Активен модератор, заходивший не позднее 30 суток назад;
@@ -124,6 +128,7 @@ class TopicGroupEventIntegrationTest extends FunSuite with TransactionalTestSupp
       by,
       Seq.empty,
       Topic.fromAddRequest(form, by, "127.0.0.1"))
+  end postTopic
 
   private def editTopic(id: Int, by: User, publish: Boolean, text: MessageText): Boolean =
     val oldMsg = topicDao.getById(id)
@@ -146,6 +151,7 @@ class TopicGroupEventIntegrationTest extends FunSuite with TransactionalTestSupp
       images = Seq.empty,
       deleteImages = Seq.empty
     )
+  end editTopic
 
   test("new topic in linux-org-ru notifies an active moderator with a GROUP event"):
     setModeratorLastLogin(daysAgo = 0)
@@ -229,3 +235,4 @@ class TopicGroupEventIntegrationTest extends FunSuite with TransactionalTestSupp
 
     editTopic(draftId, topicAuthor, publish = false, MessageText(text.text + " (дополнено)", text.markup))
     assertEquals(eventTypes(draftId, moderator.id), List("GROUP"), "an edit does not notify again")
+end TopicGroupEventIntegrationTest

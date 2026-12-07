@@ -94,6 +94,15 @@ the CI workflow and the devcontainer Dockerfile install `libatomic1` for it, and
   host; on bare metal add a `postgres` alias (e.g. in `/etc/hosts` → 127.0.0.1).
 - Database `lor` must exist with extensions `hstore` and `fuzzystrmatch`, loaded from `sql/demo.db`, with users
   `maxcom`, `linuxweb`, `jamwiki` (created by `.devcontainer/init-db.sh`; CI in `.github/workflows/it.yml` mirrors it).
+- `sql/demo.db` is built from a production dump by `sql/make-demo-db.sh` (rules in `doc/demo-db.md`): the public data
+  of one month five years ago plus its authors without personal data. The slice script grants the app role `linuxweb`
+  its privileges, leaves the password of `anonymous` empty (the app recognises the anonymous user by it) and drops
+  the extensions the test loaders cannot create — all three are part of the snapshot, not of the migrations.
+- Tests do not pin rows of demo.db: the snapshot is regenerated and the slice window moves, so a hard-coded message
+  id, topic count or tag prefix breaks on the next slice. Find the row by a query on its properties (`DemoDb.run` in
+  tests without a Spring context, `springDB.run` otherwise) or create it as a fixture. The accounts `maxcom`, `svu`,
+  `edo`, `JB`, `Shaman007`, `ivlad` are always in the slice (`--keep-user` defaults), but their score and `blocked`
+  flag vary from slice to slice.
 - Liquibase migrations: add `sql/updates/YYYY-MM-DD-<name>.xml`. `sql/main.xml` uses `includeAll`, so there is nothing
   to register; the files apply in filename (date) order. `mvn liquibase:update` applies them (auto-runs before
   integration tests). Production uses profile `-P production` with `sql/production-liquibase.config`, which is
@@ -145,7 +154,7 @@ After an edit, with the server running:
 
 A new file whose URL carries the stamp must be added to `AssetVersion.Files` — the stamp follows only the listed files.
 
-All users in the test database have password `passwd`:
+All users in the test database have password `passwd`, except `anonymous` (empty password):
 * maxcom: administrator, full permissions
 * svu: moderator
 * edo: user (score >= 50)
@@ -222,6 +231,9 @@ All users in the test database have password `passwd`:
   ...) and change the database for real — nothing is rolled back, so clean up what a test creates. A topic deleted by
   a moderator counts against its author's daily topic limit (`max(green stars, 2)` per section), which would break
   `createTopic` in every other test: call `WebHelper.markDeletedByAuthor`
+- The default login of `WebHelper` (`doLogin()`, `authorized()`, `TestUser`) is a plain user found by query
+  (`DemoDb.PlainUser`), not a fixed nick: a kept account may be blocked in the next slice, and logging in as a blocked
+  user leaves the session unauthorized
 - Integration tests require the database; OpenSearch tests use Testcontainers (Docker required)
 - JS (`src/test/js`): `node:test` + `node:assert/strict`, no dependencies; cover `markup-editor.js`, `add-form.js`
   (loading order, inline form, image deletion) and the websocket reconnect of `realtime.js`. Editor tests go through
@@ -254,8 +266,8 @@ src/
 │   ├── scala/ru/org/linux/         # Scala tests (MUnit); no src/test/java
 │   ├── js/                         # JS tests (node:test)
 │   └── resources/                  # test configs (common.xml, database*.xml), config-test.properties, log4j2-test.xml
-sql/                                # liquibase (main.xml, updates/ + demo.db)
-doc/                                # docs: data retention rules, markup editor and inline comment form
+sql/                                # liquibase (main.xml, updates/); demo.db and make-demo-db.sh that builds it
+doc/                                # docs: data retention rules, demo.db rules, markup editor and inline comment form
 .devcontainer/                      # Docker Compose dev environment + init-db.sh
 deploy/                             # production configs: Tomcat, systemd unit, nginx
 ```

@@ -18,6 +18,7 @@ package ru.org.linux.tag
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
 
@@ -44,45 +45,55 @@ class TagDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
     val fetchId = tagDao.getTagId("test-tag", false)
     assertEquals(fetchId, Some(id))
 
+  /** Приставка, которой нет в словаре demo.db: на фиксированную («ze») уже могут начинаться теги слепка. */
+  private def UniquePrefix: String = s"z${System.nanoTime()}"
+
   test("prefixSearchExactTest"):
+    val prefix = UniquePrefix
+
     springDB.localTx {
-      tagDao.createTag("zest")
+      tagDao.createTag(s"${prefix}st")
     }
     springDB.localTx {
-      tagDao.createTag("zesd")
+      tagDao.createTag(s"${prefix}sd")
     }
 
-    val tags = tagDao.getTagsByPrefix("zest", 0)
-    assertEquals(tags.size, 1)
+    assertEquals(tagDao.getTagsByPrefix(s"${prefix}st", 0).size, 1)
 
   test("prefixTopSearchExactTest"):
+    val prefix = UniquePrefix
+
     springDB.localTx {
-      tagDao.createTag("zest")
+      tagDao.createTag(s"${prefix}st")
     }
     springDB.localTx {
-      tagDao.createTag("zesd")
+      tagDao.createTag(s"${prefix}sd")
     }
 
-    val tags = tagDao.getTopTagsByPrefix("zest", 0, 20)
-    assertEquals(tags.size, 1)
+    assertEquals(tagDao.getTopTagsByPrefix(s"${prefix}st", 0, 20).size, 1)
 
   test("prefixSearchSimpleTest"):
+    val prefix = UniquePrefix
+
     val zest = springDB.localTx {
-      tagDao.createTag("zest")
+      tagDao.createTag(s"${prefix}st")
     }
     val zesd = springDB.localTx {
-      tagDao.createTag("zesd")
+      tagDao.createTag(s"${prefix}sd")
     }
 
-    val tags = tagDao.getTagsByPrefix("ze", 0)
+    val tags = tagDao.getTagsByPrefix(prefix, 0)
     assertEquals(tags.size, 2)
     assertEquals(tags(0).id, zesd)
     assertEquals(tags(1).id, zest)
 
   test("prefixSearchEscapeTest"):
+    val prefix = UniquePrefix
+
     springDB.localTx {
-      tagDao.createTag("zestxtest")
+      tagDao.createTag(s"${prefix}xtest")
     }
 
-    assertEquals(tagDao.getTagsByPrefix("zest_", 0).size, 0)
-    assertEquals(tagDao.getTagsByPrefix("zest%", 0).size, 0)
+    assertEquals(tagDao.getTagsByPrefix(s"${prefix}_", 0).size, 0)
+    assertEquals(tagDao.getTagsByPrefix(s"${prefix}%", 0).size, 0)
+end TagDaoIntegrationTest

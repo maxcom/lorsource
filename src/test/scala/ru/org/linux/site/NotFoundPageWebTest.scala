@@ -17,20 +17,23 @@ package ru.org.linux.site
 
 import munit.FunSuite
 import org.jsoup.Jsoup
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
+
+import ru.org.linux.test.{DemoDb, WebHelper}
 
 /** Страницы 404, возвращаемые контроллерами напрямую (ModelAndView errors/code404 без исключения), обязаны иметь статус
   * 404: статус для такой вьюшки не ставится ни SimpleMappingExceptionResolver (statusCodes), ни самой
   * errors/code404.jsp.
   */
 object NotFoundPageWebTest:
-  /** Пользователь из demo.db без сообщений. */
-  private val UserWithoutTopics = "ivlad"
+  /** Пользователь без топиков и редкий тег ищутся в demo.db, а не пришпиливаются к нику и названию. */
 
-  /** Тег из demo.db (6 тем): offset=60 гарантированно за концом ленты. */
-  private val TagName = "lor"
+  /** Его лента сообщений (`/people/<nick>/`) отдаёт 404. */
+  private val UserWithoutTopics = DemoDb.UserWithoutTopics
+
+  /** Лента тега с `offset=60` гарантированно за концом. */
+  private val TagName = DemoDb.RareTag
 
 class NotFoundPageWebTest extends FunSuite with WebHelper:
   import NotFoundPageWebTest.*
@@ -52,3 +55,4 @@ class NotFoundPageWebTest extends FunSuite with WebHelper:
     val response = basicRequest.get(uri"${MainUrl}tag/$TagName?section=1&offset=60").send(backend)
 
     assertEquals(response.code, StatusCode.NotFound, "status code")
+end NotFoundPageWebTest

@@ -22,6 +22,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.auth.{IpBlockDao, PasswordEncoderImpl}
 import ru.org.linux.edithistory.{EditHistoryDao, EditHistoryService}
 import ru.org.linux.gallery.{ImageDao, ImageService}
@@ -33,7 +35,7 @@ import ru.org.linux.realtime.RealtimeEventHub
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.{SectionDao, SectionDaoImpl, SectionService}
 import ru.org.linux.spring.SiteConfig
-import ru.org.linux.test.SpringTestSupport
+import ru.org.linux.test.{DemoDb, SpringTestSupport}
 import ru.org.linux.topic.TopicDaoIntegrationTest.*
 import ru.org.linux.user.*
 import ru.org.linux.util.bbcode.LorCodeService
@@ -67,7 +69,24 @@ class TopicDaoIntegrationTest extends FunSuite with SpringTestSupport:
 end TopicDaoIntegrationTest
 
 object TopicDaoIntegrationTest:
-  val TestTopic = 1937347
+  /** Топик с соседями по разделу: getPreviousMessage и getNextMessage ищут топики того же раздела с более ранней и
+    * более поздней датой подтверждения (commitdate), поэтому подходят только подтверждённые топики. Ищется, а не
+    * пришпиливается к id: слепок demo.db перегенерируют.
+    */
+  lazy val TestTopic: Int =
+    DemoDb.run:
+      sql"""SELECT t.id
+            FROM topics t
+              JOIN groups g ON g.id = t.groupid
+            WHERE NOT t.deleted AND NOT t.draft AND NOT t.sticky AND t.commitdate IS NOT NULL
+              AND EXISTS (SELECT 1 FROM topics n JOIN groups ng ON ng.id = n.groupid
+                          WHERE ng.section = g.section AND NOT n.deleted AND NOT n.draft AND NOT n.sticky
+                            AND n.commitdate < t.commitdate)
+              AND EXISTS (SELECT 1 FROM topics n JOIN groups ng ON ng.id = n.groupid
+                          WHERE ng.section = g.section AND NOT n.deleted AND NOT n.draft AND NOT n.sticky
+                            AND n.commitdate > t.commitdate)
+            ORDER BY t.id
+            LIMIT 1""".map(rs => rs.int("id")).single.apply().get
 
 @Configuration @ImportResource(Array("classpath:database.xml", "classpath:common.xml"))
 class TopicDaoIntegrationTestConfiguration:
@@ -136,8 +155,7 @@ class TopicDaoIntegrationTestConfiguration:
     )
 
   @Bean(Array("realtimeHubWS"))
-  def realtimeHub: ActorRef[RealtimeEventHub.Protocol] =
-    Mockito.mock(classOf[ActorRef[RealtimeEventHub.Protocol]])
+  def realtimeHub: ActorRef[RealtimeEventHub.Protocol] = Mockito.mock(classOf[ActorRef[RealtimeEventHub.Protocol]])
 
   @Bean
   def userLogDao = Mockito.mock(classOf[UserLogDao])
@@ -168,3 +186,4 @@ class TopicDaoIntegrationTestConfiguration:
 
   @Bean
   def pollDao = Mockito.mock(classOf[PollDao])
+end TopicDaoIntegrationTestConfiguration

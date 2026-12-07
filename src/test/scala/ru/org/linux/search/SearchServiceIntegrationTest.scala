@@ -14,19 +14,23 @@
  */
 package ru.org.linux.search
 
+import java.time.ZoneId
+
+import scala.jdk.CollectionConverters.ListHasAsScala
+
 import munit.FunSuite
 import org.opensearch.client.opensearch.OpenSearchClient
 import org.opensearch.client.opensearch.indices.{DeleteIndexRequest, RefreshRequest}
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.PekkoConfiguration
+import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.SpringTestSupport
 import ru.org.linux.topic.TopicTagService
 import ru.org.linux.util.StringUtil
-
-import java.time.ZoneId
-import scala.jdk.CollectionConverters.ListHasAsScala
 
 @ContextConfiguration(classes = Array(classOf[SearchIntegrationTestConfiguration], classOf[PekkoConfiguration]))
 @DirtiesContext
@@ -47,6 +51,9 @@ class SearchServiceIntegrationTest extends FunSuite with SpringTestSupport:
   @Autowired
   var topicTagService: TopicTagService = scala.compiletime.uninitialized
 
+  @Autowired
+  var springDB: SpringDB = scala.compiletime.uninitialized
+
   private val indexFixture =
     FunFixture[Unit](
       setup =
@@ -62,8 +69,12 @@ class SearchServiceIntegrationTest extends FunSuite with SpringTestSupport:
     assertEquals(response.totalHits.toInt, 0)
 
   indexFixture.test("SearchService prepare some results"): _ =>
-    topicTagService.updateTags(1920001, Seq("lor"))
-    indexService.reindexMessage(1920001, withComments = false)
+    // индексируется любой топик: id из demo.db не пришпиливается, слепок перегенерируют
+    val topicId = springDB.run:
+      sql"SELECT min(id) FROM topics WHERE NOT deleted".map(rs => rs.int(1)).single.apply().get
+
+    topicTagService.updateTags(topicId, Seq("lor"))
+    indexService.reindexMessage(topicId, withComments = false)
     elastic.indices().refresh(RefreshRequest.of(r => r.index("*")))
 
     val response = service.performSearch(new SearchServiceRequest(), ZoneId.systemDefault())
@@ -114,3 +125,4 @@ class SearchServiceIntegrationTest extends FunSuite with SpringTestSupport:
     // подсветка сохранена (теги подсветки не удаляются и не экранируются)
     assert(title.contains("<em class=\"search-hl\">"), title)
     assert(title.contains("uniquezzztitle"), title)
+end SearchServiceIntegrationTest

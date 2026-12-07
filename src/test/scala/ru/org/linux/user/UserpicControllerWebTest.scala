@@ -14,24 +14,24 @@
  */
 package ru.org.linux.user
 
+import java.awt.image.BufferedImage
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
+
 import munit.FunSuite
 import org.jsoup.Jsoup
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
-import ru.org.linux.csrf.CSRFProtectionService
-import ru.org.linux.gallery.Image
-import ru.org.linux.scalikejdbc.SpringDB
-import ru.org.linux.test.{SpringTestSupport, WebHelper}
-import ru.org.linux.util.image.{ImageInfo, ImageTestUtil}
 import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
 
-import java.awt.image.BufferedImage
-import java.io.File
-import java.nio.file.Files
-import java.util.Properties
-import javax.imageio.ImageIO
+import ru.org.linux.csrf.CSRFProtectionService
+import ru.org.linux.gallery.Image
+import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.test.{DemoDb, SpringTestSupport, WebHelper}
+import ru.org.linux.util.image.{ImageInfo, ImageTestUtil}
 
 @ContextHierarchy(
   Array(
@@ -46,17 +46,7 @@ class UserpicControllerWebTest extends FunSuite with WebHelper with SpringTestSu
   var springDB: SpringDB = scala.compiletime.uninitialized
 
   /** Каталог загрузки приложения — те же config.properties, что читает applicationContext.xml. */
-  private def uploadPath: String =
-    val properties = new Properties
-
-    for name <- Seq("config.properties.dist", "config.properties") do
-      val file = new File("src/main/webapp/WEB-INF", name)
-      if file.isFile then
-        val in = Files.newInputStream(file.toPath)
-        try properties.load(in)
-        finally in.close()
-
-    properties.getProperty("upload.path")
+  private def uploadPath: String = DemoDb.appProperty("upload.path")
 
   private def rescueJB(): Unit =
     val user = userDao.getUser(userDao.findUserId("JB"))
@@ -210,3 +200,4 @@ class UserpicControllerWebTest extends FunSuite with WebHelper with SpringTestSu
     assertEquals(cr.code, StatusCode.BadRequest, "status code")
     val doc = Jsoup.parse(cr.body.merge, cr.request.uri.toString())
     assertEquals("Ошибка! Сбой загрузки изображения: анимация не допустима", doc.select(".error").text, "error message")
+end UserpicControllerWebTest

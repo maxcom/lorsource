@@ -18,6 +18,8 @@ import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.poll.{Poll, PollVariant}
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
@@ -31,6 +33,19 @@ class EditHistoryDaoIntegrationTest extends FunSuite with TransactionalTestSuppo
   @Autowired
   var springDB: SpringDB = scala.compiletime.uninitialized
 
+  /** Сообщения, на которые ссылается edit_info (внешний ключ на msgbase): первый топик и первый комментарий тестовой
+    * базы — записи истории сами сообщение не читают, поэтому вместо пришпиленных id берётся любой.
+    */
+  private var topicId: Int = scala.compiletime.uninitialized
+  private var commentId: Int = scala.compiletime.uninitialized
+
+  override def beforeEach(context: BeforeEach): Unit =
+    super.beforeEach(context)
+    topicId = springDB.run:
+      sql"SELECT min(id) FROM topics".map(rs => rs.int(1)).single.apply().get
+    commentId = springDB.run:
+      sql"SELECT min(id) FROM comments".map(rs => rs.int(1)).single.apply().get
+
   test("getEditInfoEmpty"):
     val result = editHistoryDao.getEditInfo(99999, EditHistoryObjectTypeEnum.TOPIC)
     assert(result != null)
@@ -43,7 +58,7 @@ class EditHistoryDaoIntegrationTest extends FunSuite with TransactionalTestSuppo
 
   test("insertAndGetEditInfo"):
     val record = EditHistoryRecord(
-      msgid = 98075,
+      msgid = topicId,
       editor = 1,
       objectType = EditHistoryObjectTypeEnum.TOPIC,
       oldmessage = Some("test old message"),
@@ -52,22 +67,22 @@ class EditHistoryDaoIntegrationTest extends FunSuite with TransactionalTestSuppo
       editHistoryDao.insert(record)
     }
 
-    val edits = editHistoryDao.getEditInfo(98075, EditHistoryObjectTypeEnum.TOPIC)
+    val edits = editHistoryDao.getEditInfo(topicId, EditHistoryObjectTypeEnum.TOPIC)
     assert(edits.nonEmpty, "Should have at least one edit")
     val edit = edits.head
-    assertEquals(edit.msgid, 98075)
+    assertEquals(edit.msgid, topicId)
     assertEquals(edit.editor, 1)
     assertEquals(edit.objectType, EditHistoryObjectTypeEnum.TOPIC)
     assertEquals(edit.oldmessage, Some("test old message"))
     assertEquals(edit.oldtitle, Some("test old title"))
 
   test("insertWithNulls"):
-    val record = EditHistoryRecord(msgid = 98076, editor = 1, objectType = EditHistoryObjectTypeEnum.COMMENT)
+    val record = EditHistoryRecord(msgid = commentId, editor = 1, objectType = EditHistoryObjectTypeEnum.COMMENT)
     springDB.localTx {
       editHistoryDao.insert(record)
     }
 
-    val edits = editHistoryDao.getEditInfo(98076, EditHistoryObjectTypeEnum.COMMENT)
+    val edits = editHistoryDao.getEditInfo(commentId, EditHistoryObjectTypeEnum.COMMENT)
     assert(edits.nonEmpty, "Should have at least one edit")
     val edit = edits.head
     assertEquals(edit.oldmessage, None)
@@ -80,11 +95,11 @@ class EditHistoryDaoIntegrationTest extends FunSuite with TransactionalTestSuppo
   test("insertWithPollAndAddimages"):
     val poll = Poll(
       id = 1,
-      topic = 98077,
+      topic = topicId,
       multiSelect = false,
       variants = Seq(PollVariant(id = 1, label = "Yes"), PollVariant(id = 2, label = "No")))
     val record = EditHistoryRecord(
-      msgid = 98077,
+      msgid = topicId,
       editor = 1,
       objectType = EditHistoryObjectTypeEnum.TOPIC,
       oldmessage = Some("test with poll"),
@@ -95,7 +110,7 @@ class EditHistoryDaoIntegrationTest extends FunSuite with TransactionalTestSuppo
       editHistoryDao.insert(record)
     }
 
-    val edits = editHistoryDao.getEditInfo(98077, EditHistoryObjectTypeEnum.TOPIC)
+    val edits = editHistoryDao.getEditInfo(topicId, EditHistoryObjectTypeEnum.TOPIC)
     assert(edits.nonEmpty, "Should have at least one edit")
     val edit = edits.head
     assertEquals(edit.oldmessage, Some("test with poll"))
@@ -106,7 +121,7 @@ class EditHistoryDaoIntegrationTest extends FunSuite with TransactionalTestSuppo
 
   test("insertWithTags"):
     val record = EditHistoryRecord(
-      msgid = 98078,
+      msgid = topicId,
       editor = 1,
       objectType = EditHistoryObjectTypeEnum.TOPIC,
       oldtags = Some(Seq("linux", "kernel")))
@@ -114,7 +129,7 @@ class EditHistoryDaoIntegrationTest extends FunSuite with TransactionalTestSuppo
       editHistoryDao.insert(record)
     }
 
-    val edits = editHistoryDao.getEditInfo(98078, EditHistoryObjectTypeEnum.TOPIC)
+    val edits = editHistoryDao.getEditInfo(topicId, EditHistoryObjectTypeEnum.TOPIC)
     assert(edits.nonEmpty, "Should have at least one edit")
     val edit = edits.head
     assertEquals(edit.oldtags, Some(Seq("linux", "kernel")))

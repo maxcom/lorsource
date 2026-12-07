@@ -18,6 +18,8 @@ import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.{Section, SectionScrollModeEnum}
 import ru.org.linux.test.SpringTestSupport
@@ -27,13 +29,21 @@ class GroupServiceIntegrationTest extends FunSuite with SpringTestSupport:
   @Autowired
   var groupService: GroupService = scala.compiletime.uninitialized
 
+  @Autowired
+  var springDB: SpringDB = scala.compiletime.uninitialized
+
+  private def forumSection: Section =
+    new Section("forum", false, false, Section.Forum, false, SectionScrollModeEnum.SECTION, 0, false)
+
   test("getGroups"):
-    val section = new Section("forum", false, false, Section.Forum, false, SectionScrollModeEnum.SECTION, 0, false)
-    val groups = groupService.getGroups(section)
-    assertEquals(groups.size, 16)
+    // getGroups возвращает все группы раздела; их число и состав — данные production, а не константа
+    val expected = springDB.run:
+      sql"SELECT id FROM groups WHERE section = ${Section.Forum}".map(rs => rs.int(1)).list.apply().toSet
+
+    assertEquals(groupService.getGroups(forumSection).map(_.id).toSet, expected)
 
   test("getGroupBySection"):
-    val section = new Section("forum", false, false, Section.Forum, false, SectionScrollModeEnum.SECTION, 0, false)
+    val section = forumSection
     val group = groupService.getGroup(section, "general")
     assert(group != null)
     assertEquals(group.title, "General")

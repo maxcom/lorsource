@@ -34,7 +34,10 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
   val AuthCookie = "remember_me"
   val MainUrl: Uri = Uri.unsafeParse("http://127.0.0.1:8080/")
 
-  val TestUser = "Shaman007"
+  /** Ник для входа по умолчанию — обычный пользователь, найденный в тестовой базе (DemoDb.PlainUser): фиксированный
+    * ник из demo.db может оказаться заблокированным в новом срезе, и вход по нему не авторизует сессию.
+    */
+  def TestUser: String = DemoDb.PlainUser
   val TestPassword = "passwd"
 
   val GalleryGroup = 19393 // раздел «Галерея» (imagepost: формы add.jsp и edit.jsp — multipart)

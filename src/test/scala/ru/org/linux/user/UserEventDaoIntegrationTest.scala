@@ -14,18 +14,34 @@
  */
 package ru.org.linux.user
 
+import java.sql.BatchUpdateException
+
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
-import ru.org.linux.scalikejdbc.SpringDB
-import ru.org.linux.test.TransactionalTestSupport
 import scalikejdbc.*
 
-import java.sql.BatchUpdateException
+import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.test.{DemoDb, TransactionalTestSupport}
 
 object UserEventDaoIntegrationTest:
-  private val TestTopicId = 98075
-  private val TestUserId = 32670
+  /** Топик, к которому привязываются события (внешний ключ user_events.message_id): первый топик тестовой базы — вместо
+    * пришпиленного id, потому что слепок перегенерируют.
+    */
+  lazy val TestTopicId: Int =
+    DemoDb.run:
+      sql"SELECT min(id) FROM topics".map(rs => rs.int(1)).single.apply().get
+
+  /** Пользователь, которому создаются события: обычный — не модератор, чтобы новые топики форума linux-org-ru не
+    * приносили ему события GROUP, — и без событий на момент выбора.
+    */
+  lazy val TestUserId: Int =
+    DemoDb.run:
+      sql"""SELECT id FROM users
+            WHERE activated AND NOT blocked AND NOT canmod AND score >= 50
+              AND NOT EXISTS (SELECT 1 FROM user_events e WHERE e.userid = users.id)
+            ORDER BY id
+            LIMIT 1""".map(rs => rs.int("id")).single.apply().get
 
 @ContextHierarchy(
   Array(
@@ -109,12 +125,9 @@ class UserEventDaoIntegrationTest extends FunSuite with TransactionalTestSupport
       message = None
     )
 
-    def groupEventsOfTestTopic = userEventDao.getRepliesForUser(
-      UserEventDaoIntegrationTest.TestUserId,
-      showPrivate = true,
-      50,
-      0,
-      UserEventFilterEnum.GROUP).filter(_.topicId == UserEventDaoIntegrationTest.TestTopicId)
+    def groupEventsOfTestTopic = userEventDao
+      .getRepliesForUser(UserEventDaoIntegrationTest.TestUserId, showPrivate = true, 50, 0, UserEventFilterEnum.GROUP)
+      .filter(_.topicId == UserEventDaoIntegrationTest.TestTopicId)
 
     assert(groupEventsOfTestTopic.nonEmpty, "GROUP event is created")
     springDB.localTx {
@@ -233,7 +246,8 @@ class UserEventDaoIntegrationTest extends FunSuite with TransactionalTestSupport
 
   private def banUser(userId: Int, bannedYearsAgo: Int): Unit =
     springDB.run:
-      sql"UPDATE users SET blocked='t', lastlogin=CURRENT_TIMESTAMP - interval '5 years' WHERE id=$userId".update
+      sql"UPDATE users SET blocked='t', lastlogin=CURRENT_TIMESTAMP - interval '5 years' WHERE id=$userId"
+        .update
         .apply()
       sql"""INSERT INTO ban_info (userid, reason, ban_by)
             VALUES ($userId, 'test', ${userDao.findUserId("maxcom")})""".update.apply()
@@ -269,7 +283,8 @@ class UserEventDaoIntegrationTest extends FunSuite with TransactionalTestSupport
     val userId = UserEventDaoIntegrationTest.TestUserId
 
     springDB.run:
-      sql"UPDATE users SET blocked='t', lastlogin=CURRENT_TIMESTAMP - interval '4 years' WHERE id=$userId".update
+      sql"UPDATE users SET blocked='t', lastlogin=CURRENT_TIMESTAMP - interval '4 years' WHERE id=$userId"
+        .update
         .apply()
 
     createSimpleEvent()
@@ -309,3 +324,4 @@ class UserEventDaoIntegrationTest extends FunSuite with TransactionalTestSupport
 
     assertEquals(eventCount(userId), 1)
     assertEquals(userDao.getUser(userId).unreadEvents, 1)
+end UserEventDaoIntegrationTest

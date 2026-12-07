@@ -17,13 +17,14 @@ package ru.org.linux.poll
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+import scalikejdbc.*
+import sttp.client4.*
+import sttp.model.StatusCode
+
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import ru.org.linux.user.SimpleIntegrationTestConfiguration
-import scalikejdbc.*
-import sttp.client4.*
-import sttp.model.StatusCode
 
 /** Страница неподтвержденного опроса обязана объяснять, почему голосование недоступно (poll-form.tag получает непустой
   * disabledReason от topic.tag/news.tag).
@@ -45,8 +46,9 @@ class PollTopicPageWebTest extends FunSuite with WebHelper with SpringTestSuppor
   @Autowired
   var springDB: SpringDB = scala.compiletime.uninitialized
 
+  /** Неподтверждённый опрос виден автору и модератору: автор — тот, кем тест входит (`TestUser`). */
   private def insertUncommitedPollTopic()(using Transaction): Int =
-    val authorId = sql"SELECT id FROM users WHERE nick = 'Shaman007'".map(rs => rs.int(1)).single.apply().get
+    val authorId = sql"SELECT id FROM users WHERE nick = ${TestUser}".map(rs => rs.int(1)).single.apply().get
 
     val topicId = sql"SELECT nextval('s_msgid')".map(rs => rs.int(1)).single.apply().get
 

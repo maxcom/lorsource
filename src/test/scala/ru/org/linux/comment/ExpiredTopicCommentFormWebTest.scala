@@ -17,21 +17,21 @@ package ru.org.linux.comment
 
 import munit.FunSuite
 import org.jsoup.Jsoup
-import ru.org.linux.test.WebHelper
 import sttp.client4.basicRequest
 import sttp.model.StatusCode
 
+import ru.org.linux.test.{DemoDb, WebHelper}
+
 object ExpiredTopicCommentFormWebTest:
-  /** Топик из demo.db (форум, 2007 год): deleted=f, sticky=f => устаревший (expired). */
-  private val ExpiredTopicId = 1937504
-
-  /** Неудалённый комментарий в этом топике. */
-  private val ExpiredTopicCommentId = 1938061
-
   private val ExpiredMessage = "нельзя добавлять в устаревшие темы"
 
+/** Устаревший топик ищется в demo.db, а не пришпиливается к id: слепок перегенерируют, и окно среза движется. */
 class ExpiredTopicCommentFormWebTest extends FunSuite with WebHelper:
   import ExpiredTopicCommentFormWebTest.*
+
+  private val expiredTopic = DemoDb.expiredForumTopic(0)
+  private val ExpiredTopicId = expiredTopic.id
+  private val ExpiredTopicCommentId = expiredTopic.commentId
 
   test("GET comment-message.jsp по устаревшей теме показывает страницу ошибки"):
     val response = basicRequest
@@ -59,3 +59,4 @@ class ExpiredTopicCommentFormWebTest extends FunSuite with WebHelper:
     val doc = Jsoup.parse(response.body.merge, MainUrl.toString())
 
     assert(doc.select("h1").text().contains(ExpiredMessage), s"строка ошибки не найдена: ${doc.select("h1").text()}")
+end ExpiredTopicCommentFormWebTest

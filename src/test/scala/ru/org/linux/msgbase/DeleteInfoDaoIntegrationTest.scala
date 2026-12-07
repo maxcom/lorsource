@@ -20,10 +20,11 @@ import org.mockito.Mockito.*
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
 import ru.org.linux.user.User
-import scalikejdbc.*
 
 @ContextConfiguration(classes = Array(classOf[DeleteInfoDaoIntegrationTestConfiguration]))
 class DeleteInfoDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
@@ -118,8 +119,11 @@ class DeleteInfoDaoIntegrationTest extends FunSuite with TransactionalTestSuppor
     assertEquals(result2.get.reason, "batch delete 2")
 
   test("getRecentScoreLoss"):
+    // Штраф считается по автору удалённого сообщения: нужен автор выбранного топика, фиксированный id не годится
+    val author = springDB.run:
+      sql"SELECT userid FROM topics WHERE id = $testTopicId".map(rs => rs.int(1)).single.apply().get
     val deleter = mockUser(1)
-    val user = mockUser(1)
+    val user = mockUser(author)
 
     val before = deleteInfoDao.getRecentScoreLoss(user)
     assert(before >= 0, "Score loss should be non-negative")
