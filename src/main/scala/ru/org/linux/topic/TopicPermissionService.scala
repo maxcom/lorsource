@@ -47,7 +47,7 @@ object TopicPermissionService {
   val ViewDeletedScore = 200
   private val DeletePeriod = Duration.ofHours(3)
   val ViewAfterDeleteDays = 14
-  private val CommentEditPeriod = Duration.ofMinutes(30)
+  private val CommentEditPeriod = DeletePeriod
 }
 
 @Service
