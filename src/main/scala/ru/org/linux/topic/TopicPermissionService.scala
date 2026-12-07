@@ -72,6 +72,7 @@ class TopicPermissionService(commentService: CommentReadService, deleteInfoDao: 
       val viewByAuthor = currentUser != null && currentUser.id == message.authorUserId
 
       if (message.deleted) {
+        // анонимному — «не найдено» (404), авторизованному — 403 с причиной.
         viewDeletedTopicChecker.checkViewDeletedTopic(message, topicAuthor)
           .checkOrNotFound(message.id, "Сообщение удалено")
       }

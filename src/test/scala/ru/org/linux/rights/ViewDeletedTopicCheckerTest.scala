@@ -149,12 +149,31 @@ class ViewDeletedTopicCheckerTest extends FunSuite:
 
   test("author sees own fresh deleted topic"):
     assert(check(session = author(score = 0)).permitted)
-    verify(deleteInfoDao, never()).getDeleteInfo(anyInt(), anyBoolean())
+    // автору не важны ни score, ни slow mode
+    verify(slowModeChecker, never()).checkChain(any[User])
 
-  test("frozen author with zero score sees own deleted topic"):
+  test("author cannot see own topic deleted 15 days ago"):
+    when(deleteInfoDao.getDeleteInfo(anyInt(), anyBoolean())).thenReturn(Some(makeDeleteInfo(15)))
+
+    assertRestricted(check(session = author(score = 0)), "топик удален более 14 дней назад")
+
+  test("missing delete info means deleted long ago for the author too"):
+    when(deleteInfoDao.getDeleteInfo(anyInt(), anyBoolean())).thenReturn(None)
+
+    assertRestricted(check(session = author(score = 0)), "топик удален более 14 дней назад")
+
+  test("frozen author is restricted"):
     val frozenUntil = Timestamp.from(Instant.now().plus(1, ChronoUnit.DAYS))
 
-    assert(check(session = author(score = 0, frozenUntil = frozenUntil)).permitted)
+    assertRestricted(
+      check(session = author(score = 0, frozenUntil = frozenUntil)),
+      "установлен режим только для чтения")
+
+  test("delete expire is explained before freeze for the author too"):
+    val frozenUntil = Timestamp.from(Instant.now().plus(1, ChronoUnit.DAYS))
+    when(deleteInfoDao.getDeleteInfo(anyInt(), anyBoolean())).thenReturn(Some(makeDeleteInfo(15)))
+
+    assertRestricted(check(session = author(score = 0, frozenUntil = frozenUntil)), "топик удален более 14 дней назад")
 
   test("author cannot see own expired deleted topic"):
     assertRestricted(check(makeTopic(expired = true), session = author(score = 0)), "топик перемещен в архив")

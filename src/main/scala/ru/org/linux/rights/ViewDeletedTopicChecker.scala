@@ -28,10 +28,6 @@ import ru.org.linux.user.User
 /** Просмотр удалённых топиков: страница удалённого топика (TopicPermissionService.checkView). */
 @Service
 class ViewDeletedTopicChecker(deleteInfoDao: DeleteInfoDao, slowModeChecker: SlowModeChecker):
-  /** Просмотр удалённого топика. Автору своего неустаревшего удалённого топика достаточно, остальным зарегистрированным
-    * — по цепочке; запрет переводится в исключение вызовом Permission.checkOrNotFound: анонимному — «не найдено» (404),
-    * авторизованному — 403 с причиной.
-    */
   def checkViewDeletedTopic(topic: Topic, topicAuthor: User)(using session: AnySession): Permission =
     assert(topic.deleted)
     assert(topicAuthor.id == topic.authorUserId)
@@ -40,9 +36,9 @@ class ViewDeletedTopicChecker(deleteInfoDao: DeleteInfoDao, slowModeChecker: Slo
       .permit(session.moderator)
       .restrict(topic.expired, "топик перемещен в архив")
       .restrict(!session.authorized, "только для зарегистрированных")
-      .permit(session.userOpt.exists(_.id == topic.authorUserId))
       .restrict(deletedLongAgo(topic.id), s"топик удален более $ViewAfterDeleteDays дней назад")
       .restrict(FrozenUserChecker.checkChain)
+      .permit(session.userOpt.exists(_.id == topic.authorUserId))
       .restrict(session.user.score < ViewDeletedScore, s"низкий score < $ViewDeletedScore")
       .restrict(slowModeChecker.checkChain(session.user))
       .restrict(topicAuthor.canmod, "автор топика — модератор")
