@@ -23,6 +23,8 @@ import scala.util.Using
 import scalikejdbc.*
 
 import ru.org.linux.section.Section
+import ru.org.linux.topic.TopicPermissionService.ViewDeletedScore
+import ru.org.linux.user.UserService
 
 /** Тестовая база, загруженная из sql/demo.db, для тестов без Spring-контекста (веб-тесты говорят с приложением по
   * HTTP). Слепок перегенерируют, и окно среза движется, поэтому тесты не пришпиливаются к конкретным строкам: нужная
@@ -80,6 +82,24 @@ object DemoDb:
         .single
         .apply()
         .getOrElse(throw new AssertionError("в тестовой базе нет обычного пользователя с score >= 500"))
+
+  /** Обычный пользователь с низким score (ниже ViewDeletedScore): удалённые топики ему закрыты, и проверка их просмотра
+    * называет причину «низкий score». Замороженные исключены: им PUT/POST могут запрещаться раньше. Служебная запись
+    * «Deleted» (score 0) исключена: иначе первой по id выбирается она, и тест входит под ней.
+    */
+  lazy val LowScoreUser: String =
+    run:
+      sql"""SELECT u.nick FROM users u
+            WHERE u.activated AND NOT u.blocked AND NOT u.canmod AND NOT u.candel AND u.passwd <> ''
+              AND u.id > ${UserService.DeletedUserId}
+              AND (u.frozen_until IS NULL OR u.frozen_until <= CURRENT_TIMESTAMP)
+              AND u.score < $ViewDeletedScore
+            ORDER BY u.id
+            LIMIT 1"""
+        .map(rs => rs.string("nick"))
+        .single
+        .apply()
+        .getOrElse(throw new AssertionError(s"в тестовой базе нет обычного пользователя с score < $ViewDeletedScore"))
 
   /** Устаревший топик форума с неудалённым комментарием. */
   case class ExpiredTopic(id: Int, commentId: Int, group: String)

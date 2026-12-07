@@ -16,7 +16,8 @@
 package ru.org.linux.rights
 
 import org.springframework.validation.Errors
-import ru.org.linux.auth.AccessViolationException
+import ru.org.linux.auth.{AccessViolationException, AnySession}
+import ru.org.linux.site.MessageNotFoundException
 
 sealed trait Permission
 
@@ -93,6 +94,17 @@ object Permission:
       p match
         case Restricted(reason) =>
           b.reject(null, s"$prefix: $reason")
+        case Permitted =>
+
+    /** Запрет на просмотр скрытого содержимого: неавторизованному — «не найдено» (404),
+      * авторизованному — 403 с причиной. */
+    def checkOrNotFound(id: Int, prefix: String)(using session: AnySession): Unit =
+      p match
+        case Restricted(reason) =>
+          if session.authorized then
+            throw new AccessViolationException(s"$prefix: $reason")
+          else
+            throw new MessageNotFoundException(id, prefix)
         case Permitted =>
 
     def reason: String =

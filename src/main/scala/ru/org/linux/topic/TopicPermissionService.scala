@@ -22,12 +22,11 @@ import ru.org.linux.comment.{Comment, CommentReadService}
 import ru.org.linux.group.Group
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.msgbase.DeleteInfoDao
-import ru.org.linux.rights.{AddCommentChecker, SlowModeChecker, ViewDeletedCommentChecker}
+import ru.org.linux.rights.{AddCommentChecker, ViewDeletedCommentChecker, ViewDeletedTopicChecker}
 import ru.org.linux.site.{DeleteInfo, MessageNotFoundException}
 import ru.org.linux.user.{User, UserConstants, UserPermissionService}
 import ru.org.linux.warning.WarningService.TopicMaxWarnings
 
-import java.time.temporal.ChronoUnit
 import java.time.{Duration, Instant}
 import ru.org.linux.topic.TopicPermissionService.CommentEditPeriod
 
@@ -43,7 +42,7 @@ object TopicPermissionService {
   val POSTSCORE_REGISTERED_ONLY: Int = -50
 
   private val LinkFollowMinScore = 100
-  // пороги общие для удаленных топиков (checkView) и удаленных комментариев (ViewDeletedCommentChecker)
+  // пороги общие для удаленных топиков (ViewDeletedTopicChecker) и удаленных комментариев (ViewDeletedCommentChecker)
   val ViewDeletedScore = 200
   private val DeletePeriod = Duration.ofHours(3)
   val ViewAfterDeleteDays = 14
@@ -52,8 +51,9 @@ object TopicPermissionService {
 
 @Service
 class TopicPermissionService(commentService: CommentReadService, deleteInfoDao: DeleteInfoDao,
-                             slowModeChecker: SlowModeChecker, addCommentChecker: AddCommentChecker,
-                             viewDeletedCommentChecker: ViewDeletedCommentChecker) {
+                             addCommentChecker: AddCommentChecker,
+                             viewDeletedCommentChecker: ViewDeletedCommentChecker,
+                             viewDeletedTopicChecker: ViewDeletedTopicChecker) {
   @throws[MessageNotFoundException]
   @throws[AccessViolationException]
   def checkView(group: Group, message: Topic, topicAuthor: User, showDeleted: Boolean)
@@ -72,34 +72,8 @@ class TopicPermissionService(commentService: CommentReadService, deleteInfoDao: 
       val viewByAuthor = currentUser != null && currentUser.id == message.authorUserId
 
       if (message.deleted) {
-        if (message.expired) {
-          throw new MessageNotFoundException(message.id, "нельзя посмотреть устаревшие удаленные сообщения")
-        }
-
-        if (!session.authorized) {
-          throw new MessageNotFoundException(message.id, "Сообщение удалено")
-        }
-
-        if (!viewByAuthor) {
-          val deleteExpire = deleteInfoDao.getDeleteInfo(message.id).map(_.delDate).map(_.toInstant)
-            .forall(_.isBefore(Instant.now.minus(TopicPermissionService.ViewAfterDeleteDays, ChronoUnit.DAYS)))
-
-          if (deleteExpire) {
-            throw new MessageNotFoundException(message.id, "нельзя посмотреть устаревшие удаленные сообщения")
-          }
-
-          if (currentUser.isFrozen) {
-            throw new AccessViolationException("Сообщение удалено")
-          }
-
-          if (currentUser.score < TopicPermissionService.ViewDeletedScore || slowModeChecker.check(currentUser).restricted) {
-            throw new MessageNotFoundException(message.id, "Сообщение удалено")
-          }
-
-          if (topicAuthor.canmod) {
-            throw new MessageNotFoundException(message.id, "Сообщение удалено")
-          }
-        }
+        viewDeletedTopicChecker.checkViewDeletedTopic(message, topicAuthor)
+          .checkOrNotFound(message.id, "Сообщение удалено")
       }
 
       if (message.draft) {

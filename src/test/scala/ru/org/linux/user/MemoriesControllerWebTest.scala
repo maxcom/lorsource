@@ -15,14 +15,17 @@
 package ru.org.linux.user
 
 import munit.FunSuite
-import ru.org.linux.csrf.CSRFProtectionService
-import ru.org.linux.group.Group
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
 
+import ru.org.linux.csrf.CSRFProtectionService
+import ru.org.linux.group.Group
+import ru.org.linux.test.{DemoDb, WebHelper}
+
 /** POST /memories.jsp?add проверяет видимость топика через TopicPermissionService.checkView, как и страница топика:
-  * несуществующий, удаленный и чужой черновик неотличимы друг от друга (404), обычный топик — 200.
+  * несуществующий и чужой черновик неотличимы друг от друга (404), удаленный для зарегистрированных — 403 с причиной
+  * запрета, обычный топик — 200. Зритель удаленного ищется запросом со score ниже порога ViewDeletedScore
+  * (DemoDb.LowScoreUser), чтобы причина запрета не зависела от среза demo.db.
   */
 object MemoriesControllerWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -79,15 +82,17 @@ class MemoriesControllerWebTest extends FunSuite with WebHelper:
     finally
       deleteTopic(authorAuth, topicId)
 
-  test("add favorite to deleted topic is indistinguishable from nonexistent (404)"):
+  test("add favorite to deleted topic is forbidden for another user (403 with reason)"):
     val authorAuth = doLogin()
     val topicId = createTopic(authorAuth, TestGroup, TestTitle).fold(v => fail(v), identity)
     deleteTopic(authorAuth, topicId)
 
-    val userAuth = doLogin("edo", "passwd")
+    // score зрителя заведомо ниже порога просмотра удалённых: причину называет ViewDeletedTopicChecker
+    val userAuth = doLogin(DemoDb.LowScoreUser)
 
     val response = postAdd(userAuth, topicId)
 
-    assertEquals(response.code, StatusCode.NotFound, s"body: ${response.body.merge}")
+    assertEquals(response.code, StatusCode.Forbidden, s"body: ${response.body.merge}")
+    assert(response.body.merge.contains("Сообщение удалено"), s"unexpected body: ${response.body.merge}")
 
 end MemoriesControllerWebTest
