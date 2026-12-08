@@ -259,7 +259,7 @@ src/
 │       ├── WEB-INF/                # jsp/, tags, Spring XML configs, web.xml, urlrewrite.xml, config.properties[.dist]
 │       ├── js/                     # JS sources; js/lor/ → merged into lor.js
 │       ├── sass/                   # SASS sources (compiled to per-theme CSS)
-│       ├── help/                   # Help pages (markdown)
+│       ├── help/                   # Help pages (markdown; a page is served only if listed in HelpController.HelpPages)
 │       ├── black|tango|waltz|white2|zomg_ponies/   # theme assets
 │       └── qrerror/                # standalone 502 page for CDN (self-contained)
 ├── test/

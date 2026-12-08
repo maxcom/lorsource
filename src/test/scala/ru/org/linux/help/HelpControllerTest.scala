@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
 import org.springframework.test.web.servlet.setup.MockMvcBuilders.*
 import org.springframework.web.context.WebApplicationContext
 import org.springframework.web.servlet.config.annotation.EnableWebMvc
+
 import ru.org.linux.test.SpringTestSupport
 import ru.org.linux.util.markdown.MarkdownFormatter
 
@@ -44,6 +45,9 @@ class HelpControllerTest extends FunSuite with SpringTestSupport:
 
   test("ok"):
     mockMvc.perform(get("/help/lorcode.md")).andExpect(status.is(200))
+
+  test("welcome page is registered"):
+    mockMvc.perform(get("/help/welcome.md")).andExpect(status.is(200))
 
   test("404"):
     mockMvc.perform(get("/help/wrong.md")).andExpect(status.is(404))

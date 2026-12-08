@@ -199,7 +199,7 @@ class RegisterController(
             rememberMeServices.loginSuccess(request, response, updatedAuth)
             AuthUtil.updateLastLogin(updatedAuth, userService, request.getRemoteAddr)
 
-            new ModelAndView(new RedirectView("/"))
+            new ModelAndView(new RedirectView("/help/welcome.md"))
           else
             logger.warn(s"Wrong activation code for ${userDetails.getUser.nick}")
 
