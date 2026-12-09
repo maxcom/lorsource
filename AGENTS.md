@@ -173,6 +173,15 @@ All users in the test database have password `passwd`, except `anonymous` (empty
 - The WebJar builds of `swiffy-slider` and of the `moment` ru locale are converted from ESM to classic scripts by
   regexes (`make-swiffy-classic`, `make-moment-ru-classic`); after a version bump the build fails if the minified shape
   has changed — adjust the regexes.
+- Twemoji images: the `twemoji__api` WebJar carries only the script. The PNGs are not in git — `fetch-twemoji`
+  (`maven-antrun-plugin`, `process-resources`) fetches the commit pinned by `twemoji.commit` from `jdecked/twemoji`
+  with a shallow `git fetch` into the gitignored `.cache/` (survives `mvn clean`: network is needed only on the first
+  build and after a bump, and `git` must be on the build host; git verifies the objects against the commit SHA, so
+  there is no separate checksum), unpacks `assets/72x72` into `img/twemoji/${twemoji.version}/` of the exploded WAR
+  and writes `js/twemoji-base.js` (`twemoji.base = "/img/twemoji/<version>/"`), which `concat-plugins-js` places right
+  after `twemoji.min.js` in `plugins.js`. Change `twemoji.version` and `twemoji.commit` together: the build fails if
+  the commit's `package.json` carries another version or if the base line is missing from `plugins.js`.
+  `-Dtwemoji.url` points the fetch at a mirror or a local clone.
 - The WAR excludes raw source CSS/JS (`warSourceExcludes`) — only processed copies ship. The pre-built
   `highlight.min.js` and `qrerror/good-penguin.png` are copied by `maven-antrun-plugin` at `process-resources`, so they
   are in place in a build without tests (`-DskipTests`) as well.

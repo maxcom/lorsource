@@ -15,6 +15,7 @@
 
 function initReactionsUI() {
   $script.ready('plugins', function () {
+    // картинки со своего сервера: базу /img/twemoji/<версия>/ задаёт сборка (js/twemoji-base.js внутри plugins.js)
     twemoji.parse(document.body);
 
     $(".reaction-anonymous").prop("disabled", false).each(function () {

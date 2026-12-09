@@ -27,7 +27,6 @@ class HstsInterceptor(config: SiteConfig) extends HandlerInterceptor:
     "'self'",
     "data:",
     "https://images.ping-admin.ru",
-    "https://cdn.jsdelivr.net",
     "https://secure.gravatar.com"
   )
 

@@ -35,7 +35,13 @@
     <js-cookie.version>3.0.8</js-cookie.version>
     <swiffy-slider.version>2.1.2</swiffy-slider.version>
     <circe.version>0.14.17</circe.version>
-    <twemoji.version>16.0.1</twemoji.version>
+    <!-- twemoji.version — версия webjar со скриптом и каталога картинок /img/twemoji/<версия>/;
+         twemoji.commit — коммит jdecked/twemoji, из которого сборка берёт картинки (fetch-twemoji). Меняются вместе:
+         сборка сверяет версию в package.json коммита. twemoji.url можно переопределить зеркалом или локальной копией
+         репозитория: полученное сверяется с коммитом -->
+    <twemoji.version>17.0.3</twemoji.version>
+    <twemoji.commit>b6b55fef1e8636b540a6d016a4729ca8cdf2e60b</twemoji.commit>
+    <twemoji.url>https://github.com/jdecked/twemoji.git</twemoji.url>
     <tippy.version>6.3.7</tippy.version>
     <autocomplete.version>10.2.10</autocomplete.version>
     <popperjs.version>2.11.8</popperjs.version>
@@ -838,6 +844,95 @@
             </goals>
           </execution>
           <execution>
+            <!-- Картинки twemoji: в webjar только скрипт, а в git картинок нет. Сборка получает коммит twemoji.commit
+                 из репозитория jdecked/twemoji неглубоким fetch и раскладывает assets/72x72 в /img/twemoji/<версия>/.
+                 Git сверяет полученные объекты с их SHA, так что отдельная контрольная сумма не нужна. Кэш лежит
+                 в gitignored каталоге .cache и переживает mvn clean: пока коммит не менялся, сеть не нужна. mtime
+                 файлов — время коммита, поэтому rsync в install_www не пересылает их при повторных деплоях -->
+            <id>fetch-twemoji</id>
+            <phase>process-resources</phase>
+            <configuration>
+              <target xmlns:if="ant:if">
+                <property name="twemoji.repo" location="${project.basedir}/.cache/twemoji/repo"/>
+                <property name="twemoji.tar" location="${project.build.directory}/twemoji-${twemoji.version}.tar"/>
+                <property name="twemoji.dir"
+                          location="${project.build.directory}/${project.build.finalName}/img/twemoji/${twemoji.version}"/>
+
+                <mkdir dir="${twemoji.repo}"/>
+                <!-- stderr только в свойство: вне git-checkout пробник печатает «not a git repository», и это не ошибка -->
+                <exec executable="git" dir="${twemoji.repo}" failifexecutionfails="false"
+                      resultproperty="twemoji.probe.rc" errorproperty="twemoji.probe.err">
+                  <arg value="rev-parse"/>
+                  <arg value="--verify"/>
+                  <arg value="-q"/>
+                  <arg value="${twemoji.commit}^{commit}"/>
+                </exec>
+                <condition property="twemoji.commit.missing">
+                  <not>
+                    <equals arg1="${twemoji.probe.rc}" arg2="0"/>
+                  </not>
+                </condition>
+                <sequential if:set="twemoji.commit.missing">
+                  <echo level="info">twemoji ${twemoji.version}: fetching commit ${twemoji.commit}</echo>
+                  <exec executable="git" dir="${twemoji.repo}">
+                    <arg value="-c"/>
+                    <arg value="init.defaultBranch=main"/>
+                    <arg value="init"/>
+                    <arg value="-q"/>
+                  </exec>
+                  <exec executable="git" dir="${twemoji.repo}">
+                    <env key="GIT_TERMINAL_PROMPT" value="0"/>
+                    <arg value="fetch"/>
+                    <arg value="--quiet"/>
+                    <arg value="--depth"/>
+                    <arg value="1"/>
+                    <arg value="${twemoji.url}"/>
+                    <arg value="${twemoji.commit}"/>
+                  </exec>
+                </sequential>
+
+                <!-- коммит и версия в pom должны соответствовать друг другу -->
+                <exec executable="git" dir="${twemoji.repo}" outputproperty="twemoji.package.json">
+                  <arg value="cat-file"/>
+                  <arg value="blob"/>
+                  <arg value="${twemoji.commit}:package.json"/>
+                </exec>
+                <condition property="twemoji.version.mismatch">
+                  <not>
+                    <contains string="${twemoji.package.json}" substring="&quot;version&quot;: &quot;${twemoji.version}&quot;"/>
+                  </not>
+                </condition>
+                <fail if="twemoji.version.mismatch"
+                      message="twemoji ${twemoji.version}: commit ${twemoji.commit} carries another package.json version (change twemoji.version and twemoji.commit together)"/>
+
+                <exec executable="git" dir="${twemoji.repo}">
+                  <arg value="archive"/>
+                  <arg value="--format=tar"/>
+                  <arg value="--output"/>
+                  <arg value="${twemoji.tar}"/>
+                  <arg value="${twemoji.commit}"/>
+                  <arg value="assets/72x72"/>
+                </exec>
+                <untar src="${twemoji.tar}" dest="${twemoji.dir}">
+                  <patternset>
+                    <include name="assets/72x72/*.png"/>
+                  </patternset>
+                  <cutdirsmapper dirs="1"/>
+                </untar>
+                <available file="${twemoji.dir}/72x72/1f600.png" property="twemoji.extracted"/>
+                <fail unless="twemoji.extracted"
+                      message="twemoji ${twemoji.version}: assets/72x72 were not extracted (layout changed after a version bump?)"/>
+
+                <!-- база картинок для reactions.js: concat-plugins-js ставит файл в plugins.js сразу после twemoji.min.js -->
+                <echo file="${project.build.directory}/${project.build.finalName}/js/twemoji-base.js">twemoji.base = "/img/twemoji/${twemoji.version}/";
+</echo>
+              </target>
+            </configuration>
+            <goals>
+              <goal>run</goal>
+            </goals>
+          </execution>
+          <execution>
             <!-- Стили темы одним файлом. Это только конкатенация: вывод Sass уже сжат (COMPRESSED), стили webjar'ов
                  минифицированы их авторами, так что дополнительная минификация давала бы меньше процента -->
             <id>concat-theme-css</id>
@@ -918,6 +1013,7 @@
                     <file name="moment-ru.js"/>
                     <file name="META-INF/resources/webjars/js-cookie/${js-cookie.version}/dist/js.cookie.min.js"/>
                     <file name="META-INF/resources/webjars/twemoji__api/${twemoji.version}/dist/twemoji.min.js"/>
+                    <file name="twemoji-base.js"/>
                     <file name="swiffy-slider.js"/>
                     <file name="META-INF/resources/webjars/github-com-tarekraafat-autocomplete-js/${autocomplete.version}/autoComplete.min.js"/>
                   </filelist>
@@ -927,6 +1023,17 @@
                     </tokenfilter>
                   </filterchain>
                 </concat>
+
+                <!-- без twemoji.base картинки берутся с jsDelivr, которого CSP не разрешает -->
+                <loadfile property="twemoji.plugins.js"
+                          srcfile="${project.build.directory}/${project.build.finalName}/js/plugins.js"/>
+                <fail message="twemoji-base.js did not get into plugins.js (twemoji.base stays jsDelivr, which the CSP blocks)">
+                  <condition>
+                    <not>
+                      <contains string="${twemoji.plugins.js}" substring="twemoji.base = &quot;/img/twemoji/${twemoji.version}/&quot;;"/>
+                    </not>
+                  </condition>
+                </fail>
               </target>
             </configuration>
             <goals>

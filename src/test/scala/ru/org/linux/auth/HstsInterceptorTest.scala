@@ -36,7 +36,7 @@ class HstsInterceptorTest extends FunSuite:
         "form-action 'self' https://www.linux.org.ru; manifest-src 'self'; " +
         "script-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com; " +
         "style-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com; " +
-        "img-src 'self' data: https://images.ping-admin.ru https://cdn.jsdelivr.net https://secure.gravatar.com; font-src 'self'; " +
+        "img-src 'self' data: https://images.ping-admin.ru https://secure.gravatar.com; font-src 'self'; " +
         "connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com wss://www.linux.org.ru:8443; " +
         "frame-src 'self' https://hcaptcha.com https://*.hcaptcha.com"
     )
@@ -55,7 +55,7 @@ class HstsInterceptorTest extends FunSuite:
         "form-action 'self' https://www.linux.org.ru; manifest-src 'self'; " +
         "script-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com; " +
         "style-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com; " +
-        "img-src 'self' data: https://images.ping-admin.ru https://cdn.jsdelivr.net https://secure.gravatar.com; font-src 'self'; " +
+        "img-src 'self' data: https://images.ping-admin.ru https://secure.gravatar.com; font-src 'self'; " +
         "connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com; " +
         "frame-src 'self' https://hcaptcha.com https://*.hcaptcha.com"
     )

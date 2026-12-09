@@ -2,6 +2,7 @@
 *.swp
 target
 node
+.cache/
 *.iml
 *.ipr
 *.ids
