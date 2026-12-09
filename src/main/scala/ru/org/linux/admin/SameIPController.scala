@@ -14,6 +14,7 @@
  */
 package ru.org.linux.admin
 
+import com.google.common.net.InetAddresses
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{ModelAttribute, RequestMapping, RequestParam}
 import org.springframework.web.servlet.ModelAndView
@@ -26,11 +27,9 @@ import ru.org.linux.site.BadInputException
 import ru.org.linux.user.UserService
 
 import java.util
-import java.util.regex.Pattern
 import scala.jdk.CollectionConverters.SeqHasAsJava
 
 object SameIPController {
-  private val ipRE = Pattern.compile("^\\d+\\.\\d+\\.\\d+\\.\\d+$")
   private val AnonymousScoreFilter = -9999
 }
 
@@ -63,8 +62,7 @@ class SameIPController(ipBlockService: IpBlockService, userService: UserService,
     val mv = new ModelAndView("sameip")
 
     val ipMask = Option(ip).flatMap { ip =>
-      val matcher = SameIPController.ipRE.matcher(ip)
-      if (!matcher.matches) throw new BadInputException("not ip")
+      if (!InetAddresses.isInetAddress(ip)) throw new BadInputException("not ip")
 
       if (mask < 0 || mask > 32) {
         throw new BadInputException("bad mask")
