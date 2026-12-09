@@ -49,6 +49,24 @@ public final class StringUtil {
     return loginCheckRE.matcher(login).matches();
   }
 
+  // Кавычки, угловые скобки и пробельные символы запрещены даже в local-part:
+  // strict-парсер angus-mail пропускает их внутри quoted-string
+  // (например, "<img src=x onerror=...>"@example.com), а на выводе адрес
+  // оказывается в href="mailto:..." и в тексте ссылки страницы профиля.
+  private static final Pattern unsafeEmailCharsRE = Pattern.compile("[\\s\"'<>]");
+
+  /**
+   * Проверка email при записи: адрес не должен содержать символов,
+   * опасных при выводе в HTML. Экранирование на выводе (fn:escapeXml)
+   * при этом остаётся обязательным.
+   *
+   * @param email адрес, приведённый к каноническому виду (InternetAddress.getAddress)
+   * @return true, если адрес безопасен
+   */
+  public static boolean checkEmail(String email) {
+    return !unsafeEmailCharsRE.matcher(email).find();
+  }
+
   /**
    * Замена двойного минуса на тире. Символы, а не HTML-сущности:
    * заголовки хранятся в исходном (raw) виде, экранирование выполняется

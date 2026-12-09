@@ -25,6 +25,7 @@ import ru.org.linux.auth.AccessViolationException
 import ru.org.linux.auth.AuthUtil.{AdministratorOnly, AuthorizedOnly, ModeratorOnly}
 import ru.org.linux.comment.DeleteService
 import ru.org.linux.search.SearchQueueSender
+import ru.org.linux.util.StringUtil
 
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -260,7 +261,12 @@ class UserModificationController(searchQueueSender: SearchQueueSender, userDao: 
 
   private def parseEmail(email: String): String =
     try
-      new InternetAddress(email, true).getAddress.toLowerCase
+      val address = new InternetAddress(email, true).getAddress.toLowerCase
+
+      if !StringUtil.checkEmail(address) then
+        throw UserErrorException("Некорректный e-mail")
+
+      address
     catch
       case e: AddressException =>
         throw UserErrorException("Некорректный e-mail: " + e.getMessage)

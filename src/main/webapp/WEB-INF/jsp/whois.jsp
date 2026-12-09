@@ -281,7 +281,7 @@
 
     <c:if test="${not empty user.email}">
       <b>Email:</b> <a
-            href="mailto:${user.email}">${user.email}</a> (виден только вам и модераторам)
+            href="mailto:${fn:escapeXml(user.email)}">${fn:escapeXml(user.email)}</a> (виден только вам и модераторам)
 
       <form action="/lostpwd.jsp" method="POST" style="display: inline">
         <lor:csrf/>

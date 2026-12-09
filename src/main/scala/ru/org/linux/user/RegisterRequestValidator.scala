@@ -32,7 +32,9 @@ object RegisterRequestValidator {
 class RegisterRequestValidator(emailDomainsBlockDao: EmailDomainsBlockDao) extends Validator {
 
   protected def checkEmail(email: InternetAddress, errors: Errors): Unit = {
-    if (!isGoodDomainEmail(email)) {
+    if (!StringUtil.checkEmail(email.getAddress)) {
+      errors.rejectValue("email", null, "Некорректный e-mail")
+    } else if (!isGoodDomainEmail(email)) {
       errors.reject("email", "некорректный email домен")
     }
   }

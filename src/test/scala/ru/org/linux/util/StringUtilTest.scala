@@ -55,3 +55,23 @@ class StringUtilTest extends FunSuite:
   test("gravatarHash of the anonymous placeholder email"):
     assertEquals("81992bbe1d0981d6d121af56fa0d2b6a4bc64423d85d7577b9e05c840ec45067",
       StringUtil.gravatarHash("anonymous@linux.org.ru"))
+
+  test("checkEmail accepts ordinary addresses"):
+    List(
+      "user@example.com",
+      "first.last+tag@sub.example.org",
+      "anonymous@linux.org.ru"
+    ).foreach(address => assert(StringUtil.checkEmail(address), s"должен пройти: $address"))
+
+  test("checkEmail rejects quotes, angle brackets and spaces"):
+    // strict-парсер angus-mail пропускает эти адреса (quoted-string local-part),
+    // а на выводе в HTML они опасны — отсекаются при записи (whois.jsp, mailto)
+    List(
+      "\"<img src=x onerror=alert(1)>\"@example.com",
+      "\"user name\"@example.com",
+      "a<b@c.d",
+      "a>b@c.d",
+      "user name@example.com",
+      "user'name@example.com",
+      "user\ttab@example.com"
+    ).foreach(address => assert(!StringUtil.checkEmail(address), s"должен быть отклонён: $address"))
