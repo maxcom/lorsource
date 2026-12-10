@@ -15,6 +15,8 @@
 package ru.org.linux.comment
 
 import jakarta.servlet.http.HttpServletRequest
+import org.apache.pekko.actor.typed.ActorRef
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Controller
 import org.springframework.validation.Errors
 import org.springframework.validation.annotation.Validated
@@ -26,6 +28,7 @@ import ru.org.linux.auth.AuthUtil.AuthorizedOnly
 import ru.org.linux.auth.CaptchaService
 import ru.org.linux.markup.MessageTextService
 import ru.org.linux.msgbase.{MessageText, MsgbaseDao}
+import ru.org.linux.realtime.RealtimeEventHub
 import ru.org.linux.rights.AddCommentChecker
 import ru.org.linux.search.SearchQueueSender
 import ru.org.linux.topic.TopicPermissionService
@@ -41,7 +44,8 @@ class EditCommentController(commentService: CommentCreateService, msgbaseDao: Ms
                             topicPermissionService: TopicPermissionService, commentPrepareService: CommentPrepareService,
                             searchQueueSender: SearchQueueSender, textService: MessageTextService,
                             commentReadService: CommentReadService, ignoreListDao: IgnoreListDao,
-                            captcha: CaptchaService, addCommentChecker: AddCommentChecker) {
+                            captcha: CaptchaService, addCommentChecker: AddCommentChecker,
+                            @Qualifier("realtimeHubWS") realtimeHubWS: ActorRef[RealtimeEventHub.Protocol]) {
   @InitBinder(Array("add"))
   def requestValidator(binder: WebDataBinder): Unit = commentService.requestValidator(binder)
 
@@ -141,10 +145,12 @@ class EditCommentController(commentService: CommentCreateService, msgbaseDao: Ms
 
       modelAndView
     } else {
-      commentService.edit(commentRequest.getOriginal, comment, msg.text, request.getRemoteAddr,
+      val notified = commentService.edit(commentRequest.getOriginal, comment, msg.text, request.getRemoteAddr,
         Option(request.getHeader("X-Forwarded-For")), user, originalMessageText)
 
       searchQueueSender.updateComment(commentRequest.getOriginal.id)
+
+      realtimeHubWS ! RealtimeEventHub.RefreshEvents(notified)
 
       val returnUrl = commentRequest.getTopic.getLink + "?cid=" +commentRequest.getOriginal.id
 

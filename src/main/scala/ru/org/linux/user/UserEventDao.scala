@@ -97,6 +97,15 @@ class UserEventDao(springDB: SpringDB):
         .map(Integer.valueOf)
     }
 
+  /** Пользователи, уже уведомлённые об упоминании в комментарии */
+  def getCommentNotifiedUsers(commentId: Int): Seq[Int] =
+    springDB.run {
+      sql"SELECT DISTINCT userid FROM user_events WHERE comment_id=$commentId AND type='REF'"
+        .map(rs => rs.int("userid"))
+        .list
+        .apply()
+    }
+
   /** Сброс уведомлений.
     *
     * @param userId

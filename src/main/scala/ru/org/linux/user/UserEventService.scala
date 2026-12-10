@@ -53,6 +53,9 @@ class UserEventService(userEventDao: UserEventDao, userService: UserService, spr
 
   def getNotifiedUsers(topicId: Int): util.Set[Integer] = userEventDao.getNotifiedUsers(topicId).toSet.asJava
 
+  /** Пользователи, уже уведомлённые об упоминании в комментарии */
+  def getCommentNotifiedUsers(commentId: Int): Set[Int] = userEventDao.getCommentNotifiedUsers(commentId).toSet
+
   /**
    * Добавление уведомления об ответе на сообщение пользователя.
    */

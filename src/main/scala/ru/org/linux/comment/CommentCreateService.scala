@@ -33,7 +33,6 @@ import ru.org.linux.user.*
 import ru.org.linux.util.{ExceptionBindingErrorProcessor, ServletParameterException}
 
 import java.beans.PropertyEditorSupport
-import scala.collection.mutable
 
 object CommentCreateService {
   /**
@@ -294,36 +293,45 @@ class CommentCreateService(commentDao: CommentDao, topicDao: TopicDao, userServi
     userRefs
   }
 
+  private def notifyEditedMentions(editor: User, comment: Comment, commentBody: MessageText): Set[Int] = {
+    /* Одно уведомление об упоминании на комментарий. Снятое затем возвращённое упоминание не уведомляется снова:
+       его событие REF уже есть. Ответ и отслеживание темы (REPLY, WATCH) — другие уведомления, отправленными
+       они не считаются */
+    val alreadyNotified = userEventService.getCommentNotifiedUsers(comment.id)
+
+    val userRefs = textService.mentions(commentBody)
+      .filterNot(user => userService.isIgnoring(user.id, editor.id))
+      .filterNot(user => alreadyNotified.contains(user.id))
+
+    userEventService.addUserRefEvent(userRefs, comment.topicId, comment.id)
+
+    userRefs.map(_.id).toSet
+  }
+
   /**
    * Редактирование комментария.
    *
-   * @param oldComment    данные старого комментария
-   * @param newComment    данные нового комментария
-   * @param commentBody   текст нового комментария
-   * @param remoteAddress IP-адрес, с которого был добавлен комментарий
-   * @param xForwardedFor IP-адрес через шлюз, с которого был добавлен комментарий
+   * @param oldComment          данные старого комментария
+   * @param newComment          данные нового комментария
+   * @param commentBody         текст нового комментария
+   * @param remoteAddress       IP-адрес, с которого был добавлен комментарий
+   * @param xForwardedFor       IP-адрес через шлюз, с которого был добавлен комментарий
+   * @param editor              пользователь, изменивший комментарий
+   * @param originalMessageText старое содержимое комментария
+   * @return идентификационные номера пользователей, уведомлённых об упоминании этой правкой
    */
   def edit(oldComment: Comment, newComment: Comment, commentBody: String, remoteAddress: String,
-           xForwardedFor: Option[String], editor: User, originalMessageText: MessageText): Unit = springDB.localTx {
+           xForwardedFor: Option[String], editor: User, originalMessageText: MessageText): Set[Int] = springDB.localTx {
     commentDao.changeTitle(oldComment, newComment.title)
     msgbaseDao.updateMessage(oldComment.id, commentBody)
 
-    /* кастование пользователей */
-    val newUserRefs = textService.mentions(MessageText.apply(commentBody, originalMessageText.markup))
-    val messageText = msgbaseDao.getMessageText(oldComment.id)
-    val oldUserRefs = textService.mentions(messageText)
-    val userRefs = mutable.Set[User]()
-
-    /* кастовать только тех, кто добавился. Существующие ранее не кастуются */
-    for (user <- newUserRefs) {
-      if (!oldUserRefs.contains(user)) {
-        userRefs.add(user)
-      }
-    }
-
-    if (permissionService.isUserCastAllowed(editor)) {
-      userEventService.addUserRefEvent(userRefs, oldComment.topicId, oldComment.id)
-    }
+    /* Уже уведомлённые читаются после UPDATE'ов комментария, а не до них: при повторном отправлении формы вторая
+       транзакция ждёт первую на блокировке строки и (READ COMMITTED) видит её события */
+    val notified =
+      if permissionService.isUserCastAllowed(editor) then
+        notifyEditedMentions(editor, oldComment, MessageText(commentBody, originalMessageText.markup))
+      else
+        Set.empty[Int]
 
     /* Обновление времени последнего изменения топика для того, чтобы данные в кеше автоматически обновились  */
     topicDao.updateLastmod(oldComment.topicId)
@@ -333,6 +341,8 @@ class CommentCreateService(commentDao: CommentDao, topicDao: TopicDao, userServi
     updateLatestEditorInfo(editor, oldComment, newComment)
 
     logger.info(CommentCreateService.makeLogString("Изменён комментарий " + oldComment.id, remoteAddress, xForwardedFor))
+
+    notified
   }
 
   /**
