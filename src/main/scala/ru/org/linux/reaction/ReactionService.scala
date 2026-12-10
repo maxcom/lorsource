@@ -129,6 +129,7 @@ class ReactionService(userService: UserService, reactionDao: ReactionDao, topicD
     currentUser.isDefined &&
       !currentUser.exists(_.isFrozen) &&
       !topic.deleted &&
+      !topic.draft &&
       !topic.expired &&
       comment.forall(!_.deleted) &&
       currentUser.forall(_.id != authorId) &&

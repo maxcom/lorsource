@@ -45,6 +45,11 @@ class ReactionController(topicDao: TopicDao, commentDao: CommentDao, permissionS
       case None =>
         new ModelAndView(new RedirectView(topic.getLink + "?cid=" + comment.id))
       case Some(currentUser) =>
+        val group = groupService.getGroup(topic.groupId)
+        val topicAuthor = userService.getUserCached(topic.authorUserId)
+
+        permissionService.checkView(group, topic, topicAuthor, showDeleted = false)
+
         if (comment.deleted || topic.deleted || topic.isCommentsHidden) {
           throw new AccessViolationException("Сообщение не доступно")
         }
