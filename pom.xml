@@ -28,7 +28,7 @@
     <jquery.validation.version>1.22.0</jquery.validation.version>
 
     <jetty.version>12.1.14</jetty.version>
-    <pekko.version>1.7.1</pekko.version>
+    <pekko.version>2.0.0</pekko.version>
     <log4j.version>2.26.1</log4j.version>
     <d3js.version>5.9.7</d3js.version>
     <momentjs.version>2.31.0</momentjs.version>
