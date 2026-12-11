@@ -18,9 +18,9 @@
          the project has no npm dependencies. skipTests gets a default so that other plugins can honour it -->
     <node.version>v26.13.1</node.version>
     <skipTests>false</skipTests>
-    <dependency.spring.version>7.0.10</dependency.spring.version>
+    <dependency.spring.version>7.1.0</dependency.spring.version>
     <micrometer.context-propagation.version>1.2.1</micrometer.context-propagation.version>
-    <spring.security.version>7.1.2</spring.security.version>
+    <spring.security.version>7.2.0</spring.security.version>
     <jdbc.postgresql.version>42.7.14</jdbc.postgresql.version>
     <scala.version>3.10.1</scala.version>
     <scala.suffix>3</scala.suffix>
