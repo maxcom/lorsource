@@ -265,11 +265,17 @@ p {
   }
 }
 
-.code {
+div.code {
     background-color: var(--main-background);
     border-radius: 3px;
-    border: 1px dashed #777;
+    border: 1px solid #777;
     overflow: auto;
+}
+
+span.code {
+    background-color: var(--main-background);
+    border-radius: 3px;
+    padding: 0.1em 0.3em;
 }
 
 #navPath {
