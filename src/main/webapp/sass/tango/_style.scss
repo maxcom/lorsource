@@ -270,6 +270,20 @@ div.code {
     border-radius: 3px;
     border: 1px solid #777;
     overflow: auto;
+    // отступ — поле блока, а не margin у pre: иначе полоса прокрутки не доходит до рамки блока
+    padding: 0.5em;
+
+    @include respond-to(desktops) {
+        padding: 0.5em 1em;
+    }
+
+    // длинные строки не переносятся: их прокручивает сам блок (overflow: auto выше), полоса прокрутки
+    // появляется, только когда строка не помещается по ширине
+    pre {
+        margin: 0;
+        overflow: visible;
+        white-space: pre;
+    }
 }
 
 span.code {
