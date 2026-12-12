@@ -46,7 +46,7 @@ import ru.org.linux.section.{Section, SectionNotFoundException, SectionService}
 import ru.org.linux.tag.TagService.tagRef
 import ru.org.linux.tag.{TagName, TagService}
 import ru.org.linux.user.{User, UserPropertyEditor, UserService}
-import ru.org.linux.util.ExceptionBindingErrorProcessor
+import ru.org.linux.util.{ExceptionBindingErrorProcessor, ServletParameterException}
 import ru.org.linux.util.markdown.MarkdownFormatter
 
 import java.beans.PropertyEditorSupport
@@ -181,6 +181,16 @@ class AddTopicController(
 
     params.result()
 
+  /** Параметр `group` обязателен: раздел, права и лимиты считаются от группы, поэтому форму с ошибками ввода без неё
+    * не показать. Он отсутствует и тогда, когда значение не привелось к группе (не число, несуществующий id).
+    */
+  @throws[ServletParameterException]
+  private def requireGroup(form: AddTopicRequest): Group =
+    if form.group == null then
+      throw new ServletParameterException("Группа не задана")
+
+    form.group
+
   @RequestMapping(value = Array("/add.jsp"), method = Array(RequestMethod.POST))
   def doAdd(
       request: HttpServletRequest,
@@ -191,7 +201,7 @@ class AddTopicController(
       captchaRequired: Boolean): ModelAndView =
     MaybeAuthorized { sessionUserOpt =>
       // не используем implicit, так как есть sessionUser и postingUser
-      val group = form.group
+      val group = requireGroup(form)
       val section = sectionService.getSection(group.sectionId)
 
 

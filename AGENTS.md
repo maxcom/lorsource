@@ -251,6 +251,19 @@ All users in the test database have password `passwd`, except `anonymous` (empty
   tests of `realtime.js` run it the same way with a fake `WebSocket` and `document` and `t.mock.timers`. Helpers must
   not be named `*.test.js`, the Maven run picks up only that pattern
 
+### Form Binding & Client Errors
+
+- `@Validated @ModelAttribute` **without** a following `Errors`/`BindingResult` parameter: binding and validation
+  errors never reach the handler — Spring throws `MethodArgumentNotValidException` and `MvcClientErrorAdvice`
+  answers with `errors/bad-parameter` (400)
+- **With** an `Errors`/`BindingResult` parameter the handler runs even when binding failed, and a property that did
+  not bind is `null` there. Check it before dereferencing and throw `ServletParameterException` when the form
+  cannot be redisplayed with the error (`AddTopicController.requireGroup`), otherwise the NPE becomes a 500 and an
+  exception report
+- An exception thrown by a property editor (`@InitBinder`) does not propagate: Spring records it as a field error
+  (`typeMismatch`/`methodInvocation`) and leaves the property `null`, so a controller-level `@ExceptionHandler` for
+  that exception does not fire for a bad parameter value
+
 ### Database Access
 
 - ScalikeJDBC; connections/transactions managed by Spring

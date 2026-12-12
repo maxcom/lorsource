@@ -30,8 +30,20 @@ object AddTopicControllerWebTest:
   private val TestGroupNews = 2
   private val TestTitle = "Test Title"
 
+  /** Значения `group`, из которых группа не получается: параметра нет, не число, несуществующий id (Int.MaxValue не
+    * может достаться группе: последовательность integer переполнится раньше)
+    */
+  private val BadGroups: Seq[Option[String]] = Seq(None, Some("not-a-number"), Some(Int.MaxValue.toString))
+  private val GroupNotSet = "Группа не задана"
+
 class AddTopicControllerWebTest extends FunSuite with WebHelper:
   import AddTopicControllerWebTest.*
+
+  private def assertBadRequest(response: Response[Either[String, String]], group: Option[String]): Unit =
+    assertEquals(response.code, StatusCode.BadRequest, s"status code ($group)")
+
+    val doc = Jsoup.parse(response.body.merge, MainUrl.toString())
+    assert(doc.text().contains("некорректные"), s"$group: unexpected body: ${doc.text().take(200)}")
 
   authorized().test("post form opens and has CSRF"): auth =>
     val response = basicRequest
@@ -61,6 +73,26 @@ class AddTopicControllerWebTest extends FunSuite with WebHelper:
     assert(doc.select("#messageForm").asScala.nonEmpty, "message form should exist")
     assert(doc.select(".error").asScala.nonEmpty, "error should exist")
     assert(doc.select("input[name=csrf]").asScala.nonEmpty, "csrf input should exist")
+
+  test("POST add.jsp with bad group answers 400 instead of NPE"):
+    BadGroups.foreach { group =>
+      val response = basicRequest
+        .body(group.fold(Map.empty[String, String])(g => Map("group" -> g)) + ("title" -> TestTitle))
+        .post(MainUrl.addPath("add.jsp"))
+        .send(backend)
+
+      assertBadRequest(response, group)
+
+      val doc = Jsoup.parse(response.body.merge, MainUrl.toString())
+      assert(doc.select("h1").text().contains(GroupNotSet), s"$group: unexpected body: ${doc.select("h1").text()}")
+    }
+
+  test("GET add.jsp with bad group answers 400"):
+    BadGroups.foreach { group =>
+      val url = group.fold(MainUrl.addPath("add.jsp"))(g => MainUrl.addPath("add.jsp").addParam("group", g))
+
+      assertBadRequest(basicRequest.get(url).send(backend), group)
+    }
 
   authorized().test("post action performs post"): auth =>
     val topicId = createTopic(auth, TestGroup, TestTitle).fold(v => fail(v), identity)
