@@ -50,7 +50,7 @@ class FlexmarkMarkdownFormatter(siteConfig: SiteConfig, topicDao: TopicDao, comm
     val extensions = Seq(TablesExtension.create, StrikethroughExtension.create, AutolinkExtension.create(),
       TypographicExtension.create(), new SuppressImagesExtension,
       new LorLinkExtension(siteConfig, topicDao, commentDao), new LorUserExtension(userService, toHtmlFormatter),
-      new CutExtension, new FencedCodeExtension/*, YouTubeLinkExtension.create()*/)
+      new CutExtension, new FencedCodeExtension, new ScrollableTableExtension/*, YouTubeLinkExtension.create()*/)
 
     val allExtensions = (if (nofollow) {
       extensions :+ new NofollowExtension

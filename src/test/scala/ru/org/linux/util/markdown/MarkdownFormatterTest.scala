@@ -67,6 +67,32 @@ class MarkdownFormatterTest extends FunSuite:
   test("testMarkdownFormatter"):
     assertEquals(Text1Result, markdownFormatter.renderToHtml(Text1, false))
 
+  // таблица оборачивается в прокручиваемый div, сама разметка таблицы не меняется
+  test("testTableIsWrappedForHorizontalScrolling"):
+    val table =
+      """|A|B|
+         |:--|--:|
+         |1|2|
+         |""".stripMargin
+
+    val expected =
+      """|<div class="table-scroll">
+         |<table>
+         |<thead>
+         |<tr><th align="left">A</th><th align="right">B</th></tr>
+         |</thead>
+         |<tbody>
+         |<tr><td align="left">1</td><td align="right">2</td></tr>
+         |</tbody>
+         |</table>
+         |</div>
+         |""".stripMargin
+
+    assertEquals(expected, markdownFormatter.renderToHtml(table, false))
+    assertEquals(expected, markdownFormatter.renderToHtml(table, true))
+    assertEquals(expected, markdownFormatter.renderWithMinimizedCut(table, false, "https://www.linux.org.ru/x"))
+    assertEquals("A B 1 2", markdownFormatter.renderToText(table))
+
   test("testLinkText"):
     assertEquals("https://www.linux.org.ru/", markdownFormatter.renderToText("https://www.linux.org.ru/"))
 

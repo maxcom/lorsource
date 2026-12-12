@@ -129,6 +129,13 @@ h6 {
   font-size: 1.098em
 }
 
+// Рендерер Markdown (ScrollableTableExtension) оборачивает каждую таблицу в .table-scroll:
+// не помещающаяся в экран таблица прокручивается внутри обёртки и не растягивает страницу
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 #bd .msg_body, #bd .entry-body, #bd .markup-preview {
   h1:first-child, h2:first-child, h3:first-child, h4:first-child, h5:first-child, h6:first-child {
     margin-top: 0.3em;
@@ -170,6 +177,15 @@ h6 {
     max-width: 100%;
 
     border: 1px solid var(--table-border-color);
+  }
+
+  // отступ переносится с таблицы на обёртку: иначе полоса прокрутки оторвётся от таблицы
+  .table-scroll {
+    margin-bottom: 1em;
+
+    table {
+      margin-bottom: 0;
+    }
   }
 
   th {
