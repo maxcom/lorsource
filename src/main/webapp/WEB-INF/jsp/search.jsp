@@ -72,7 +72,7 @@
 
 <div class="control-group">
   <label>Пользователь: <form:input path="user" type="text" size="20"/></label>
-  <label>В темах пользователя <form:checkbox path="usertopic"/></label>
+  <label>В топиках пользователя <form:checkbox path="usertopic"/></label>
 </div>
 
 <form:errors element="div" cssClass="error" path="*"/>

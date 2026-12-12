@@ -565,8 +565,8 @@
 </c:if>
 
 <c:if test="${userStat.firstTopic != null}">
-    <b>Первая созданная тема:</b> <lor:date date="${userStat.firstTopic}"/><br>
-    <b>Последняя созданная тема:</b> <lor:date date="${userStat.lastTopic}"/><br>
+    <b>Первый созданный топик:</b> <lor:date date="${userStat.firstTopic}"/><br>
+    <b>Последний созданный топик:</b> <lor:date date="${userStat.lastTopic}"/><br>
 </c:if>
 <c:if test="${userStat.firstComment != null}">
     <b>Первый комментарий:</b> <lor:date date="${userStat.firstComment}"/><br>
@@ -586,7 +586,7 @@
         <thead>
         <tr>
             <th>Раздел</th>
-            <th>Число тем</th>
+            <th>Число топиков</th>
         </tr>
         <tbody>
         <c:forEach items="${userStat.topicsBySection}" var="i">
@@ -605,10 +605,10 @@
         <li>
             <c:choose>
                 <c:when test="${not empty userStat.topicsBySection}">
-                    <a href="/people/${user.nick}/">Темы</a>
+                    <a href="/people/${user.nick}/">Топики</a>
                 </c:when>
                 <c:otherwise>
-                    Темы
+                    Топики
                 </c:otherwise>
             </c:choose>
             <c:if test="${moderatorOrCurrentUser && deletedTopicsPresent}">
@@ -640,13 +640,13 @@
         </li>
         <c:if test="${watchPresent}">
             <li>
-                <a href="/people/${user.nick}/tracked">Отслеживаемые темы</a>
+                <a href="/people/${user.nick}/tracked">Отслеживаемые топики</a>
             </li>
         </c:if>
     </c:if>
     <c:if test="${favPresent}">
         <li>
-            <a href="/people/${user.nick}/favs">Избранные темы</a>
+            <a href="/people/${user.nick}/favs">Избранные топики</a>
         </li>
     </c:if>
     <c:if test="${draftsCount > 0}">

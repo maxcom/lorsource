@@ -17,8 +17,8 @@ package ru.org.linux.search
 
 object SearchEnums:
   enum SearchRange(val param: String, val title: String):
-    case ALL extends SearchRange(null, "темы и комментарии")
-    case TOPICS extends SearchRange("false", "только темы")
+    case ALL extends SearchRange(null, "топики и комментарии")
+    case TOPICS extends SearchRange("false", "только топики")
     case COMMENTS extends SearchRange("true", "только комментарии")
 
     def getValue: String = param
