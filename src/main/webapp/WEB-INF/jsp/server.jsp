@@ -73,7 +73,8 @@ CloudTips (СБП, T-Pay, банковские карты): <a href="https://pay
 
 <p>
   Размещение сервера и&nbsp;подключение к&nbsp;сети Интернет осуществляется компанией
-  &laquo;<a href="https://selectel.ru/?ref_code=3dce4333ba" target="_blank">Selectel</a>&raquo;.
+  &laquo;Селектел&raquo;. Если вы хотите стать клиентом Selectel, то зарегистрируйтесь по нашей
+  <a href="https://selectel.ru/?ref_code=3dce4333ba" target="_blank">реферальной ссылке</a>.
 </p>
 <p>
   Защиту сайта от DDoS-атак осуществляет <a href="http://qrator.net/" target="_blank">QRATOR</a>.
