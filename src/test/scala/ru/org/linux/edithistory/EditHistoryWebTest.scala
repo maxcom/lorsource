@@ -185,9 +185,9 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
       deleteTopic(auth, topicId)
   end withEditedTopic
 
-  /** Создаёт топик с тегом tags(0), добавляет tags(1), заменяет его на tags(2), затем меняет только заголовок;
-    * удаляет топик после теста. Теги берутся из тестовой базы — создавать новые может не каждый пользователь — и
-    * передаются тесту по алфавиту.
+  /** Создаёт топик с тегом tags(0), добавляет tags(1), заменяет его на tags(2), затем меняет только заголовок; удаляет
+    * топик после теста. Теги берутся из тестовой базы — создавать новые может не каждый пользователь — и передаются
+    * тесту в порядке, в котором их сортирует база: в этом порядке они стояли на странице до правки
     */
   private def withTagAndTitleEditedTopic(test: (Int, String, Seq[String]) => Unit): Unit =
     val auth = doLogin()
@@ -196,17 +196,13 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
       sql"""SELECT value FROM tags_values
             WHERE counter > 0 AND value ~ '^[a-z0-9-]+$$'
             ORDER BY value
-            LIMIT 3"""
-        .map(rs => rs.string("value"))
-        .list
-        .apply()
+            LIMIT 3""".map(rs => rs.string("value")).list.apply()
 
     assertEquals(tags.size, 3, "в тестовой базе должны быть три тега из маленьких букв, цифр и дефисов")
 
     val topicId = newTopicWithText(auth, tags(0))
 
     try
-      // tags(1) по алфавиту стоит между tags(0) и tags(2)
       editTopic(auth, topicId, TestTitle, TopicText, s"${tags(0)}, ${tags(1)}")
       editTopic(auth, topicId, TestTitle, TopicText, s"${tags(0)}, ${tags(2)}")
       editTopic(auth, topicId, s"$TestTitle (edited)", TopicText)
@@ -384,10 +380,13 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
       // правка заголовка: добавленное отмечено
       assertEquals(messages(0).selectFirst("h2").html().trim, s"$TestTitle <ins>(edited)</ins>")
 
-      def tagsOf(message: Element): List[(String, String, Boolean)] =
-        message.select(".msg_header .tag").asScala.toList.map(tag => (tag.tagName(), tag.text(), tag.hasAttr("href")))
+      def tagsOf(message: Element): List[(String, String, Boolean)] = message
+        .select(".msg_header .tag")
+        .asScala
+        .toList
+        .map(tag => (tag.tagName(), tag.text(), tag.hasAttr("href")))
 
-      // заменённый тег зачёркнут на своём месте по алфавиту, новый отмечен; оставшийся — ссылка, как был
+      // заменённый тег зачёркнут там, где стоял до правки, новый отмечен в конце; оставшийся — ссылка, как был
       assertEquals(tagsOf(messages(1)), List(("a", tags(0), true), ("del", tags(1), false), ("ins", tags(2), false)))
 
       // первая правка добавила tags(1) к tags(0)

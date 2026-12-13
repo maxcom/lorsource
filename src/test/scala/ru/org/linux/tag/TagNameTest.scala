@@ -16,6 +16,7 @@
 package ru.org.linux.tag
 
 import munit.FunSuite
+
 import ru.org.linux.tag.TagName.*
 
 class TagNameTest extends FunSuite:
@@ -25,6 +26,15 @@ class TagNameTest extends FunSuite:
 
   test("parseAndSanitizeTags parse list of simple tags") {
     assertEquals(parseAndSanitizeTags("fedora, ubuntu, opensuse").toSet, Set("fedora", "ubuntu", "opensuse"))
+  }
+
+  // порядок нужен странице истории правок: edit_info.oldtags хранит теги в порядке, в котором их отсортировала база
+  test("parseAndSanitizeTags keeps the order of the string") {
+    assertEquals(parseAndSanitizeTags("kernel,linux,-20,1984,32-bit"), Seq("kernel", "linux", "-20", "1984", "32-bit"))
+  }
+
+  test("parseAndSanitizeTags drops a repeated tag") {
+    assertEquals(parseAndSanitizeTags("linux, kernel, linux"), Seq("linux", "kernel"))
   }
 
   test("parseTags ignore extra spaces and commas") {
@@ -115,3 +125,4 @@ class TagNameTest extends FunSuite:
   test("isGoodTag reject null") {
     assert(!isGoodTag(null))
   }
+end TagNameTest

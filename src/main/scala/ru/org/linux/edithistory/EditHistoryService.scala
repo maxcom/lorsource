@@ -76,8 +76,10 @@ class EditHistoryService(
   private def commentTitle(title: String): String =
     Option(title).map(_.trim).filter(_.nonEmpty).map(StringUtil.makeTitle).orNull
 
-  /** Теги после правки и то, что правка в них изменила. Теги — упорядоченное по имени множество, поэтому изменение
-    * сводится к добавленным и удалённым; удалённые стоят в tags на своём месте среди остальных
+  /** Теги записи правки и то, что правка в них изменила. Теги — множество, поэтому изменение сводится к добавленным и
+    * удалённым. В tags они стоят как до правки — оставшиеся со своими ссылками, удалённые без ссылки, — а добавленные
+    * идут после них. Порядок до правки известен из oldtags и в Java не пересчитывается: теги топика сортирует база, и
+    * её порядок зависит от collation (при en_US.utf8 `-20` стоит после `1984`), то есть отличается от порядка строк
     */
   private case class TagDiff(tags: Seq[TagRef], added: Set[String], removed: Set[String])
 
@@ -89,24 +91,12 @@ class EditHistoryService(
     val currentNames = current.map(_.name.toLowerCase)
 
     val removed = oldTags.filterNot(name => currentNames.contains(name.toLowerCase))
-    val added = current.filterNot(tag => oldNames.contains(tag.name.toLowerCase)).map(_.name).toSet
+    val added = current.filterNot(tag => oldNames.contains(tag.name.toLowerCase))
 
-    val merged = current.toBuffer
+    val keptAndRemoved = oldTags.map: name =>
+      current.find(_.name.toLowerCase == name.toLowerCase).getOrElse(TagRef(name, None))
 
-    removed
-      .sorted
-      .foreach: name =>
-        val before = merged.indexWhere(_.name.compareToIgnoreCase(name) > 0)
-
-        merged.insert(
-          if before < 0 then
-            merged.length
-          else
-            before
-          ,
-          TagRef(name, None))
-
-    TagDiff(merged.toSeq, added, removed.toSet)
+    TagDiff(keptAndRemoved ++ added, added.map(_.name).toSet, removed.toSet)
   end tagDiff
 
   private case class TopicEditHistoryState(

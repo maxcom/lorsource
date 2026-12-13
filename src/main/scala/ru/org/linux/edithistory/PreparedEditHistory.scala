@@ -80,19 +80,20 @@ case class PreparedEditHistory(
       */
     @Nullable @BeanProperty
     titleDiff: String,
-    /** Имена тегов, добавленных правкой; null, если правка теги не меняла. Сами теги стоят в `tags` */
+    /** Имена тегов, добавленных правкой; null, если правка теги не меняла. Сами теги стоят в `tags` — после тегов,
+      * которые были до правки
+      */
     @Nullable @BeanProperty
     addedTags: util.Set[String],
-    /** Имена тегов, удалённых правкой; null, если правка теги не меняла. Они тоже стоят в `tags` — на своём месте среди
-      * остальных
+    /** Имена тегов, удалённых правкой; null, если правка теги не меняла. Они тоже стоят в `tags` — там, где стояли до
+      * правки
       */
     @Nullable @BeanProperty
     removedTags: util.Set[String]):
-  /** Отметки `<del>`/`<ins>` у заголовка или тегов записи; панель с diff текста — отдельное поле. Правка тегов,
-    * не изменившая ни одного (записаны иначе, но те же), отметок не даёт
+  /** Отметки `<del>`/`<ins>` у заголовка или тегов записи; панель с diff текста — отдельное поле. Правка тегов, не
+    * изменившая ни одного (записаны иначе, но те же), отметок не даёт
     */
-  def hasInlineDiff: Boolean =
-    titleDiff != null || addedTags != null && (!addedTags.isEmpty || !removedTags.isEmpty)
+  def hasInlineDiff: Boolean = titleDiff != null || addedTags != null && (!addedTags.isEmpty || !removedTags.isEmpty)
 
   /** Заголовок для страницы: с отметками, если правка его меняла, иначе экранированный текст; без заголовка — null */
   def getTitleHtml: String =

@@ -375,12 +375,61 @@ class EditHistoryServiceTest extends FunSuite:
 
     val edit = service.prepareEditInfo(t).head
 
-    // удалённый тег стоит на своём месте по алфавиту
+    // удалённый тег стоит там, где стоял до правки; добавленный — в конце
     assertEquals(edit.tags.asScala.map(_.name).toList, List("bar", "foo", "kernel"))
     assertEquals(edit.addedTags.asScala.toSet, Set("kernel"))
     assertEquals(edit.removedTags.asScala.toSet, Set("bar"))
     assertEquals(edit.titleDiff, null)
     assert(edit.hasInlineDiff)
+
+  // порядок тегам задаёт база, и при en_US.utf8 (postgres:16 в CI) он не совпадает с порядком строк в Java: `-20`
+  // стоит после `1984`
+  test("removedTagStandsWhereItStoodBeforeTheEdit"):
+    val t = topic(112)
+    stubCommon(t, Seq.empty)
+    Mockito
+      .when(topicTagService.getTagRefs(t))
+      .thenReturn(Seq(TagRef("1984", Some("/tags/1984")), TagRef("32-bit", Some("/tags/32-bit"))))
+
+    val dto = EditHistoryRecord(
+      id = 13,
+      msgid = 112,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldtags = Some(Seq("1984", "-20")))
+
+    Mockito.when(editHistoryDao.getEditInfo(112, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val edit = service.prepareEditInfo(t).head
+
+    assertEquals(edit.tags.asScala.map(_.name).toList, List("1984", "-20", "32-bit"))
+    // оставшийся тег — ссылка, как был; удалённый — без ссылки
+    assertEquals(edit.tags.asScala.map(_.url).toList, List(Some("/tags/1984"), None, Some("/tags/32-bit")))
+    assertEquals(edit.addedTags.asScala.toSet, Set("32-bit"))
+    assertEquals(edit.removedTags.asScala.toSet, Set("-20"))
+
+  test("addedTagStandsLast"):
+    val t = topic(113)
+    stubCommon(t, Seq.empty)
+    // база ставит bar перед foo
+    Mockito
+      .when(topicTagService.getTagRefs(t))
+      .thenReturn(Seq(TagRef("bar", Some("/tags/bar")), TagRef("foo", Some("/tags/foo"))))
+
+    val dto = EditHistoryRecord(
+      id = 14,
+      msgid = 113,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldtags = Some(Seq("foo")))
+
+    Mockito.when(editHistoryDao.getEditInfo(113, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val edit = service.prepareEditInfo(t).head
+
+    assertEquals(edit.tags.asScala.map(_.name).toList, List("foo", "bar"))
+    assertEquals(edit.addedTags.asScala.toSet, Set("bar"))
+    assertEquals(edit.removedTags.asScala.toSet, Set.empty)
 
   test("tagsEditThatChangedNothingMarksNothing"):
     val t = topic(111)

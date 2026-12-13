@@ -103,6 +103,12 @@ the CI workflow and the devcontainer Dockerfile install `libatomic1` for it, and
   tests without a Spring context, `springDB.run` otherwise) or create it as a fixture. The accounts `maxcom`, `svu`,
   `edo`, `JB`, `Shaman007`, `ivlad` are always in the slice (`--keep-user` defaults), but their score and `blocked`
   flag vary from slice to slice.
+- The collation of the database differs between environments: the `postgres:16` image (CI, devcontainer) initializes
+  the cluster with `en_US.utf8`, a database created otherwise may have another one (`C` in a Homebrew PostgreSQL). Under
+  `en_US.utf8` punctuation is ignored first, so `ORDER BY value` puts `1984` before `-20`; under `C` it is the other way
+  round. The order of an SQL `ORDER BY` is therefore not the order of Java strings: a test that needs rows in the order
+  the application shows them takes that order from an SQL `ORDER BY`, and code that keeps database-sorted names in
+  order does not re-sort them in Java.
 - Liquibase migrations: add `sql/updates/YYYY-MM-DD-<name>.xml`. `sql/main.xml` uses `includeAll`, so there is nothing
   to register; the files apply in filename (date) order. `mvn liquibase:update` applies them (auto-runs before
   integration tests). Production uses profile `-P production` with `sql/production-liquibase.config`, which is

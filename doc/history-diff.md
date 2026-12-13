@@ -38,8 +38,8 @@ The records go from the current version to the original one. For each edit:
 - **The edit changed the title**: the new title with the changed words marked in their places — the removed ones
   struck through in red (`<del>`), the added ones underlined in green (`<ins>`):
   `Вышел Linux <del>6.12</del> <ins>6.13</ins>`.
-- **The edit changed the tags**: the tags after the edit, the added ones marked the same way and the removed ones
-  struck through at their place in alphabetical order. Marked tags are not links.
+- **The edit changed the tags**: the tags as they stood before the edit, the removed ones struck through where they
+  stood, followed by the added ones, marked the same way. Marked tags are not links.
 - **The edit left the text alone** (title, tags, link, images, poll): «Текст не менялся.». The same for an edit whose
   old text differs only in line endings: it is stored with `oldmessage`, but line by line the texts are equal and the
   diff is empty.
@@ -94,9 +94,18 @@ The text of both titles is escaped in `InlineDiff`, the only tags are `del` and 
 returns the marked title, or the escaped plain one when there are no marks, and `history.jsp` prints it with
 `escapeXml="false"`.
 
-**The tags** are a set ordered by name, so a change is an addition and a removal: `addedTags` and `removedTags` hold
-the names, `tags` holds the tags after the edit with the removed ones put at their place by alphabet (`TagRef`
-without a URL). Names are compared case-insensitively — older rows of `edit_info` may hold a tag in upper case.
+**The tags** are a set, so a change is an addition and a removal: `addedTags` and `removedTags` hold the names.
+`tags` starts with the tags as they stood before the edit, in their order — the ones that stay with their links, the
+removed ones as `TagRef` without a URL — and ends with the added ones.
+
+The order is never rebuilt in Java. The tags of a topic are sorted by the database (`ORDER BY value` in
+`TopicTagDao`), and that order depends on the collation of the database, which is not the order of strings in Java:
+under `en_US.utf8` (the `postgres` image of CI and of the devcontainer) `-20` follows `1984`, under `C` it comes
+first. A removed tag placed among the others by `String.compareToIgnoreCase` jumped to where it had never stood.
+`edit_info.oldtags` holds the tags in the order of the database, and `TagName.parseAndSanitizeTags` reads them in the
+order of the string.
+
+Names are compared case-insensitively — older rows of `edit_info` may hold a tag in upper case.
 `l:tags` gets the sets as its `added` and `removed` attributes (`lor.tld`) and draws those tags as `<ins class=tag>`
 and `<del class=tag>`, without links: `ins` and `del` must not contain interactive content.
 
