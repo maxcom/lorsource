@@ -14,8 +14,8 @@
  */
 
 // Цвета изменений на странице истории правок — токены --diff-* в _colors.scss каждой темы. Текст должен читаться на
-// каждом из фонов панели с diff и на подложках отметок в заголовке и тегах записи: контраст не ниже 4.5:1 (WCAG AA).
-// Какие цвета на каких фонах — в doc/history-diff.md
+// каждом из фонов панели с diff и на подложках отметок в заголовке, тегах и опросе записи: контраст не ниже 4.5:1
+// (WCAG AA). Какие цвета на каких фонах — в doc/history-diff.md
 
 'use strict';
 
@@ -139,8 +139,8 @@ function palette(source, marker, messageBackground = 'article-background') {
     'фон удалённой строки с изменёнными словами': background('diff-del-change-color')
   };
 
-  // Отметки в заголовке и тегах записи стоят на фоне записи; полупрозрачный фон записи лежит на основной подложке
-  // страницы (zomg_ponies). Текст их — --diff-inline-text, где он задан, иначе --diff-mark-text
+  // Отметки в заголовке, тегах и опросе записи стоят на фоне записи; полупрозрачный фон записи лежит на основной
+  // подложке страницы (zomg_ponies). Текст их — --diff-inline-text, где он задан, иначе --diff-mark-text
   const messageColour = colour(messageBackground);
   const message = messageColour.alpha < 1 ? blend(messageColour, opaque('main-background')) : messageColour.rgb;
 
@@ -183,7 +183,7 @@ for (const [theme, {file, blocks, messageBackground}] of Object.entries(themes))
         `контраст ниже ${MinContrast}:1 — подберите другие значения токенов --diff-* в ${file}`);
     });
 
-    test(`${name}: отметки в заголовке и тегах записи читаются на фоне записи`, () => {
+    test(`${name}: отметки в заголовке, тегах и опросе записи читаются на фоне записи`, () => {
       const {inlineText, inlineMarks} = palette(source, marker, messageBackground);
       const checked = Object.entries(inlineMarks).map(([name, mark]) => [`текст, подложка ${name}`, contrast(inlineText, mark)]);
 

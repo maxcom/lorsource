@@ -25,7 +25,7 @@ import ru.org.linux.comment.Comment
 import ru.org.linux.gallery.{Image, ImageDao, ImageService}
 import ru.org.linux.markup.{MarkupType, MessageTextService}
 import ru.org.linux.msgbase.{MessageText, MsgbaseDao}
-import ru.org.linux.poll.PollDao
+import ru.org.linux.poll.{Poll, PollDao, PollVariant}
 import ru.org.linux.reaction.Reactions
 import ru.org.linux.tag.TagRef
 import ru.org.linux.topic.{PreparedImage, Topic, TopicTagService}
@@ -37,7 +37,9 @@ import ru.org.linux.util.image.ImageInfo
   * Проверяет, что legacy-правки основного изображения (колонка `edit_info.oldimage`) маршрутизируются в
   * `addedMainImage`/`removedMainImage` (а не в обычные `addedImages`/`removedImages`), и что при отсутствии файла
   * попадают в `*MainMissingImage` плейсхолдеры; что правка, менявшая текст, несёт unified diff текста ([[TextDiff]]), а
-  * прочие правки — нет; и что правка заголовка либо тегов несёт отметки `<del>`/`<ins>` в них ([[InlineDiff]]).
+  * прочие правки — нет; что правка заголовка либо тегов несёт отметки `<del>`/`<ins>` в них ([[InlineDiff]]); и что
+  * правка опроса несёт отметки добавленных, удалённых и переименованных вариантов и переключённого мультивыбора
+  * ([[PollDiff]])
   */
 class EditHistoryServiceTest extends FunSuite:
   private val topicTagService = Mockito.mock(classOf[TopicTagService])
@@ -452,6 +454,168 @@ class EditHistoryServiceTest extends FunSuite:
     assertEquals(edit.addedTags.asScala.toSet, Set.empty)
     assertEquals(edit.removedTags.asScala.toSet, Set.empty)
     assert(!edit.hasInlineDiff, "отмечать нечего — легенда не нужна")
+
+  /** Опрос после всех правок — каким он в базе; опросы до каждой правки записаны в oldpoll */
+  private def stubPoll(t: Topic, variants: PollVariant*): Unit =
+    Mockito.when(pollDao.getPollByTopicId(t.id)).thenReturn(Poll(7, t.id, multiSelect = false, variants.toVector))
+
+  private def variant(id: Int, label: String): PollVariant = PollVariant(id, label)
+
+  private def variantsOf(edit: PreparedEditHistory): List[(Int, String)] =
+    edit.poll.getVariants.asScala.map(variant => (variant.id, variant.label)).toList
+
+  test("pollEditCarriesMarks"):
+    val t = topic(114)
+    stubCommon(t, Seq.empty)
+
+    // после правки: варианта 2 нет, вариант 3 называется иначе, добавлен вариант 4, мультивыбор включён
+    Mockito
+      .when(pollDao.getPollByTopicId(t.id))
+      .thenReturn(
+        Poll(7, 114, multiSelect = true, Seq(variant(1, "Вариант А"), variant(3, "KDE Plasma"), variant(4, "GNOME"))))
+
+    val dto = EditHistoryRecord(
+      id = 15,
+      msgid = 114,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldPoll = Some(
+        Poll(7, 114, multiSelect = false, Seq(variant(1, "Вариант А"), variant(2, "Вариант Б"), variant(3, "KDE"))))
+    )
+
+    Mockito.when(editHistoryDao.getEditInfo(114, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val history = service.prepareEditInfo(t)
+
+    val edit = history.head
+
+    // варианты стоят как до правки — удалённый на своём месте, — а добавленный идёт после них
+    assertEquals(variantsOf(edit), List((1, "Вариант А"), (2, "Вариант Б"), (3, "KDE Plasma"), (4, "GNOME")))
+    assert(edit.poll.multiSelect, "запись показывает опрос после правки")
+
+    assertEquals(edit.pollDiff.added.asScala.map(_.toInt).toSet, Set(4))
+    assertEquals(edit.pollDiff.removed.asScala.map(_.toInt).toSet, Set(2))
+
+    // у переименованного варианта отмечены изменившиеся слова подписи
+    assertEquals(
+      edit.pollDiff.renamed.asScala.map((id, label) => id.toInt -> label).toMap,
+      Map(3 -> "KDE <ins>Plasma</ins>"))
+
+    assertEquals(edit.pollDiff.oldMultiSelect, java.lang.Boolean.FALSE)
+    assert(edit.hasInlineDiff, "легенда поясняет и отметки опроса")
+
+    // исходная версия — опрос, каким он был вначале, без отметок
+    val original = history(1)
+
+    assert(original.original)
+    assertEquals(variantsOf(original), List((1, "Вариант А"), (2, "Вариант Б"), (3, "KDE")))
+    assert(!original.poll.multiSelect)
+    assertEquals(original.pollDiff, null)
+
+  test("eachPollEditIsComparedWithThePollBeforeIt"):
+    val t = topic(117)
+    stubCommon(t, Seq.empty)
+    stubPoll(t, variant(1, "Вариант А"), variant(3, "Вариант В"))
+
+    // сначала добавили вариант 3, затем удалили вариант 2; в базе записи идут от свежей к исходной
+    val later = EditHistoryRecord(
+      id = 17,
+      msgid = 117,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldPoll = Some(
+        Poll(
+          7,
+          117,
+          multiSelect = false,
+          Seq(variant(1, "Вариант А"), variant(2, "Вариант Б"), variant(3, "Вариант В"))))
+    )
+
+    val earlier = EditHistoryRecord(
+      id = 16,
+      msgid = 117,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldPoll = Some(Poll(7, 117, multiSelect = false, Seq(variant(1, "Вариант А"), variant(2, "Вариант Б"))))
+    )
+
+    Mockito.when(editHistoryDao.getEditInfo(117, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(later, earlier))
+
+    val history = service.prepareEditInfo(t)
+
+    // поздняя правка удалила вариант 2: он зачёркнут там, где стоял
+    assertEquals(variantsOf(history(0)), List((1, "Вариант А"), (2, "Вариант Б"), (3, "Вариант В")))
+    assertEquals(history(0).pollDiff.removed.asScala.map(_.toInt).toSet, Set(2))
+    assertEquals(history(0).pollDiff.added.asScala.map(_.toInt).toSet, Set.empty)
+
+    // ранняя правка добавила вариант 3: он отмечен после вариантов, которые были до неё
+    assertEquals(variantsOf(history(1)), List((1, "Вариант А"), (2, "Вариант Б"), (3, "Вариант В")))
+    assertEquals(history(1).pollDiff.added.asScala.map(_.toInt).toSet, Set(3))
+    assertEquals(history(1).pollDiff.removed.asScala.map(_.toInt).toSet, Set.empty)
+
+    assertEquals(variantsOf(history(2)), List((1, "Вариант А"), (2, "Вариант Б")))
+    assertEquals(history(2).pollDiff, null)
+
+  test("pollEditThatChangedNothingMarksNothing"):
+    val t = topic(115)
+    stubCommon(t, Seq.empty)
+    stubPoll(t, variant(1, "Вариант А"), variant(2, "Вариант Б"))
+
+    // опрос записан, но правка его не изменила
+    val dto = EditHistoryRecord(
+      id = 18,
+      msgid = 115,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldPoll = Some(Poll(7, 115, multiSelect = false, Seq(variant(1, "Вариант А"), variant(2, "Вариант Б"))))
+    )
+
+    Mockito.when(editHistoryDao.getEditInfo(115, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val edit = service.prepareEditInfo(t).head
+
+    assertEquals(variantsOf(edit), List((1, "Вариант А"), (2, "Вариант Б")))
+    assertEquals(edit.pollDiff, null)
+    assert(!edit.hasInlineDiff, "отмечать нечего — легенда не нужна")
+
+  test("renamedPollVariantThatChangedOnlySpacesIsNotMarked"):
+    val t = topic(116)
+    stubCommon(t, Seq.empty)
+    stubPoll(t, variant(1, "KDE Plasma"))
+
+    // подписи в базе различаются — правка записана, — но отличаются только пробелом
+    val dto = EditHistoryRecord(
+      id = 19,
+      msgid = 116,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldPoll = Some(Poll(7, 116, multiSelect = false, Seq(variant(1, "KDE  Plasma")))))
+
+    Mockito.when(editHistoryDao.getEditInfo(116, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val edit = service.prepareEditInfo(t).head
+
+    assertEquals(variantsOf(edit), List((1, "KDE Plasma")))
+    assertEquals(edit.pollDiff, null)
+    assert(!edit.hasInlineDiff)
+
+  test("editWithoutPollChangeShowsNoPoll"):
+    val t = topic(118)
+    stubCommon(t, Seq.empty)
+
+    val dto = EditHistoryRecord(
+      id = 20,
+      msgid = 118,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldtitle = Some("old title"))
+
+    Mockito.when(editHistoryDao.getEditInfo(118, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val edit = service.prepareEditInfo(t).head
+
+    assertEquals(edit.poll, null)
+    assertEquals(edit.pollDiff, null)
 
   test("commentTitleEditCarriesMarkedTitle"):
     val comment = Comment.buildNew(None, 500, 503, 1, "").copy(title = "New title")

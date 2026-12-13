@@ -49,6 +49,10 @@ case class PreparedEditHistory(
     minor: java.lang.Boolean,
     @BeanProperty
     editDate: Date,
+    /** Опрос записи: у правки — каким он стал после неё, у исходной версии — первоначальный; null, если правка опрос не
+      * меняла. Варианты стоят как до правки — оставшиеся с подписями после неё, удалённые как были, — а добавленные
+      * идут после них. Что правка изменила, рассказывает [[PollDiff]]
+      */
     @BeanProperty
     poll: Poll,
     @BeanProperty
@@ -89,11 +93,17 @@ case class PreparedEditHistory(
       * правки
       */
     @Nullable @BeanProperty
-    removedTags: util.Set[String]):
-  /** Отметки `<del>`/`<ins>` у заголовка или тегов записи; панель с diff текста — отдельное поле. Правка тегов, не
-    * изменившая ни одного (записаны иначе, но те же), отметок не даёт
+    removedTags: util.Set[String],
+    /** Отметки правки опроса; null, если правка опрос не меняла либо не изменила в нём ничего видимого. Отмеченные
+      * варианты и строка о мультивыборе стоят в `poll`
+      */
+    @Nullable @BeanProperty
+    pollDiff: PollDiff):
+  /** Отметки `<del>`/`<ins>` у заголовка, тегов или опроса записи; панель с diff текста — отдельное поле. Правка тегов
+    * или опроса, не изменившая ничего видимого, отметок не даёт
     */
-  def hasInlineDiff: Boolean = titleDiff != null || addedTags != null && (!addedTags.isEmpty || !removedTags.isEmpty)
+  def hasInlineDiff: Boolean =
+    titleDiff != null || addedTags != null && (!addedTags.isEmpty || !removedTags.isEmpty) || pollDiff != null
 
   /** Заголовок для страницы: с отметками, если правка его меняла, иначе экранированный текст; без заголовка — null */
   def getTitleHtml: String =

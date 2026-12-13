@@ -30,6 +30,7 @@ const project = path.join(__dirname, '../../..');
 const webapp = path.join(project, 'src/main/webapp');
 const historyDiffSource = fs.readFileSync(path.join(webapp, 'js/history-diff.js'), 'utf8');
 const historyJsp = fs.readFileSync(path.join(webapp, 'WEB-INF/jsp/history.jsp'), 'utf8');
+const historyPollTag = fs.readFileSync(path.join(webapp, 'WEB-INF/tags/history-poll.tag'), 'utf8');
 const historyScss = fs.readFileSync(path.join(webapp, 'sass/_history.scss'), 'utf8');
 const mixinsScss = fs.readFileSync(path.join(webapp, 'sass/_mixins.scss'), 'utf8');
 
@@ -508,15 +509,32 @@ describe('страница истории (history.jsp, _history.scss)', () => {
     assert.match(group, /name="history-format" value="side-by-side"/);
   });
 
-  test('отметки в заголовке и тегах записи рисует сервер', () => {
+  test('отметки в заголовке, тегах и опросе записи рисует сервер', () => {
     assert.ok(historyJsp.includes('<div class="msg_header history-header">'), 'стилям отметок нужен класс записи');
     assert.ok(historyJsp.includes('<h2><c:out value="${editHistory.titleHtml}" escapeXml="false"/></h2>'),
       'заголовок приходит с отметками; текст его экранирован на сервере');
     assert.ok(historyJsp.includes('<l:tags list="${editHistory.tags}" ' +
       'added="${editHistory.addedTags}" removed="${editHistory.removedTags}"/>'),
     'теги знают, какие из них добавлены и какие удалены');
-    assert.match(historyScss, /#bd \.history-header h2 ins,\s*#bd \.history-header h2 del,\s*#bd \.history-header \.tags ins\.tag,\s*#bd \.history-header \.tags del\.tag \{/,
-      'отметки заголовка и тегов стилизованы одним правилом: с id — иначе тема перебивает цвет (#bd h2 *)');
+    assert.match(historyScss, /#bd \.history-header h2 ins,\s*#bd \.history-header h2 del,\s*#bd \.history-header \.tags ins\.tag,\s*#bd \.history-header \.tags del\.tag,\s*#bd \.msg_body \.history-poll ins,\s*#bd \.msg_body \.history-poll del \{/,
+      'отметки заголовка, тегов и опроса стилизованы одним правилом: с id — иначе тема перебивает цвет (#bd h2 *)');
+  });
+
+  test('опрос записи: страница истории не рисует форму голосования, отметки получает от сервера', () => {
+    assert.ok(historyJsp.includes('<lor:history-poll poll="${editHistory.poll}" diff="${editHistory.pollDiff}"/>'),
+      'опрос записи передаёт тегу то, что правка в нём изменила');
+    assert.ok(!historyJsp.includes('lor:poll-form'), 'страница истории показывает опрос без формы голосования');
+
+    // ins и del обёртывают только подпись варианта: интерактивного содержимого — переключателя — в них быть не должно
+    assert.match(historyPollTag, /<input[^>]*\bdisabled\b[^>]*>\s*<c:choose>/, 'переключатель остаётся вне отметок');
+    assert.match(historyPollTag, /<del>\$\{fn:escapeXml\(variant\.label\)\}<\/del>/, 'подпись удалённого варианта экранируется');
+    assert.match(historyPollTag, /<ins>\$\{fn:escapeXml\(variant\.label\)\}<\/ins>/, 'подпись добавленного варианта экранируется');
+
+    // подпись переименованного варианта приходит с отметками с сервера: текст в ней уже экранирован
+    assert.match(historyPollTag, /<c:when test="\$\{not empty diff && diff\.renamed\[variant\.id\] != null\}">\s*<c:out value="\$\{diff\.renamed\[variant\.id\]\}" escapeXml="false"\/>/);
+
+    // строка о мультивыборе — только у правки, которая его переключила
+    assert.match(historyPollTag, /<c:if test="\$\{not empty diff && diff\.oldMultiSelect != null\}">\s*<p class="history-poll-multiselect">/);
   });
 
   test('diff записи экранируется и без JavaScript остаётся виден', () => {

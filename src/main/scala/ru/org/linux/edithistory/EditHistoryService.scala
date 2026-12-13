@@ -26,7 +26,7 @@ import ru.org.linux.comment.Comment
 import ru.org.linux.gallery.{Image, ImageDao, ImageService}
 import ru.org.linux.markup.{MarkupType, MessageTextService}
 import ru.org.linux.msgbase.{MessageText, MsgbaseDao}
-import ru.org.linux.poll.{Poll, PollDao, PollNotFoundException}
+import ru.org.linux.poll.{Poll, PollDao, PollNotFoundException, PollVariant}
 import ru.org.linux.scalikejdbc.Transaction
 import ru.org.linux.tag.{TagRef, TagService}
 import ru.org.linux.topic.{PreparedImage, Topic, TopicTagService}
@@ -98,6 +98,43 @@ class EditHistoryService(
 
     TagDiff(keptAndRemoved ++ added, added.map(_.name).toSet, removed.toSet)
   end tagDiff
+
+  /** Опрос записи правки и то, что правка в нём изменила. Варианты стоят как до правки — оставшиеся с подписями после
+    * неё, удалённые как были, — а добавленные идут после них. Порядок до правки известен из oldpoll (варианты читаются
+    * из базы по id) и в Java не пересчитывается — как у тегов
+    */
+  private case class PollChange(poll: Poll, diff: Option[PollDiff])
+
+  private def pollDiff(oldPoll: Poll, poll: Poll): PollChange =
+    def afterEdit(old: PollVariant): Option[PollVariant] = poll.variants.find(_.id == old.id)
+
+    val keptAndRemoved = oldPoll.variants.map(old => afterEdit(old).getOrElse(old))
+    val added = poll.variants.filterNot(variant => oldPoll.variants.exists(_.id == variant.id))
+    val removed = oldPoll.variants.filterNot(old => afterEdit(old).isDefined)
+
+    // подпись изменившегося варианта — с отметками на изменившихся словах; совпадающая либо различающаяся только
+    // пробелами отметок не даёт
+    val renamed: Map[Integer, String] =
+      oldPoll
+        .variants
+        .flatMap: old =>
+          afterEdit(old)
+            .toList
+            .flatMap: variant =>
+              InlineDiff
+                .html(Option(old.label).getOrElse(""), Option(variant.label).getOrElse(""))
+                .map(label => Integer.valueOf(old.id) -> label)
+        .toMap
+
+    val diff = PollDiff(
+      added = added.map(variant => Integer.valueOf(variant.id)).toSet.asJava,
+      removed = removed.map(variant => Integer.valueOf(variant.id)).toSet.asJava,
+      renamed = renamed.asJava,
+      oldMultiSelect = Option.when(oldPoll.multiSelect != poll.multiSelect)(Boolean.box(oldPoll.multiSelect)).orNull
+    )
+
+    PollChange(poll.copy(variants = keptAndRemoved ++ added), Option(diff).filter(_.hasMarks))
+  end pollDiff
 
   private case class TopicEditHistoryState(
       message: String,
@@ -205,6 +242,9 @@ class EditHistoryService(
       val markedTitle = dto.oldtitle.map(old => inlineTitleDiff(StringUtil.makeTitle(old), this.title)).orNull
       val tagChange = dto.oldtags.map(oldTags => tagDiff(oldTags, this.tags))
 
+      // опрос до правки известен, только если правка его меняла; опроса после неё может уже не быть
+      val pollChange = dto.oldPoll.flatMap(oldPoll => Option(this.poll).map(pollDiff(oldPoll, _)))
+
       PreparedEditHistory(
         original = false,
         editor = userService.getUserCached(dto.editor),
@@ -236,12 +276,7 @@ class EditHistoryService(
             null
         ,
         editDate = new Timestamp(dto.editdate.toEpochMilli),
-        poll =
-          if dto.oldPoll.isDefined then
-            this.poll
-          else
-            null
-        ,
+        poll = pollChange.map(_.poll).orNull,
         restoreFrom = restoreFrom,
         addedImages = addedImages,
         removedImages = removedImages,
@@ -254,7 +289,8 @@ class EditHistoryService(
         diff = diff,
         titleDiff = markedTitle,
         addedTags = tagChange.map(_.added.asJava).orNull,
-        removedTags = tagChange.map(_.removed.asJava).orNull
+        removedTags = tagChange.map(_.removed.asJava).orNull,
+        pollDiff = pollChange.flatMap(_.diff).orNull
       )
     end build
 
@@ -290,7 +326,8 @@ class EditHistoryService(
         diff = null,
         titleDiff = null,
         addedTags = null,
-        removedTags = null
+        removedTags = null,
+        pollDiff = null
       )
     end buildLast
   end TopicEditHistoryState
@@ -368,7 +405,8 @@ class EditHistoryService(
         diff = diff,
         titleDiff = dto.oldtitle.map(old => inlineTitleDiff(commentTitle(old), this.title)).orNull,
         addedTags = null,
-        removedTags = null
+        removedTags = null,
+        pollDiff = null
       )
     end build
 
@@ -397,7 +435,8 @@ class EditHistoryService(
         diff = null,
         titleDiff = null,
         addedTags = null,
-        removedTags = null
+        removedTags = null,
+        pollDiff = null
       )
   end CommentEditHistoryState
 

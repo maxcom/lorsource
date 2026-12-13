@@ -22,8 +22,8 @@
 <%--@elvariable id="editHistories" type="java.util.List<ru.org.linux.edithistory.PreparedEditHistory>"--%>
 <%--@elvariable id="hasDiff" type="java.lang.Boolean"--%>
 <%--@elvariable id="hasTextDiff" type="java.lang.Boolean"--%>
-<%-- Изменения текста в каждой записи: панель с diff и свёрнутый текст версии; изменения заголовка и тегов отмечает
-     сервер прямо в них (doc/history-diff.md) --%>
+<%-- Изменения текста в каждой записи: панель с diff и свёрнутый текст версии; изменения заголовка, тегов и опроса
+     отмечает сервер прямо в них (doc/history-diff.md) --%>
 <%-- head.jsp выводит doctype: до него ничего, кроме директив, быть не должно — иначе страница разбирается
      в quirks mode --%>
 <jsp:include page="/WEB-INF/jsp/head.jsp"/>
@@ -162,8 +162,10 @@
           </c:otherwise>
         </c:choose>
 
+      <%-- Опрос записи. Правка, менявшая его, отмечена в вариантах: добавленный вариант, удалённый и переименованный —
+           отметки ставит сервер в history-poll --%>
       <c:if test="${editHistory.poll != null}">
-        <lor:poll-form poll="${editHistory.poll}" enabled="false"/>
+        <lor:history-poll poll="${editHistory.poll}" diff="${editHistory.pollDiff}"/>
       </c:if>
       </div>
       <div class="msg_footer">

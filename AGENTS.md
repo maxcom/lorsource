@@ -204,8 +204,9 @@ All users in the test database have password `passwd`, except `anonymous` (empty
   files.
 - The edit-history page (`history.jsp`) shows what an edit changed with marks the server computes: the text — a
   unified diff of the source text (`ru.org.linux.edithistory.TextDiff`, java-diff-utils) that `js/history-diff.js`
-  renders with diff2html; the title and the tags — `<ins>`/`<del>` inside them (`ru.org.linux.edithistory.InlineDiff`,
-  `TagsTag`), no JavaScript needed. Styles are in `sass/_history.scss`, colours are the `--diff-*` tokens of each theme.
+  renders with diff2html; the title, the tags and the poll — `<ins>`/`<del>` inside them
+  (`ru.org.linux.edithistory.InlineDiff`, `TagsTag`, `history-poll.tag`), no JavaScript needed. Styles are in
+  `sass/_history.scss`, colours are the `--diff-*` tokens of each theme.
   The diff2html core comes from its WebJar (`js/diff2html.min.js`, its CSS is in `combined.css`); a release that is not
   on webjars.org yet has to be published there first. Two columns are offered only from `respond-to(desktops)`. The
   CSP forbids `new Function`, so diff2html gets no custom templates; nothing may precede

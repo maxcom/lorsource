@@ -15,10 +15,10 @@
 
 @use "mixins" as *;
 
-// Страница истории правок (history.jsp): панель управления, отметки в заголовке и тегах записи, панель с изменениями
-// текста в каждой записи. Изменения рисует diff2html (js/history-diff.js); его CSS входит в combined.css раньше этого
-// файла, здесь оно подгоняется к теме. Цвета — токены --diff-* из _colors.scss темы. Как страница устроена — в
-// doc/history-diff.md
+// Страница истории правок (history.jsp): панель управления, отметки в заголовке, тегах и опросе записи, панель с
+// изменениями текста в каждой записи. Изменения рисует diff2html (js/history-diff.js); его CSS входит в combined.css
+// раньше этого файла, здесь оно подгоняется к теме. Цвета — токены --diff-* из _colors.scss темы. Как страница
+// устроена — в doc/history-diff.md
 
 // --- Панель управления ----------------------------------------------------------------------
 // Легенда видна всегда: отметки, которые она поясняет, рисует сервер. Скрыт только переключатель формата — его
@@ -88,13 +88,16 @@
 }
 
 // --- Запись истории -------------------------------------------------------------------------
-// Отметки в заголовке и в тегах: <del> — удалённое правкой, <ins> — добавленное. Их рисует сервер (InlineDiff,
-// TagsTag), поэтому стили не ждут JavaScript. Цвет текста — свой и с id в селекторе: темы красят всё внутри h2
-// в --text-color (#bd h2 *), который не читается на подложке, а цвет тега не читается на ней и подавно
+// Отметки в заголовке, в тегах и в опросе: <del> — удалённое правкой, <ins> — добавленное. Их рисует сервер
+// (InlineDiff, TagsTag, history-poll.tag), поэтому стили не ждут JavaScript. Цвет текста — свой и с id в селекторе:
+// темы красят всё внутри h2 в --text-color (#bd h2 *), который не читается на подложке, а цвет тега не читается на
+// ней и подавно. Опрос стоит в .msg_body — на том же фоне записи, что и теги
 #bd .history-header h2 ins,
 #bd .history-header h2 del,
 #bd .history-header .tags ins.tag,
-#bd .history-header .tags del.tag {
+#bd .history-header .tags del.tag,
+#bd .msg_body .history-poll ins,
+#bd .msg_body .history-poll del {
   padding: 0 0.15em;
   border-radius: 0.2em;
   color: var(--diff-inline-text, var(--diff-mark-text));
@@ -104,15 +107,22 @@
 }
 
 #bd .history-header h2 ins,
-#bd .history-header .tags ins.tag {
+#bd .history-header .tags ins.tag,
+#bd .msg_body .history-poll ins {
   background-color: var(--diff-ins-mark-color);
   text-decoration: underline;
 }
 
 #bd .history-header h2 del,
-#bd .history-header .tags del.tag {
+#bd .history-header .tags del.tag,
+#bd .msg_body .history-poll del {
   background-color: var(--diff-del-mark-color);
   text-decoration: line-through;
+}
+
+// Строка о мультивыборе стоит под вариантами опроса
+.history-poll-multiselect {
+  margin-top: 0.25em;
 }
 
 // Правка, не менявшая текст: показывать нечего
