@@ -65,4 +65,9 @@ case class PreparedEditHistory(
     @BeanProperty
     addedMainMissingImage: util.List[Image],
     @BeanProperty
-    removedMainMissingImage: util.List[Image])
+    removedMainMissingImage: util.List[Image],
+    /** Unified diff текста, которым закончилась правка, с текстом до неё ([[TextDiff]]); null, если текст правка не
+      * меняла
+      */
+    @Nullable @BeanProperty
+    diff: String)

@@ -56,6 +56,10 @@ class EditHistoryService(
     }
     (present.result(), missing.result())
 
+  /** Unified diff текста правки (текст до неё → после); null, если построчно тексты не различаются */
+  private def textDiff(oldMessage: String, message: String, editId: Int): String =
+    Option(TextDiff.unified(oldMessage, message, s"edit-$editId")).filter(_.nonEmpty).orNull
+
   private case class TopicEditHistoryState(
       message: String,
       markup: MarkupType,
@@ -143,11 +147,15 @@ class EditHistoryService(
         else
           (null, null, null, null, null, null, null, null)
 
-      val (message, restoreFrom) =
+      val (message, restoreFrom, diff) =
         if dto.oldmessage.isDefined then
-          (textService.renderCommentText(MessageText(this.message, this.markup), false), this.lastId)
+          // oldmessage хранится, только если правка меняла текст: this.message — текст после неё
+          (
+            textService.renderCommentText(MessageText(this.message, this.markup), false),
+            this.lastId,
+            textDiff(dto.oldmessage.get, this.message, dto.id))
         else
-          (null, null)
+          (null, null, null)
 
       PreparedEditHistory(
         original = false,
@@ -199,7 +207,8 @@ class EditHistoryService(
         addedMissingImages = addedMissing,
         removedMissingImages = removedMissing,
         addedMainMissingImage = addedMainMissing,
-        removedMainMissingImage = removedMainMissing
+        removedMainMissingImage = removedMainMissing,
+        diff = diff
       )
 
     def buildLast(topic: Topic): PreparedEditHistory =
@@ -230,7 +239,8 @@ class EditHistoryService(
         addedMissingImages = addedAbsent.asJava,
         removedMissingImages = null,
         addedMainMissingImage = null,
-        removedMainMissingImage = null
+        removedMainMissingImage = null,
+        diff = null
       )
 
   private object TopicEditHistoryState:
@@ -267,11 +277,14 @@ class EditHistoryService(
       this.copy(first = false, message = message, title = title)
 
     def build(dto: EditHistoryRecord): PreparedEditHistory =
-      val message =
+      val (message, diff) =
         if dto.oldmessage.isDefined then
-          textService.renderCommentText(MessageText(this.message, this.markup), false)
+          // oldmessage хранится, только если правка меняла текст: this.message — текст после неё
+          (
+            textService.renderCommentText(MessageText(this.message, this.markup), false),
+            textDiff(dto.oldmessage.get, this.message, dto.id))
         else
-          null
+          (null, null)
 
       PreparedEditHistory(
         original = false,
@@ -298,7 +311,8 @@ class EditHistoryService(
         addedMissingImages = null,
         removedMissingImages = null,
         addedMainMissingImage = null,
-        removedMainMissingImage = null
+        removedMainMissingImage = null,
+        diff = diff
       )
 
     def buildLast(comment: Comment): PreparedEditHistory =
@@ -322,7 +336,8 @@ class EditHistoryService(
         addedMissingImages = null,
         removedMissingImages = null,
         addedMainMissingImage = null,
-        removedMainMissingImage = null
+        removedMainMissingImage = null,
+        diff = null
       )
 
   private object CommentEditHistoryState:

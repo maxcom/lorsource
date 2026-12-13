@@ -65,6 +65,7 @@ class EditHistoryController(
 
       modelAndView.getModel.put("message", topic)
       modelAndView.getModel.put("editHistories", editHistories.asJava)
+      modelAndView.getModel.put("hasDiff", editHistories.exists(_.diff != null))
       modelAndView.getModel.put("canRestore", EditTopicChecker.checkContentEdit(preparedMessage).permitted)
 
       modelAndView
@@ -104,6 +105,7 @@ class EditHistoryController(
 
       modelAndView.getModel.put("message", topic)
       modelAndView.getModel.put("editHistories", editHistories.asJava)
+      modelAndView.getModel.put("hasDiff", editHistories.exists(_.diff != null))
       modelAndView.getModel.put("canRestore", false)
 
       modelAndView

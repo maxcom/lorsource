@@ -44,6 +44,11 @@
     <twemoji.url>https://github.com/jdecked/twemoji.git</twemoji.url>
     <tippy.version>6.3.7</tippy.version>
     <autocomplete.version>10.2.10</autocomplete.version>
+    <!-- diff2html рисует изменения текста на странице истории правок (doc/history-diff.md): ядро берётся из webjar
+         (js/diff2html.min.js, CSS попадает в combined.css тем), сам diff считает сервер (java-diff-utils).
+         В npm выходят версии, которых в webjar ещё нет: новую нужно опубликовать на webjars.org -->
+    <diff2html.version>3.8.16</diff2html.version>
+    <java-diff-utils.version>4.18</java-diff-utils.version>
     <popperjs.version>2.11.8</popperjs.version>
     <sttp.version>4.1.3</sttp.version>
     <flexmark.version>0.64.8</flexmark.version>
@@ -357,6 +362,13 @@
     </dependency>
 
     <dependency>
+      <!-- unified diff двух версий текста для истории правок (ru.org.linux.edithistory.TextDiff) -->
+      <groupId>io.github.java-diff-utils</groupId>
+      <artifactId>java-diff-utils</artifactId>
+      <version>${java-diff-utils.version}</version>
+    </dependency>
+
+    <dependency>
       <groupId>org.jsoup</groupId>
       <artifactId>jsoup</artifactId>
       <version>1.24.1</version>
@@ -445,6 +457,21 @@
       <groupId>org.webjars.npm</groupId>
       <artifactId>github-com-tarekraafat-autocomplete-js</artifactId>
       <version>${autocomplete.version}</version>
+
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+
+    </dependency>
+
+    <dependency>
+      <!-- Берётся только bundles/ (ядро diff2html): его сборка самодостаточна, npm-зависимости в WAR не нужны -->
+      <groupId>org.webjars.npm</groupId>
+      <artifactId>diff2html</artifactId>
+      <version>${diff2html.version}</version>
 
       <exclusions>
         <exclusion>
@@ -651,7 +678,7 @@
               <includes>
                 <include>markup-editor.js</include>
                 <include>add-form.js</include>
-                <include>lor_view_diff_history.js</include>
+                <include>history-diff.js</include>
                 <include>realtime.js</include>
                 <include>tagsAutocomplete.js</include>
               </includes>
@@ -733,8 +760,8 @@
                       todir="${project.build.directory}/${project.build.finalName}/js/"/>
                 <copy file="${basedir}/src/main/webapp/js/pattern.js"
                       todir="${project.build.directory}/${project.build.finalName}/js/"/>
-                <copy file="${project.build.directory}/${project.build.finalName}/js/META-INF/resources/webjars/google-diff-match-patch/20121119-1/diff_match_patch.js"
-                      tofile="${project.build.directory}/${project.build.finalName}/js/diff_match_patch.js"/>
+                <copy file="${project.build.directory}/${project.build.finalName}/js/META-INF/resources/webjars/diff2html/${diff2html.version}/bundles/js/diff2html.min.js"
+                      tofile="${project.build.directory}/${project.build.finalName}/js/diff2html.min.js"/>
               </target>
             </configuration>
             <goals>
@@ -944,6 +971,7 @@
                   <filelist dir="${project.build.directory}/${project.build.finalName}">
                     <file name="js/META-INF/resources/webjars/swiffy-slider/${swiffy-slider.version}/dist/css/swiffy-slider.css"/>
                     <file name="js/META-INF/resources/webjars/tippy.js/${tippy.version}/dist/tippy.css"/>
+                    <file name="js/META-INF/resources/webjars/diff2html/${diff2html.version}/bundles/css/diff2html.min.css"/>
                     <file name="tango/auto.css"/>
                     <file name="tango/syntax.css"/>
                   </filelist>
@@ -959,6 +987,7 @@
                   <filelist dir="${project.build.directory}/${project.build.finalName}">
                     <file name="js/META-INF/resources/webjars/swiffy-slider/${swiffy-slider.version}/dist/css/swiffy-slider.css"/>
                     <file name="js/META-INF/resources/webjars/tippy.js/${tippy.version}/dist/tippy.css"/>
+                    <file name="js/META-INF/resources/webjars/diff2html/${diff2html.version}/bundles/css/diff2html.min.css"/>
                     <file name="zomg_ponies/main.css"/>
                     <file name="tango/syntax.css"/>
                   </filelist>
@@ -968,6 +997,7 @@
                   <filelist dir="${project.build.directory}/${project.build.finalName}">
                     <file name="js/META-INF/resources/webjars/swiffy-slider/${swiffy-slider.version}/dist/css/swiffy-slider.css"/>
                     <file name="js/META-INF/resources/webjars/tippy.js/${tippy.version}/dist/tippy.css"/>
+                    <file name="js/META-INF/resources/webjars/diff2html/${diff2html.version}/bundles/css/diff2html.min.css"/>
                     <file name="waltz/main.css"/>
                     <file name="waltz/syntax.css"/>
                   </filelist>
@@ -977,6 +1007,7 @@
                   <filelist dir="${project.build.directory}/${project.build.finalName}">
                     <file name="js/META-INF/resources/webjars/swiffy-slider/${swiffy-slider.version}/dist/css/swiffy-slider.css"/>
                     <file name="js/META-INF/resources/webjars/tippy.js/${tippy.version}/dist/tippy.css"/>
+                    <file name="js/META-INF/resources/webjars/diff2html/${diff2html.version}/bundles/css/diff2html.min.css"/>
                     <file name="black/main.css"/>
                     <file name="black/ir_black.css"/>
                   </filelist>
@@ -986,6 +1017,7 @@
                   <filelist dir="${project.build.directory}/${project.build.finalName}">
                     <file name="js/META-INF/resources/webjars/swiffy-slider/${swiffy-slider.version}/dist/css/swiffy-slider.css"/>
                     <file name="js/META-INF/resources/webjars/tippy.js/${tippy.version}/dist/tippy.css"/>
+                    <file name="js/META-INF/resources/webjars/diff2html/${diff2html.version}/bundles/css/diff2html.min.css"/>
                     <file name="white2/main.css"/>
                     <file name="white2/idea.css"/>
                   </filelist>
@@ -1208,10 +1240,10 @@
                   <includes>**/*.js</includes>
                 </artifactItem>
                 <artifactItem>
-                  <groupId>org.webjars</groupId>
-                  <artifactId>google-diff-match-patch</artifactId>
-                  <version>20121119-1</version>
-                  <includes>**/*.js</includes>
+                  <groupId>org.webjars.npm</groupId>
+                  <artifactId>diff2html</artifactId>
+                  <version>${diff2html.version}</version>
+                  <includes>**/bundles/js/diff2html.min.js,**/bundles/css/diff2html.min.css</includes>
                 </artifactItem>
                 <artifactItem>
                   <groupId>org.webjars</groupId>

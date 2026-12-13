@@ -36,6 +36,8 @@ object AssetVersion:
       "/js/realtime.js",
       "/js/markup-editor.js",
       "/js/add-form.js",
+      "/js/history-diff.js",
+      "/js/diff2html.min.js",
       "/js/highlight.min.js",
       "/tango/combined.css",
       "/waltz/combined.css",

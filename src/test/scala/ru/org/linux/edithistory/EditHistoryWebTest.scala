@@ -16,17 +16,21 @@ package ru.org.linux.edithistory
 
 import munit.FunSuite
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
 import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.section.Section
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
-import sttp.model.{StatusCode, Uri}
+import sttp.model.{HeaderNames, StatusCode, Uri}
+
+import scala.jdk.CollectionConverters.*
 
 object EditHistoryWebTest:
   private val TestGroup = Group.LinuxOrgRu
   private val GroupUrl = "linux-org-ru"
   private val TestTitle = "Edit History Web Test"
+  private val TopicText = "topic text\nsecond line"
 
 class EditHistoryWebTest extends FunSuite with WebHelper:
   import EditHistoryWebTest.*
@@ -93,6 +97,85 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
 
       deleteTopic(auth, topicId)
 
+  private def topicHistoryUrl(topicId: Int): Uri = MainUrl.addPath("forum", GroupUrl, topicId.toString, "history")
+
+  private def historyPage(auth: String, url: Uri): Element =
+    val response = basicRequest.cookie(AuthCookie, auth).get(url).send(backend)
+
+    assertEquals(response.code, StatusCode.Ok, "history should open")
+
+    Jsoup.parse(response.body.merge, MainUrl.toString())
+
+  private def editTopic(auth: String, topicId: Int, title: String, msg: String): Unit =
+    // форма правки не даёт править поверх чужой правки: lastEdit — время последней правки из скрытого поля формы
+    val form = Jsoup.parse(
+      basicRequest
+        .cookie(AuthCookie, auth)
+        .get(MainUrl.addPath("edit.jsp").addParam("msgid", topicId.toString))
+        .send(backend)
+        .body
+        .merge,
+      MainUrl.toString()
+    )
+
+    val editResponse = basicRequest
+      .body(
+        Map(
+          "msgid" -> topicId.toString,
+          "lastEdit" -> Option(form.selectFirst("input[name=lastEdit]")).map(_.attr("value")).getOrElse(""),
+          "title" -> title,
+          "msg" -> msg,
+          "bonus" -> "0",
+          "csrf" -> "csrf"
+        ))
+      .cookie(AuthCookie, auth)
+      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
+      .followRedirects(false)
+      .post(MainUrl.addPath("edit.jsp"))
+      .send(backend)
+
+    assertEquals(
+      editResponse.code,
+      StatusCode.Found,
+      s"topic edit should redirect to the topic: ${editResponse.body.merge.take(500)}")
+  end editTopic
+
+  /** Создаёт топик с текстом, меняет текст, затем — только заголовок; удаляет топик после теста */
+  private def withEditedTopic(test: (Int, String) => Unit): Unit =
+    val auth = doLogin()
+
+    val response = basicRequest
+      .body(
+        Map(
+          "section" -> Section.Forum.toString,
+          "group" -> TestGroup.toString,
+          "csrf" -> "csrf",
+          "title" -> TestTitle,
+          "msg" -> TopicText))
+      .cookie(AuthCookie, auth)
+      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
+      .followRedirects(false)
+      .post(MainUrl.addPath("add.jsp"))
+      .send(backend)
+
+    assertEquals(response.code, StatusCode.SeeOther, s"topic should be created: ${response.body.merge.take(500)}")
+
+    val topicId = Uri
+      .parse(response.header(HeaderNames.Location).get)
+      .map(uri => uri.pathSegments.segments.last.v.toInt)
+      .fold(error => fail(error), identity)
+
+    try
+      val editedText = TopicText.replace("second line", "second line edited")
+
+      editTopic(auth, topicId, TestTitle, editedText)
+      editTopic(auth, topicId, s"$TestTitle (edited)", editedText)
+
+      test(topicId, auth)
+    finally
+      deleteTopic(auth, topicId)
+  end withEditedTopic
+
   test("comment history permissions"):
     withEditedComment: (topicId, commentId, auth) =>
       val anonymousResponse = basicRequest.get(historyUrl(topicId, commentId)).send(backend)
@@ -157,3 +240,74 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
         MainUrl.toString())
 
       assert(!userDoc.select(linkSelector).isEmpty, "authorized user should see the history link")
+
+  // панель управления показывает history-diff.js; без JavaScript переключать нечего
+  private def assertToolbarHidden(doc: Element): Unit =
+    val toolbar = doc.selectFirst("#historyButtonBar")
+
+    assert(toolbar != null, "edits that changed the text get the toolbar")
+    assert(toolbar.hasAttr("hidden"), "the toolbar is shown by history-diff.js")
+
+    val formats = toolbar.select("input[name=history-format]").asScala.toList
+
+    assertEquals(formats.map(_.attr("value")), List("line-by-line", "side-by-side"))
+    assertEquals(formats.filter(_.hasAttr("checked")).map(_.attr("value")), List("line-by-line"))
+  // history-diff.js рисует, как только загрузится: ему нужен уже загруженный diff2html
+  private def assertScriptsLoadInOrder(doc: Element): Unit =
+    val scripts = doc.select("script").outerHtml()
+    val library = scripts.indexOf("$script('/js/diff2html.min.js?")
+    val page = scripts.indexOf("$script('/js/history-diff.js?")
+
+    assert(library >= 0, "the page loads diff2html")
+    assert(page > library, "history-diff.js is loaded after diff2html")
+
+    // без JavaScript diff остаётся видимым: noscript показывает скрытый pre
+    assert(
+      doc.select("noscript style").outerHtml().contains(".history-diff-source[hidden] { display: block; }"),
+      "without JavaScript the raw diff is shown")
+
+  test("comment history page carries the diff of a text edit"):
+    withEditedComment: (topicId, commentId, auth) =>
+      val doc = historyPage(auth, historyUrl(topicId, commentId))
+
+      val diff = doc.select("pre.history-diff-source")
+      assertEquals(diff.size, 1, "the edit has a diff, the original version does not")
+
+      val expected =
+        "--- edit-\\d+\n\\+\\+\\+ edit-\\d+\n@@ -1,1 \\+1,1 @@\n-blah blah blah\n\\+not so blah blah blah\n"
+
+      assert(diff.first().wholeText().matches(expected), s"unexpected diff: ${diff.first().wholeText()}")
+
+      // текст после правки целиком — свёрнут
+      val fullText = doc.selectFirst("details.history-fulltext")
+      assertEquals(fullText.selectFirst("summary").text(), "Текст после правки целиком")
+      assert(!fullText.hasAttr("open"), "collapsed until the reader opens it")
+      assert(fullText.text().contains("not so blah blah blah"), "the text after the edit")
+
+      // исходная версия показана как есть
+      val messages = doc.select(".messages .msg").asScala.toList
+      assertEquals(messages.size, 2)
+      assert(messages(1).select("details").isEmpty, "the original version is not collapsed")
+      assert(messages(1).select(".msg_body").text().contains("blah blah blah"), "the original text")
+
+      assertToolbarHidden(doc)
+      assertScriptsLoadInOrder(doc)
+
+  test("topic history page shows the diff of a text edit and names the edit that left the text alone"):
+    withEditedTopic: (topicId, auth) =>
+      val doc = historyPage(auth, topicHistoryUrl(topicId))
+
+      assertEquals(doc.select(".messages .msg").size, 3, "two edits and the original version")
+
+      val diff = doc.select("pre.history-diff-source")
+      assertEquals(diff.size, 1, "only the edit that changed the text has a diff")
+
+      val expected =
+        "--- edit-\\d+\n\\+\\+\\+ edit-\\d+\n@@ -1,2 \\+1,2 @@\n topic text\n-second line\n\\+second line edited\n"
+
+      assert(diff.first().wholeText().matches(expected), s"unexpected diff: ${diff.first().wholeText()}")
+
+      assertEquals(doc.select(".history-note").eachText().asScala.toList, List("Текст не менялся."))
+
+      assertToolbarHidden(doc)
+      assertScriptsLoadInOrder(doc)

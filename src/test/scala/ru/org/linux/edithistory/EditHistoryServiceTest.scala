@@ -16,6 +16,7 @@ package ru.org.linux.edithistory
 
 import munit.FunSuite
 import org.mockito.Mockito
+import ru.org.linux.comment.Comment
 import ru.org.linux.gallery.{Image, ImageDao, ImageService}
 import ru.org.linux.markup.{MarkupType, MessageTextService}
 import ru.org.linux.msgbase.{MessageText, MsgbaseDao}
@@ -32,7 +33,8 @@ import java.sql.Timestamp
   *
   * Проверяет, что legacy-правки основного изображения (колонка `edit_info.oldimage`) маршрутизируются в
   * `addedMainImage`/`removedMainImage` (а не в обычные `addedImages`/`removedImages`), и что при отсутствии файла
-  * попадают в `*MainMissingImage` плейсхолдеры.
+  * попадают в `*MainMissingImage` плейсхолдеры; и что правка, менявшая текст, несёт unified diff текста ([[TextDiff]]),
+  * а прочие правки — нет.
   */
 class EditHistoryServiceTest extends FunSuite:
   private val topicTagService = Mockito.mock(classOf[TopicTagService])
@@ -214,3 +216,76 @@ class EditHistoryServiceTest extends FunSuite:
     assert(!edit.removedImages.isEmpty)
     assertEquals(edit.addedMainImage, null, "addedMainImage must be null for oldaddimages edit")
     assertEquals(edit.removedMainImage, null, "removedMainImage must be null for oldaddimages edit")
+
+  // stubCommon даёт текущему тексту значение "text"
+  test("textEditCarriesDiffWithTextBeforeIt"):
+    val t = topic(104)
+    stubCommon(t, Seq.empty)
+
+    val dto = EditHistoryRecord(
+      id = 5,
+      msgid = 104,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldmessage = Some("old text"))
+
+    Mockito.when(editHistoryDao.getEditInfo(104, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val result = service.prepareEditInfo(t)
+
+    assertEquals(result.size, 2)
+    assertEquals(result.head.diff, "--- edit-5\n+++ edit-5\n@@ -1,1 +1,1 @@\n-old text\n+text\n")
+    // исходная версия — не правка, сравнивать её не с чем
+    assert(result(1).original)
+    assertEquals(result(1).diff, null)
+
+  test("commentTextEditCarriesDiff"):
+    val comment = Comment.buildNew(None, 500, 501, 1, "")
+    Mockito.when(msgbaseDao.getMessageText(501)).thenReturn(MessageText("text", MarkupType.Markdown))
+
+    val dto = EditHistoryRecord(
+      id = 9,
+      msgid = 501,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.COMMENT,
+      oldmessage = Some("old text"))
+
+    Mockito.when(editHistoryDao.getEditInfo(501, EditHistoryObjectTypeEnum.COMMENT)).thenReturn(Seq(dto))
+
+    val result = service.prepareEditInfo(comment)
+
+    assertEquals(result.map(_.diff), Seq("--- edit-9\n+++ edit-9\n@@ -1,1 +1,1 @@\n-old text\n+text\n", null))
+
+  test("editWithoutTextChangeHasNoDiff"):
+    val t = topic(105)
+    stubCommon(t, Seq.empty)
+
+    val dto = EditHistoryRecord(
+      id = 6,
+      msgid = 105,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldtitle = Some("old title"))
+
+    Mockito.when(editHistoryDao.getEditInfo(105, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val result = service.prepareEditInfo(t)
+
+    assertEquals(result.head.message, null)
+    assertEquals(result.head.diff, null)
+
+  test("editThatChangedOnlyLineEndingsHasNoDiff"):
+    val t = topic(106)
+    stubCommon(t, Seq.empty)
+
+    // oldmessage хранится — текст записан иначе, — но построчно тексты совпадают
+    val dto = EditHistoryRecord(
+      id = 7,
+      msgid = 106,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldmessage = Some("text\r\n"))
+
+    Mockito.when(editHistoryDao.getEditInfo(106, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    assertEquals(service.prepareEditInfo(t).head.diff, null)

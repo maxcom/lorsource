@@ -335,14 +335,6 @@ DIV.sign {
   padding: 0.5em 1em 1em 1em;
 }
 
-.msg_header, .msg_footer {
-  padding-left: 0.5em;
-}
-
-.msg_body, .msg_header, .msg_footer {
-  padding-right: 0.5em;
-}
-
 div[itemprop="articleBody"] {
   margin-right: 0;
   margin-bottom: .5em;
@@ -740,14 +732,6 @@ table.poll-result img {
 
 .poll-uncommited {
   opacity: 0.75;
-}
-
-.difference-insert,  .difference-insert * {
-  background-color: green;
-}
-
-.difference-delete, .difference-delete * {
-  background-color: red;
 }
 
 #warning-body { margin: 5em auto; width:50%; }

@@ -117,6 +117,18 @@ hue-6-2: #e6c07b
   --tracker-tag-color: #{$tracker_tag_color};
   --unread-marker-color: #{$unread_marker_color};
   --code-background: #{$code_background};
+  /* история правок: панель с изменениями текста как блок кода темы (_history.scss) */
+  --diff-panel-text: #ffffdf;
+  --diff-panel-border: 1px dashed #777;
+  --diff-mark-text: #ffffff;
+  --diff-dim-color: #50585c;
+  --diff-separator-color: #d0bfd0;
+  --diff-ins-color: rgba(138, 226, 52, 0.22);
+  --diff-ins-change-color: rgba(138, 226, 52, 0.08);
+  --diff-del-color: rgba(239, 82, 82, 0.3);
+  --diff-del-change-color: rgba(239, 82, 82, 0.16);
+  --diff-ins-mark-color: rgba(138, 226, 52, 0.3);
+  --diff-del-mark-color: rgba(239, 82, 82, 0.44);
   --button-selected-background: #{$button_selected_background};
   --button-background: #{$button_background};
   --button-border-color: #{$button_border_color};

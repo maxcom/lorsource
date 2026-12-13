@@ -1,0 +1,219 @@
+/*
+ * Copyright 1998-2026 Linux.org.ru
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+
+@use "mixins" as *;
+
+// Страница истории правок (history.jsp): панель управления и панель с изменениями текста в каждой записи.
+// Изменения рисует diff2html (js/history-diff.js); его CSS входит в combined.css раньше этого файла, здесь
+// оно подгоняется к теме. Цвета — токены --diff-* из _colors.scss темы. Как страница устроена — в
+// doc/history-diff.md
+
+// --- Панель управления ----------------------------------------------------------------------
+// Скрыта, пока её не покажет history-diff.js: без JavaScript переключать нечего
+.history-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75em 1.5em;
+  margin: 0 0 1em;
+
+  &[hidden] {
+    display: none;
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    min-height: 2em;
+    margin-bottom: 0;
+    cursor: pointer;
+  }
+
+  // Крупнее, чем в формах темы (поля 3px при высоте 13px): на телефоне тесно. !important перебивает
+  // width: auto !important из _form.scss
+  input[type="radio"] {
+    width: 1.15em !important;
+    height: 1.15em;
+    margin: 0;
+    accent-color: var(--link-color);
+  }
+}
+
+// Формат сравнения предлагается только на desktop: на телефоне и планшете две колонки не читаются. На той же
+// ширине history-diff.js всегда рисует построчно (DesktopMedia)
+.history-format-group {
+  display: none;
+
+  @include respond-to(desktops) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25em 1em;
+  }
+}
+
+.history-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em 1.25em;
+}
+
+// Образец строки: фон панели, поверх — тонировка добавленной либо удалённой строки
+.history-swatch {
+  padding: 0 0.5em;
+  border-radius: 0.2em;
+  font-family: "Droid Sans Mono", monospace, sans-serif;
+  color: var(--diff-panel-text);
+  background-color: var(--code-background);
+  background-image: linear-gradient(var(--diff-ins-color), var(--diff-ins-color));
+}
+
+.history-swatch-del {
+  background-image: linear-gradient(var(--diff-del-color), var(--diff-del-color));
+}
+
+// --- Запись истории -------------------------------------------------------------------------
+// Правка, не менявшая текст: показывать нечего
+.history-note {
+  margin: 0.25em 0 0.5em;
+  color: var(--diff-dim-color);
+}
+
+.history-fulltext {
+  margin-top: 0.75em;
+
+  > summary {
+    display: list-item;
+    width: fit-content;
+    min-height: 2em;
+    color: var(--link-color);
+    cursor: pointer;
+  }
+
+  &[open] > summary {
+    margin-bottom: 0.5em;
+  }
+}
+
+// --- Панель с изменениями текста: как блок кода темы ----------------------------------------
+// Стоит рядом с .msg_body, а не внутри неё: тема задаёт таблицам внутри .msg_body рамку, а их ячейкам —
+// поля (#bd .msg_body table, #bd .msg_body td)
+.history-diff {
+  margin: 0 0 0.5em;
+}
+
+// Сырой diff: остаётся, если JavaScript выключен
+.history-diff-source {
+  padding: 0.5em;
+  border: var(--diff-panel-border);
+  border-radius: 3px;
+  font-family: "Droid Sans Mono", monospace, sans-serif;
+  background-color: var(--code-background);
+  color: var(--diff-panel-text);
+}
+
+.history-diff .d2h-file-wrapper {
+  margin: 0;
+  overflow: hidden;
+  border: var(--diff-panel-border);
+  border-radius: 3px;
+  background-color: var(--code-background);
+  color: var(--diff-panel-text);
+}
+
+// «edit-123, CHANGED, Viewed» — про файлы в репозитории, к сообщению отношения не имеет
+.history-diff .d2h-file-header {
+  display: none;
+}
+
+// Раскладка diff2html рассчитана на шрифт 13px: при 16px два номера строки не помещаются в отведённые им
+// 7.5em. Надпись разделителя — шрифтом страницы, моноширинный получают строки текста
+.history-diff .d2h-diff-table {
+  font-family: inherit;
+  font-size: 1em;
+  line-height: 1.45;
+}
+
+.history-diff .d2h-diff-tbody {
+  border: 0;
+}
+
+// Цвета diff2html — токены темы
+.history-diff .d2h-wrapper {
+  --d2h-bg-color: var(--code-background);
+  --d2h-dim-color: var(--diff-separator-color);
+  --d2h-ins-bg-color: var(--diff-ins-color);
+  --d2h-del-bg-color: var(--diff-del-color);
+  --d2h-ins-border-color: transparent;
+  --d2h-del-border-color: transparent;
+  --d2h-change-ins-color: var(--diff-ins-change-color);
+  --d2h-change-del-color: var(--diff-del-change-color);
+  --d2h-ins-highlight-bg-color: var(--diff-ins-mark-color);
+  --d2h-del-highlight-bg-color: var(--diff-del-mark-color);
+  --d2h-info-bg-color: transparent;
+  --d2h-line-border-color: transparent;
+  --d2h-info-border-color: transparent;
+  --d2h-empty-placeholder-bg-color: transparent;
+  --d2h-empty-placeholder-border-color: transparent;
+}
+
+.history-diff td:not(.d2h-info) > .d2h-code-line,
+.history-diff td:not(.d2h-info) > .d2h-code-side-line {
+  font-family: "Droid Sans Mono", monospace, sans-serif;
+}
+
+.history-diff td.d2h-info > .d2h-code-line,
+.history-diff td.d2h-info > .d2h-code-side-line {
+  font-size: 0.8em;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+// Изменённое слово внутри строки. Основной цвет текста не проходит контраст на подложке-«маркере»
+.history-diff .d2h-code-line ins,
+.history-diff .d2h-code-side-line ins,
+.history-diff .d2h-code-line del,
+.history-diff .d2h-code-side-line del {
+  color: var(--diff-mark-text);
+  font-weight: 600;
+  border-radius: 0.2em;
+  margin-top: 0;
+  padding: 0 0.1em;
+}
+
+.history-diff .d2h-code-line del,
+.history-diff .d2h-code-side-line del {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.08em;
+}
+
+// Номера строк выключены: они из исходного текста, которого посетитель не видит. С переносом строк номера у
+// diff2html — ячейки таблицы. Ячейки должны остаться на месте (иначе собьётся соответствие колонок в
+// colgroup), поэтому их ширина схлопывается в ноль
+.history-diff .d2h-wrap-lines > .d2h-code-wrapper > .d2h-diff-table {
+  > colgroup > col:nth-child(odd) {
+    width: 0;
+  }
+
+  > .d2h-diff-tbody > tr > .d2h-code-linenumber,
+  > .d2h-diff-tbody > tr > .d2h-code-side-linenumber {
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font-size: 0;
+  }
+}

@@ -20,19 +20,41 @@
   --%>
 <%--@elvariable id="message" type="ru.org.linux.topic.Topic"--%>
 <%--@elvariable id="editHistories" type="java.util.List<ru.org.linux.edithistory.PreparedEditHistory>"--%>
-<meta name="robots" content="noindex">
+<%--@elvariable id="hasDiff" type="java.lang.Boolean"--%>
+<%-- Изменения текста в каждой записи: панель с diff и свёрнутый текст версии (doc/history-diff.md) --%>
+<%-- head.jsp выводит doctype: до него ничего, кроме директив, быть не должно — иначе страница разбирается
+     в quirks mode --%>
 <jsp:include page="/WEB-INF/jsp/head.jsp"/>
+<meta name="robots" content="noindex">
 <title>История изменений</title>
 <script type="text/javascript">
-  $script.ready("jquery", function() {
-    $script('/js/diff_match_patch.js', function () {
-      $script('/js/lor_view_diff_history.js');
-    })
+  // history-diff.js начинает рисовать, как только загрузится: ему нужен уже загруженный diff2html
+  $script('/js/diff2html.min.js?<lor:assetVersion/>', function () {
+    $script('/js/history-diff.js?<lor:assetVersion/>');
   });
 </script>
+<noscript>
+  <style>
+    /* без JavaScript diff остаётся таким, каким его прислал сервер */
+    .history-diff-source[hidden] { display: block; }
+  </style>
+</noscript>
 <jsp:include page="/WEB-INF/jsp/header.jsp"/>
 <h1>История изменений</h1>
-<div id="historyButtonBar"></div>
+<c:if test="${hasDiff}">
+<%-- Панель управления показывает history-diff.js: без JavaScript переключать нечего --%>
+<div id="historyButtonBar" class="history-toolbar" hidden>
+  <div class="history-format-group" role="radiogroup" aria-labelledby="history-format-label">
+    <span id="history-format-label">Сравнение</span>
+    <label><input type="radio" name="history-format" value="line-by-line" checked>Построчно</label>
+    <label><input type="radio" name="history-format" value="side-by-side">В две колонки</label>
+  </div>
+  <div class="history-legend">
+    <span class="history-swatch history-swatch-del">- удалено</span>
+    <span class="history-swatch history-swatch-ins">+ добавлено</span>
+  </div>
+</div>
+</c:if>
 <div class="messages">
   <c:forEach items="${editHistories}" var="editHistory">
     <p>
@@ -59,7 +81,18 @@
       <div class="msg-container">
       <div class="msg_header">
         <h2><c:out value="${editHistory.title}"/></h2>
+
+        <c:if test="${editHistory.tags != null}">
+            <l:tags list="${editHistory.tags}"/>
+        </c:if>
       </div>
+      <%-- Панель с изменениями стоит рядом с .msg_body, а не внутри неё: тема задаёт таблицам внутри .msg_body
+           рамку, а их ячейкам — поля --%>
+      <c:if test="${editHistory.diff != null}">
+        <div class="history-diff">
+          <pre class="history-diff-source" hidden><c:out value="${editHistory.diff}"/></pre>
+        </div>
+      </c:if>
       <div class="msg_body">
         <c:if test="${not empty editHistory.addedImages or not empty editHistory.addedMissingImages}">
           <c:if test="${not editHistory.original}">
@@ -103,7 +136,23 @@
           </c:forEach>
         </c:if>
 
-      ${editHistory.message}
+        <%-- Правка с diff: текст после неё виден и в diff, целиком он свёрнут и раскрывается по желанию;
+             details работает и без JavaScript. Исходная версия — текст целиком. Прочие правки текст не
+             меняли (или записаны иначе, но построчно совпадают: diff у них пуст) --%>
+        <c:choose>
+          <c:when test="${editHistory.diff != null}">
+            <details class="history-fulltext">
+              <summary>Текст после правки целиком</summary>
+              <div class="msg_text">${editHistory.message}</div>
+            </details>
+          </c:when>
+          <c:when test="${editHistory.original}">
+            ${editHistory.message}
+          </c:when>
+          <c:otherwise>
+            <p class="history-note">Текст не менялся.</p>
+          </c:otherwise>
+        </c:choose>
 
       <c:if test="${editHistory.poll != null}">
         <lor:poll-form poll="${editHistory.poll}" enabled="false"/>
@@ -112,9 +161,6 @@
       <div class="msg_footer">
         <c:if test="${(editHistory.linktext != null) || (editHistory.url != null)}">
           <p>&gt;&gt;&gt; <a href="${editHistory.url==null ? '#' : fn:escapeXml(editHistory.url)}"><c:out value="${editHistory.linktext==null ? '(текст ссылки не изменен)' : editHistory.linktext}"/></a>
-        </c:if>
-        <c:if test="${editHistory.tags != null}">
-            <l:tags list="${editHistory.tags}"/>
         </c:if>
         <c:if test="${editHistory.minor != null}">
             <em>Мини-новость: ${editHistory.minor}</em>

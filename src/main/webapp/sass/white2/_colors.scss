@@ -53,6 +53,19 @@ $unread_marker_color: #00A;
   --tracker-tag-color: #{$tracker_tag_color};
   --unread-marker-color: #{$unread_marker_color};
   --code-background: #{$code_background};
+  /* история правок: панель с изменениями текста как блок кода темы (_history.scss). Цвет текста — не
+     --text-color: в этой теме тот занят трекером */
+  --diff-panel-text: #000;
+  --diff-panel-border: 0;
+  --diff-mark-text: #000;
+  --diff-dim-color: #50585c;
+  --diff-separator-color: #50585c;
+  --diff-ins-color: rgba(115, 210, 25, 0.24);
+  --diff-ins-change-color: rgba(115, 210, 25, 0.14);
+  --diff-del-color: rgba(204, 0, 0, 0.14);
+  --diff-del-change-color: rgba(204, 0, 0, 0.08);
+  --diff-ins-mark-color: rgba(115, 210, 25, 0.34);
+  --diff-del-mark-color: rgba(204, 0, 0, 0.38);
   --button-selected-text-color: white;
 }
 

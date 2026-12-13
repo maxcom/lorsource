@@ -34,6 +34,20 @@
     --tracker-tag-color: var(--table-border-color);
     --code-background: var(--main-background);
 
+    /* история правок: панель с изменениями текста выглядит как блок кода (_history.scss). Оттенки подобраны
+       под --code-background: текст проходит контраст 4.5:1 на каждом из них */
+    --diff-panel-text: var(--text-color);
+    --diff-panel-border: 1px dashed #777;
+    --diff-mark-text: var(--site-title-color);
+    --diff-dim-color: #a8ada4;
+    --diff-separator-color: #a8ada4;
+    --diff-ins-color: rgba(138, 226, 52, 0.16);
+    --diff-ins-change-color: rgba(138, 226, 52, 0.1);
+    --diff-del-color: rgba(239, 82, 82, 0.2);
+    --diff-del-change-color: rgba(239, 82, 82, 0.12);
+    --diff-ins-mark-color: rgba(138, 226, 52, 0.26);
+    --diff-del-mark-color: rgba(239, 82, 82, 0.34);
+
     --tag-color: #fcaf3e;
     --main-menu-color: #e9b96e;
     --signature-user-color: #8ae234;
@@ -103,6 +117,17 @@
     --table-background-color: var(--main-background);
     --tracker-tag-color: var(--table-border-color);
     --code-background: var(--main-background);
+    --diff-panel-text: var(--text-color);
+    --diff-panel-border: 1px dashed #777;
+    --diff-mark-text: var(--site-title-color);
+    --diff-dim-color: #50585c;
+    --diff-separator-color: #50585c;
+    --diff-ins-color: rgba(115, 210, 25, 0.24);
+    --diff-ins-change-color: rgba(115, 210, 25, 0.14);
+    --diff-del-color: rgba(204, 0, 0, 0.14);
+    --diff-del-change-color: rgba(204, 0, 0, 0.09);
+    --diff-ins-mark-color: rgba(115, 210, 25, 0.32);
+    --diff-del-mark-color: rgba(204, 0, 0, 0.38);
     --tag-color: #ce5c00;
     --main-menu-color: #8f5902;
     --signature-user-color: #4e9a06;

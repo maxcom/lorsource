@@ -196,6 +196,14 @@ All users in the test database have password `passwd`, except `anonymous` (empty
   deletion of the edit form; styles live in `sass/_form.scss`. Loading order, the inline comment form (autoscroll,
   on-screen keyboard) and the image deletion are described in `doc/markup-editor.md` — read it before changing these
   files.
+- The edit-history page (`history.jsp`) shows what an edit changed in the text with diff2html: the server computes a
+  unified diff of the source text (`ru.org.linux.edithistory.TextDiff`, java-diff-utils) and `js/history-diff.js`
+  renders it; styles are in `sass/_history.scss`, colours are the `--diff-*` tokens of each theme. The diff2html core
+  comes from its WebJar (`js/diff2html.min.js`, its CSS is in `combined.css`); a release that is not on webjars.org
+  yet has to be published there first. Two columns are offered only from `respond-to(desktops)`. The CSP forbids
+  `new Function`, so diff2html gets no custom templates; nothing may precede `<jsp:include page="head.jsp"/>` in
+  `history.jsp` (it prints the doctype; a tag before it puts the page in quirks mode). Details are in
+  `doc/history-diff.md`.
 
 ### Ops Scripts (production)
 
@@ -245,10 +253,13 @@ All users in the test database have password `passwd`, except `anonymous` (empty
   user leaves the session unauthorized
 - Integration tests require the database; OpenSearch tests use Testcontainers (Docker required)
 - JS (`src/test/js`): `node:test` + `node:assert/strict`, no dependencies; cover `markup-editor.js`, `add-form.js`
-  (loading order, inline form, image deletion) and the websocket reconnect of `realtime.js`. Editor tests go through
+  (loading order, inline form, image deletion), the websocket reconnect of `realtime.js` and the edit-history diff
+  (`history-diff.js`). Editor tests go through
   the public API (`MarkupEditor`) with a fake textarea (`fake-textarea.js`); there is no DOM in Node, so the tests of
   `add-form.js` run it inside a function with stubbed `window`/`$script`/`$` and read the JSPs as text. The reconnect
-  tests of `realtime.js` run it the same way with a fake `WebSocket` and `document` and `t.mock.timers`. Helpers must
+  tests of `realtime.js` run it the same way with a fake `WebSocket` and `document` and `t.mock.timers`. The tests of
+  `history-diff.js` additionally run the real diff2html bundle from `target/` (needs a build) in a `vm` context that
+  forbids eval, as the CSP of the site does. Helpers must
   not be named `*.test.js`, the Maven run picks up only that pattern
 
 ### Form Binding & Client Errors
@@ -289,7 +300,7 @@ src/
 │   ├── js/                         # JS tests (node:test)
 │   └── resources/                  # test configs (common.xml, database*.xml), config-test.properties, log4j2-test.xml
 sql/                                # liquibase (main.xml, updates/); demo.db and make-demo-db.sh that builds it
-doc/                                # docs: data retention rules, demo.db rules, markup editor and inline comment form
+doc/                                # docs: data retention rules, demo.db rules, markup editor and inline comment form, edit-history diff
 .devcontainer/                      # Docker Compose dev environment + init-db.sh
 deploy/                             # production configs: Tomcat, systemd unit, nginx
 ```
@@ -303,5 +314,5 @@ deploy/                             # production configs: Tomcat, systemd unit, 
 
 Update this file if the changes you have done are worth updating here. The intent of this file is to give you a rough
 idea of the project, from where you can explore further, if needed. Implementation details do not belong here: the
-markup editor, the inline comment form and the image deletion of the edit form are described in `doc/markup-editor.md`
-— update that document instead.
+markup editor, the inline comment form and the image deletion of the edit form are described in `doc/markup-editor.md`,
+the diff on the edit-history page in `doc/history-diff.md` — update those documents instead.

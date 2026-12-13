@@ -81,6 +81,18 @@ $unread_marker_color: #729fcf;
   --tracker-tag-color: #{$tracker_tag_color};
   --unread-marker-color: #{$unread_marker_color};
   --code-background: #{$code_background};
+  /* история правок: панель с изменениями текста как блок кода темы (_history.scss) */
+  --diff-panel-text: #{$text_color};
+  --diff-panel-border: 1px dashed #777;
+  --diff-mark-text: #{$text_color};
+  --diff-dim-color: #50585c;
+  --diff-separator-color: #50585c;
+  --diff-ins-color: rgba(115, 210, 25, 0.26);
+  --diff-ins-change-color: rgba(115, 210, 25, 0.15);
+  --diff-del-color: rgba(204, 0, 0, 0.16);
+  --diff-del-change-color: rgba(204, 0, 0, 0.1);
+  --diff-ins-mark-color: rgba(115, 210, 25, 0.36);
+  --diff-del-mark-color: rgba(204, 0, 0, 0.42);
   --button-selected-background: #{$button_selected_background};
   --button-border-color: #{$button_border_color};
   --button-selected-text-color: #{$button_selected_text_color};
