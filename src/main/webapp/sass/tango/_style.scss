@@ -268,7 +268,7 @@ p {
 div.code {
   background-color: var(--main-background);
   border-radius: 3px;
-  border: 1px solid #777;
+  border: 1px dashed #777;
   overflow: auto;
   // отступ — поле блока, а не margin у pre: иначе полоса прокрутки не доходит до рамки блока
   padding: 0.5em;
