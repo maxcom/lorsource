@@ -17,7 +17,8 @@
  *
  * Diff считает сервер (ru.org.linux.edithistory.TextDiff) и вкладывает в pre.history-diff-source каждой записи;
  * здесь он превращается в таблицу diff2html. Библиотека грузится раньше этого файла и доступна как Diff2Html.
- * Без JavaScript остаются свёрнутые тексты версий и сырой diff. Как страница устроена — в doc/history-diff.md */
+ * Без JavaScript остаются свёрнутые тексты версий и сырой diff. Отметки в заголовке и тегах записи, легенду
+ * и переключатель формата рисует сервер — как страница устроена, в doc/history-diff.md */
 (function (window) {
   'use strict';
 
@@ -96,8 +97,10 @@
   }
 
   function init(doc, diff2html, desktop) {
-    const toolbar = doc.getElementById('historyButtonBar');
-    if (!toolbar) return; // правки текст не меняли — панели управления на странице нет
+    // Переключатель формата скрыт, пока скрипт не покажет его: без JavaScript переключать нечего. Он есть, только
+    // если на странице есть панели с diff
+    const formatGroup = doc.getElementById('historyButtonBar');
+    if (!formatGroup) return;
 
     const panels = doc.querySelectorAll('.history-diff');
     const formatInputs = 'input[name="history-format"]';
@@ -105,7 +108,7 @@
     // Отмеченный переключатель, а не константа: страницу из кэша истории браузер возвращает с выбором
     // посетителя
     function selectedFormat() {
-      const checked = toolbar.querySelector(formatInputs + ':checked');
+      const checked = formatGroup.querySelector(formatInputs + ':checked');
       return checked ? checked.value : 'line-by-line';
     }
 
@@ -122,14 +125,14 @@
       });
     }
 
-    toolbar.addEventListener('change', (event) => {
+    formatGroup.addEventListener('change', (event) => {
       if (event.target.matches(formatInputs)) {
         renderAll();
       }
     });
 
     renderAll();
-    toolbar.hidden = false;
+    formatGroup.hidden = false;
 
     // Последним: браузер без addEventListener у MediaQueryList (Safari 13 и старше) перерисует панели
     // только после перезагрузки страницы, но нарисует их

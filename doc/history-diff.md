@@ -1,26 +1,29 @@
-# Edit history: changes in the text (diff2html)
+# Edit history: changes in the text (diff2html), in the title and in the tags
 
 How the edit-history page (`WEB-INF/jsp/history.jsp`, the `…/history` URLs of a topic and of a comment) shows what
-an edit changed in the text. `AGENTS.md` keeps only a summary of this; the details live here.
+an edit changed. `AGENTS.md` keeps only a summary of this; the details live here.
 
 Until 2026 the page diffed the *rendered HTML* of two versions in the browser (`diff_match_patch`, tags collapsed to
 single characters, `<span>`s spliced across tags) and re-escaped the text on the way back, which broke on complex
 markup: invalid HTML that the browser rebuilt, and visible `&amp;`/`&lt;`. Now the diff is of the **source text** and
-is computed on the server.
+is computed on the server. The title lost its highlight with the old script; it is back, together with the tags, as
+marks the server puts into the title and the tags themselves.
 
 ## Files
 
 | File | Role |
 |------|------|
 | `src/main/scala/ru/org/linux/edithistory/TextDiff.scala` | Unified diff of two texts (java-diff-utils), 3 lines of context |
-| `src/main/scala/ru/org/linux/edithistory/PreparedEditHistory.scala` | The `diff` field of one record of the history |
-| `src/main/scala/ru/org/linux/edithistory/EditHistoryService.scala` | Fills `diff` for the edits that changed the text |
-| `src/main/webapp/WEB-INF/jsp/history.jsp` | The page: toolbar, the diff of each record, the collapsed full text |
-| `src/main/webapp/js/history-diff.js` | Global `HistoryDiff`: renders each diff with diff2html, connects the toolbar |
-| `src/main/webapp/sass/_history.scss` | Styles of the toolbar, the diff panel and the collapsed text |
+| `src/main/scala/ru/org/linux/edithistory/InlineDiff.scala` | Word-level diff of two titles as `<del>`/`<ins>` (java-diff-utils) |
+| `src/main/scala/ru/org/linux/edithistory/PreparedEditHistory.scala` | One record of the history: `diff` of the text, `titleDiff`, `addedTags`, `removedTags` |
+| `src/main/scala/ru/org/linux/edithistory/EditHistoryService.scala` | Fills them for the edits that changed the text, the title or the tags |
+| `src/main/webapp/WEB-INF/jsp/history.jsp` | The page: legend, format switch, the diff of each record, the marks in its title and tags, the collapsed full text |
+| `src/main/scala/ru/org/linux/site/tags/TagsTag.scala`, `WEB-INF/lor.tld` | The tags of a record; the `added` and `removed` attributes mark the tags an edit changed |
+| `src/main/webapp/js/history-diff.js` | Global `HistoryDiff`: renders each diff with diff2html, connects the format switch |
+| `src/main/webapp/sass/_history.scss` | Styles of the legend, the format switch, the diff panel, the marks and the collapsed text |
 | `src/main/webapp/sass/<theme>/_colors.scss` | The `--diff-*` colour tokens of each theme |
 | `pom.xml` | `java-diff-utils`, the `diff2html` WebJar, `combined.css` of the themes, the minified script |
-| `src/test/scala/ru/org/linux/edithistory/TextDiffTest.scala`, `EditHistoryServiceTest.scala`, `EditHistoryWebTest.scala` | Server side and the page as served |
+| `src/test/scala/ru/org/linux/edithistory/TextDiffTest.scala`, `InlineDiffTest.scala`, `EditHistoryServiceTest.scala`, `EditHistoryWebTest.scala` | Server side and the page as served |
 | `src/test/js/history-diff.test.js` | The script, the page markup and the real bundle |
 | `src/test/js/history-diff-colors.test.js` | Contrast of the palette in every theme |
 
@@ -32,22 +35,29 @@ The records go from the current version to the original one. For each edit:
   before the edit → after it. Unchanged ranges are collapsed behind «Неизменённые строки пропущены». Changed words
   inside a changed line are marked. The text after the edit, rendered, is collapsed under
   «Текст после правки целиком».
+- **The edit changed the title**: the new title with the changed words marked in their places — the removed ones
+  struck through in red (`<del>`), the added ones underlined in green (`<ins>`):
+  `Вышел Linux <del>6.12</del> <ins>6.13</ins>`.
+- **The edit changed the tags**: the tags after the edit, the added ones marked the same way and the removed ones
+  struck through at their place in alphabetical order. Marked tags are not links.
 - **The edit left the text alone** (title, tags, link, images, poll): «Текст не менялся.». The same for an edit whose
   old text differs only in line endings: it is stored with `oldmessage`, but line by line the texts are equal and the
   diff is empty.
-- **The original version**: its text is shown in full, as before.
+- **The original version**: its text and title are shown in full, as before.
 
-The toolbar above the records exists only when at least one edit changed the text:
+The toolbar above the records exists when at least one edit left marks — in the text, in the title or in the tags:
 
-- the format: «Построчно» / «В две колонки» — **offered only from `respond-to(desktops)`** (70em); below that width
-  the control is not rendered at all and the panels are always line-by-line, whatever was selected on a wider
-  screen (`DesktopMedia` in `history-diff.js` is the same media query — a test checks that the two match);
-- the legend: «- удалено», «+ добавлено».
+- the legend: «- удалено», «+ добавлено». It explains marks drawn by the server, so it does not wait for JavaScript;
+- the format: «Построчно» / «В две колонки» — only when there is a text panel. `history-diff.js` shows it; **offered
+  only from `respond-to(desktops)`** (70em). Below that width the control is not rendered at all and the panels are
+  always line-by-line, whatever was selected on a wider screen (`DesktopMedia` in `history-diff.js` is the same media
+  query — a test checks that the two match).
 
 Line numbers are not shown: they count the lines of the source text, which the reader never sees.
 
-Without JavaScript the toolbar stays hidden, each record shows the raw unified diff in a `<pre>`, and
-«Текст после правки целиком» still opens (`<details>`).
+Without JavaScript the format switch stays hidden, each record shows the raw unified diff in a `<pre>`,
+«Текст после правки целиком» still opens (`<details>`). The legend and the marks in the titles and tags are in the
+HTML itself and are shown as they are.
 
 ## Server side
 
@@ -56,6 +66,42 @@ in the header. The name must be unique on the page and without an extension: dif
 from it and guesses the highlighting language from the extension. Line endings alone (`\n` vs `\r\n`, a trailing
 newline) are not a difference: the result is empty, and the service stores `null` — the page shows such an edit as
 one that left the text alone.
+
+## Title and tags
+
+Both versions of a field are known exactly for the edits that changed it: `edit_info.oldtitle` and `edit_info.oldtags`
+hold the values **before** the edit, and the fold in `EditHistoryService`, which walks from the current version
+backwards, holds the values **after** it. An edit that left the title and the tags alone stores neither, so its record
+has none: `titleDiff`, `tags`, `addedTags` and `removedTags` are `null`.
+
+**The title.** `InlineDiff.html(oldTitle, title)` compares the two titles word by word and returns HTML with `<del>`
+and `<ins>`, or `None` when nothing is marked.
+
+- A word is a run of letters and digits with the punctuation inside it (`6.12`, `x86_64`, `what's`); every other sign
+  is a word of its own, so replacing a quote or a bracket does not swallow the word next to it.
+- Only words take part in the comparison, spaces do not. With spaces in it java-diff-utils aligns the changes by the
+  first matching space: `Foo: bar` → `Foo - baz` came out as `<del>:bar</del>`. Without them a change of spaces alone
+  (two instead of one, a non-breaking one) is no change at all.
+- The spaces come from the new title. The spaces of the old one next to a deleted word are dropped, but keep the words
+  apart; without `del` the result reads as the new title, without `ins` — as the old one.
+- Words replaced one by one — as many whitespace-separated chunks on both sides — stand in pairs,
+  `<del>:</del> <ins>-</ins> <del>bar</del> <ins>baz</ins>`; otherwise one phrase is deleted and another inserted.
+- The titles are compared as the page shows them (`StringUtil.makeTitle`). A blank title of a comment is empty, not
+  «Без заглавия»: an edit that added a title to a comment shows just `<ins>…</ins>`.
+- `getDeltas()` of java-diff-utils returns the changes out of order; `InlineDiff` sorts them.
+
+The text of both titles is escaped in `InlineDiff`, the only tags are `del` and `ins`. `PreparedEditHistory.getTitleHtml`
+returns the marked title, or the escaped plain one when there are no marks, and `history.jsp` prints it with
+`escapeXml="false"`.
+
+**The tags** are a set ordered by name, so a change is an addition and a removal: `addedTags` and `removedTags` hold
+the names, `tags` holds the tags after the edit with the removed ones put at their place by alphabet (`TagRef`
+without a URL). Names are compared case-insensitively — older rows of `edit_info` may hold a tag in upper case.
+`l:tags` gets the sets as its `added` and `removed` attributes (`lor.tld`) and draws those tags as `<ins class=tag>`
+and `<del class=tag>`, without links: `ins` and `del` must not contain interactive content.
+
+`hasInlineDiff` of a record tells that it has marks in the title or in the tags; the controller puts `hasDiff` (any
+marks on the page: the legend) and `hasTextDiff` (a text panel: the format switch) into the model.
 
 ## What the page relies on in diff2html
 
@@ -87,6 +133,13 @@ one that left the text alone.
   and `colgroup` no longer match), so their width is collapsed to zero instead.
 - The script starts drawing as soon as it has loaded: `history.jsp` loads `diff2html.min.js` first and
   `history-diff.js` from its callback. Both files are in `AssetVersion.Files`.
+- **The marks in the title and in the tags need an `id` in their selector.** tango, waltz and zomg_ponies colour
+  everything inside `h2` with `--text-color` (`#bd h2 *`); that colour does not pass the contrast on the background of
+  a mark, and neither does the colour of a tag. `#bd .history-header …` in `_history.scss` sets its own colour and
+  wins. The header of a record carries the `history-header` class for it.
+- **The legend must not depend on JavaScript**: the marks it explains are drawn by the server. Only the format switch
+  (`#historyButtonBar`) is `hidden` until `history-diff.js` shows it. Its `display: flex` for desktops would override
+  the `hidden` attribute, hence the explicit `&[hidden] { display: none }`.
 
 ## Colours
 
@@ -101,7 +154,8 @@ of a theme lives in its `_colors.scss` alone:
 | `--diff-mark-text` | Changed words inside a line (`ins`, `del`) |
 | `--diff-ins-color`, `--diff-del-color` | Background of an added / removed line |
 | `--diff-ins-change-color`, `--diff-del-change-color` | Background of a line where only some words changed |
-| `--diff-ins-mark-color`, `--diff-del-mark-color` | Background of a changed word, on top of the previous one |
+| `--diff-ins-mark-color`, `--diff-del-mark-color` | Background of a changed word, on top of the previous one; also of a mark in the title and in the tags |
+| `--diff-inline-text` | Text of the marks in the title and in the tags, on the background of the record. Falls back to `--diff-mark-text`; only zomg_ponies sets it — its panel is dark and its page is light |
 | `--diff-separator-color` | «Неизменённые строки пропущены» |
 | `--diff-dim-color` | «Текст не менялся.», on the background of the message |
 
@@ -111,8 +165,10 @@ hack for the tracker).
 
 `history-diff-colors.test.js` reads the tokens of all six theme modes (tango dark and light, black, waltz, white2,
 zomg_ponies) and checks that the text, the changed words and the separator label reach a contrast of 4.5:1 (WCAG AA)
-on every background they are drawn on. When the test fails after a change, pick other values for the tokens of that
-theme — the margins are small in the dark themes (about 4.6:1 for the text of tango dark).
+on every background they are drawn on, and that the text of the marks in the title and in the tags reaches it on their
+backgrounds over the background of the record (`--article-background`, `--nav-background` in white2). When the test
+fails after a change, pick other values for the tokens of that theme — the margins are small in the dark themes (about
+4.6:1 for the text of tango dark).
 
 ## Version bump of diff2html
 

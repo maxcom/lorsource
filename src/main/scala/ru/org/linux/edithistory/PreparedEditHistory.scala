@@ -14,16 +14,19 @@
  */
 package ru.org.linux.edithistory
 
+import java.util
+import java.util.Date
+
+import scala.beans.{BeanProperty, BooleanBeanProperty}
+
+import org.jspecify.annotations.Nullable
+
 import ru.org.linux.gallery.Image
 import ru.org.linux.poll.Poll
 import ru.org.linux.tag.TagRef
 import ru.org.linux.topic.PreparedImage
 import ru.org.linux.user.User
-
-import java.util
-import java.util.Date
-import org.jspecify.annotations.Nullable
-import scala.beans.{BeanProperty, BooleanBeanProperty}
+import ru.org.linux.util.StringUtil
 
 case class PreparedEditHistory(
     @BooleanBeanProperty
@@ -70,4 +73,31 @@ case class PreparedEditHistory(
       * меняла
       */
     @Nullable @BeanProperty
-    diff: String)
+    diff: String,
+    /** Заголовок после правки целиком; изменившиеся слова — в `<del>` (удалённые) и `<ins>` (добавленные),
+      * ([[InlineDiff]]); null, если правка заголовок не меняла либо различий не видно — например, изменились только
+      * пробелы
+      */
+    @Nullable @BeanProperty
+    titleDiff: String,
+    /** Имена тегов, добавленных правкой; null, если правка теги не меняла. Сами теги стоят в `tags` */
+    @Nullable @BeanProperty
+    addedTags: util.Set[String],
+    /** Имена тегов, удалённых правкой; null, если правка теги не меняла. Они тоже стоят в `tags` — на своём месте среди
+      * остальных
+      */
+    @Nullable @BeanProperty
+    removedTags: util.Set[String]):
+  /** Отметки `<del>`/`<ins>` у заголовка или тегов записи; панель с diff текста — отдельное поле. Правка тегов,
+    * не изменившая ни одного (записаны иначе, но те же), отметок не даёт
+    */
+  def hasInlineDiff: Boolean =
+    titleDiff != null || addedTags != null && (!addedTags.isEmpty || !removedTags.isEmpty)
+
+  /** Заголовок для страницы: с отметками, если правка его меняла, иначе экранированный текст; без заголовка — null */
+  def getTitleHtml: String =
+    if titleDiff != null then
+      titleDiff
+    else
+      Option(title).map(StringUtil.escapeHtml).orNull
+end PreparedEditHistory

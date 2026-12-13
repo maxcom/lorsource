@@ -57,5 +57,19 @@
             <type>java.lang.Boolean</type>
             <rtexprvalue>true</rtexprvalue>
         </attribute>
+        <attribute>
+            <description>Names of the tags an edit added: they are shown as ins without a link</description>
+            <name>added</name>
+            <required>false</required>
+            <type>java.util.Set</type>
+            <rtexprvalue>true</rtexprvalue>
+        </attribute>
+        <attribute>
+            <description>Names of the tags an edit removed: they are shown as del without a link</description>
+            <name>removed</name>
+            <required>false</required>
+            <type>java.util.Set</type>
+            <rtexprvalue>true</rtexprvalue>
+        </attribute>
     </tag>
 </taglib>

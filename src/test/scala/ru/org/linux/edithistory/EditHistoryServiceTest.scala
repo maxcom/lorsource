@@ -14,8 +14,13 @@
  */
 package ru.org.linux.edithistory
 
+import java.sql.Timestamp
+
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.mockito.Mockito
+
 import ru.org.linux.comment.Comment
 import ru.org.linux.gallery.{Image, ImageDao, ImageService}
 import ru.org.linux.markup.{MarkupType, MessageTextService}
@@ -27,14 +32,12 @@ import ru.org.linux.topic.{PreparedImage, Topic, TopicTagService}
 import ru.org.linux.user.UserService
 import ru.org.linux.util.image.ImageInfo
 
-import java.sql.Timestamp
-
 /** Юнит-тесты для routing'а изображений в истории редактирования ([[EditHistoryService]]).
   *
   * Проверяет, что legacy-правки основного изображения (колонка `edit_info.oldimage`) маршрутизируются в
   * `addedMainImage`/`removedMainImage` (а не в обычные `addedImages`/`removedImages`), и что при отсутствии файла
-  * попадают в `*MainMissingImage` плейсхолдеры; и что правка, менявшая текст, несёт unified diff текста ([[TextDiff]]),
-  * а прочие правки — нет.
+  * попадают в `*MainMissingImage` плейсхолдеры; что правка, менявшая текст, несёт unified diff текста ([[TextDiff]]), а
+  * прочие правки — нет; и что правка заголовка либо тегов несёт отметки `<del>`/`<ins>` в них ([[InlineDiff]]).
   */
 class EditHistoryServiceTest extends FunSuite:
   private val topicTagService = Mockito.mock(classOf[TopicTagService])
@@ -289,3 +292,135 @@ class EditHistoryServiceTest extends FunSuite:
     Mockito.when(editHistoryDao.getEditInfo(106, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
 
     assertEquals(service.prepareEditInfo(t).head.diff, null)
+
+  // stubCommon даёт текущему заголовку значение "test", текущим тегам — пусто
+  test("titleEditCarriesMarkedTitle"):
+    val t = topic(107)
+    stubCommon(t, Seq.empty)
+
+    val dto = EditHistoryRecord(
+      id = 8,
+      msgid = 107,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldtitle = Some("old title"))
+
+    Mockito.when(editHistoryDao.getEditInfo(107, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val edit = service.prepareEditInfo(t).head
+
+    assertEquals(edit.title, "test")
+    // два слова против одного — удаляется вся фраза, пары не получается
+    assertEquals(edit.titleDiff, "<del>old title</del> <ins>test</ins>")
+    assertEquals(edit.getTitleHtml, "<del>old title</del> <ins>test</ins>")
+    assert(edit.hasInlineDiff)
+    // текст и теги правка не меняла
+    assertEquals(edit.diff, null)
+    assertEquals(edit.tags, null)
+    assertEquals(edit.addedTags, null)
+    assertEquals(edit.removedTags, null)
+
+  test("titleEditThatChangedOnlySpacesIsNotMarked"):
+    val t = topic(108)
+    stubCommon(t, Seq.empty)
+
+    // заголовки в БД различаются — правка записана, — но типографированные совпадают
+    val dto = EditHistoryRecord(
+      id = 9,
+      msgid = 108,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldtitle = Some(" test "))
+
+    Mockito.when(editHistoryDao.getEditInfo(108, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val edit = service.prepareEditInfo(t).head
+
+    assertEquals(edit.titleDiff, null)
+    assertEquals(edit.getTitleHtml, "test")
+    assert(!edit.hasInlineDiff)
+
+  test("titleWithoutMarksIsEscaped"):
+    val t = topic(109).copy(rawTitle = """a <b> & "c"""")
+    stubCommon(t, Seq.empty)
+
+    val dto = EditHistoryRecord(
+      id = 10,
+      msgid = 109,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldmessage = Some("old text"))
+
+    Mockito.when(editHistoryDao.getEditInfo(109, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val original = service.prepareEditInfo(t).last
+
+    assertEquals(original.titleDiff, null)
+    // заголовок показывается типографированным: кавычки расставил makeTitle
+    assertEquals(original.getTitleHtml, "a &lt;b&gt; &amp; «c»")
+
+  test("tagsEditCarriesAddedAndRemovedTags"):
+    val t = topic(110)
+    stubCommon(t, Seq.empty)
+    Mockito.when(topicTagService.getTagRefs(t)).thenReturn(Seq(TagRef("foo", None), TagRef("kernel", None)))
+
+    val dto = EditHistoryRecord(
+      id = 11,
+      msgid = 110,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldtags = Some(Seq("bar", "foo")))
+
+    Mockito.when(editHistoryDao.getEditInfo(110, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val edit = service.prepareEditInfo(t).head
+
+    // удалённый тег стоит на своём месте по алфавиту
+    assertEquals(edit.tags.asScala.map(_.name).toList, List("bar", "foo", "kernel"))
+    assertEquals(edit.addedTags.asScala.toSet, Set("kernel"))
+    assertEquals(edit.removedTags.asScala.toSet, Set("bar"))
+    assertEquals(edit.titleDiff, null)
+    assert(edit.hasInlineDiff)
+
+  test("tagsEditThatChangedNothingMarksNothing"):
+    val t = topic(111)
+    stubCommon(t, Seq.empty)
+    Mockito.when(topicTagService.getTagRefs(t)).thenReturn(Seq(TagRef("foo", None)))
+
+    // тег, записанный раньше с прописной буквы, — тот же тег
+    val dto = EditHistoryRecord(
+      id = 12,
+      msgid = 111,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.TOPIC,
+      oldtags = Some(Seq("FOO")))
+
+    Mockito.when(editHistoryDao.getEditInfo(111, EditHistoryObjectTypeEnum.TOPIC)).thenReturn(Seq(dto))
+
+    val edit = service.prepareEditInfo(t).head
+
+    assertEquals(edit.tags.asScala.map(_.name).toList, List("foo"))
+    assertEquals(edit.addedTags.asScala.toSet, Set.empty)
+    assertEquals(edit.removedTags.asScala.toSet, Set.empty)
+    assert(!edit.hasInlineDiff, "отмечать нечего — легенда не нужна")
+
+  test("commentTitleEditCarriesMarkedTitle"):
+    val comment = Comment.buildNew(None, 500, 503, 1, "").copy(title = "New title")
+    Mockito.when(msgbaseDao.getMessageText(503)).thenReturn(MessageText("text", MarkupType.Markdown))
+
+    // заголовка у комментария не было: правка его добавила
+    val dto = EditHistoryRecord(
+      id = 13,
+      msgid = 503,
+      editor = 2,
+      objectType = EditHistoryObjectTypeEnum.COMMENT,
+      oldtitle = Some(""))
+
+    Mockito.when(editHistoryDao.getEditInfo(503, EditHistoryObjectTypeEnum.COMMENT)).thenReturn(Seq(dto))
+
+    val history = service.prepareEditInfo(comment)
+
+    assertEquals(history.map(_.titleDiff), Seq("<ins>New title</ins>", null))
+    assertEquals(history.map(_.getTitleHtml), Seq("<ins>New title</ins>", null))
+    assertEquals(history.map(_.tags), Seq(null, null))
+end EditHistoryServiceTest

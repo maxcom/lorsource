@@ -196,14 +196,15 @@ All users in the test database have password `passwd`, except `anonymous` (empty
   deletion of the edit form; styles live in `sass/_form.scss`. Loading order, the inline comment form (autoscroll,
   on-screen keyboard) and the image deletion are described in `doc/markup-editor.md` — read it before changing these
   files.
-- The edit-history page (`history.jsp`) shows what an edit changed in the text with diff2html: the server computes a
-  unified diff of the source text (`ru.org.linux.edithistory.TextDiff`, java-diff-utils) and `js/history-diff.js`
-  renders it; styles are in `sass/_history.scss`, colours are the `--diff-*` tokens of each theme. The diff2html core
-  comes from its WebJar (`js/diff2html.min.js`, its CSS is in `combined.css`); a release that is not on webjars.org
-  yet has to be published there first. Two columns are offered only from `respond-to(desktops)`. The CSP forbids
-  `new Function`, so diff2html gets no custom templates; nothing may precede `<jsp:include page="head.jsp"/>` in
-  `history.jsp` (it prints the doctype; a tag before it puts the page in quirks mode). Details are in
-  `doc/history-diff.md`.
+- The edit-history page (`history.jsp`) shows what an edit changed with marks the server computes: the text — a
+  unified diff of the source text (`ru.org.linux.edithistory.TextDiff`, java-diff-utils) that `js/history-diff.js`
+  renders with diff2html; the title and the tags — `<ins>`/`<del>` inside them (`ru.org.linux.edithistory.InlineDiff`,
+  `TagsTag`), no JavaScript needed. Styles are in `sass/_history.scss`, colours are the `--diff-*` tokens of each theme.
+  The diff2html core comes from its WebJar (`js/diff2html.min.js`, its CSS is in `combined.css`); a release that is not
+  on webjars.org yet has to be published there first. Two columns are offered only from `respond-to(desktops)`. The
+  CSP forbids `new Function`, so diff2html gets no custom templates; nothing may precede
+  `<jsp:include page="head.jsp"/>` in `history.jsp` (it prints the doctype; a tag before it puts the page in quirks
+  mode). Details are in `doc/history-diff.md`.
 
 ### Ops Scripts (production)
 

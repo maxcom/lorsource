@@ -14,9 +14,12 @@
  */
 package ru.org.linux.edithistory
 
+import scala.jdk.CollectionConverters.SeqHasAsJava
+
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{PathVariable, RequestMapping}
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.auth.AccessViolationException
 import ru.org.linux.auth.AuthUtil.MaybeAuthorizedCtx
 import ru.org.linux.comment.CommentReadService
@@ -25,8 +28,6 @@ import ru.org.linux.rights.EditTopicChecker
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.topic.*
 import ru.org.linux.user.UserService
-
-import scala.jdk.CollectionConverters.SeqHasAsJava
 
 @Controller
 class EditHistoryController(
@@ -60,12 +61,14 @@ class EditHistoryController(
         throw new AccessViolationException("Forbidden")
 
       val editHistories = editHistoryService.prepareEditInfo(topic)
+      val hasTextDiff = editHistories.exists(_.diff != null)
 
       val modelAndView = new ModelAndView("history")
 
       modelAndView.getModel.put("message", topic)
       modelAndView.getModel.put("editHistories", editHistories.asJava)
-      modelAndView.getModel.put("hasDiff", editHistories.exists(_.diff != null))
+      modelAndView.getModel.put("hasDiff", hasTextDiff || editHistories.exists(_.hasInlineDiff))
+      modelAndView.getModel.put("hasTextDiff", hasTextDiff)
       modelAndView.getModel.put("canRestore", EditTopicChecker.checkContentEdit(preparedMessage).permitted)
 
       modelAndView
@@ -100,13 +103,16 @@ class EditHistoryController(
         throw new AccessViolationException("Forbidden")
 
       val editHistories = editHistoryService.prepareEditInfo(comment)
+      val hasTextDiff = editHistories.exists(_.diff != null)
 
       val modelAndView = new ModelAndView("history")
 
       modelAndView.getModel.put("message", topic)
       modelAndView.getModel.put("editHistories", editHistories.asJava)
-      modelAndView.getModel.put("hasDiff", editHistories.exists(_.diff != null))
+      modelAndView.getModel.put("hasDiff", hasTextDiff || editHistories.exists(_.hasInlineDiff))
+      modelAndView.getModel.put("hasTextDiff", hasTextDiff)
       modelAndView.getModel.put("canRestore", false)
 
       modelAndView
     }
+end EditHistoryController

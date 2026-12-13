@@ -14,17 +14,19 @@
  */
 package ru.org.linux.edithistory
 
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import ru.org.linux.csrf.CSRFProtectionService
-import ru.org.linux.group.Group
-import ru.org.linux.section.Section
-import ru.org.linux.test.WebHelper
+import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
 
-import scala.jdk.CollectionConverters.*
+import ru.org.linux.csrf.CSRFProtectionService
+import ru.org.linux.group.Group
+import ru.org.linux.section.Section
+import ru.org.linux.test.{DemoDb, WebHelper}
 
 object EditHistoryWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -61,6 +63,7 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
     val editDoc = Jsoup.parse(editResponse.body.merge, MainUrl.toString())
 
     assert(editDoc.select(".error").text().isEmpty, "no errors in edit")
+  end editComment
 
   private def deleteCommentQuietly(auth: String, commentId: Int): Unit =
     basicRequest
@@ -106,8 +109,9 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
 
     Jsoup.parse(response.body.merge, MainUrl.toString())
 
-  private def editTopic(auth: String, topicId: Int, title: String, msg: String): Unit =
-    // форма правки не даёт править поверх чужой правки: lastEdit — время последней правки из скрытого поля формы
+  private def editTopic(auth: String, topicId: Int, title: String, msg: String, tags: String = null): Unit =
+    // форма правки не даёт править поверх чужой правки: lastEdit — время последней правки из скрытого поля формы.
+    // Без tags правка теги не трогает
     val form = Jsoup.parse(
       basicRequest
         .cookie(AuthCookie, auth)
@@ -127,7 +131,7 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
           "msg" -> msg,
           "bonus" -> "0",
           "csrf" -> "csrf"
-        ))
+        ) ++ Option(tags).map("tags" -> _))
       .cookie(AuthCookie, auth)
       .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
@@ -140,10 +144,8 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
       s"topic edit should redirect to the topic: ${editResponse.body.merge.take(500)}")
   end editTopic
 
-  /** Создаёт топик с текстом, меняет текст, затем — только заголовок; удаляет топик после теста */
-  private def withEditedTopic(test: (Int, String) => Unit): Unit =
-    val auth = doLogin()
-
+  /** Топик форума с текстом TopicText, с тегами или без; удалить его — задача вызвавшего */
+  private def newTopicWithText(auth: String, tags: String = null): Int =
     val response = basicRequest
       .body(
         Map(
@@ -151,7 +153,7 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
           "group" -> TestGroup.toString,
           "csrf" -> "csrf",
           "title" -> TestTitle,
-          "msg" -> TopicText))
+          "msg" -> TopicText) ++ Option(tags).map("tags" -> _))
       .cookie(AuthCookie, auth)
       .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
@@ -160,10 +162,17 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
 
     assertEquals(response.code, StatusCode.SeeOther, s"topic should be created: ${response.body.merge.take(500)}")
 
-    val topicId = Uri
+    Uri
       .parse(response.header(HeaderNames.Location).get)
       .map(uri => uri.pathSegments.segments.last.v.toInt)
       .fold(error => fail(error), identity)
+  end newTopicWithText
+
+  /** Создаёт топик с текстом, меняет текст, затем — только заголовок; удаляет топик после теста */
+  private def withEditedTopic(test: (Int, String) => Unit): Unit =
+    val auth = doLogin()
+
+    val topicId = newTopicWithText(auth)
 
     try
       val editedText = TopicText.replace("second line", "second line edited")
@@ -175,6 +184,37 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
     finally
       deleteTopic(auth, topicId)
   end withEditedTopic
+
+  /** Создаёт топик с тегом tags(0), добавляет tags(1), заменяет его на tags(2), затем меняет только заголовок;
+    * удаляет топик после теста. Теги берутся из тестовой базы — создавать новые может не каждый пользователь — и
+    * передаются тесту по алфавиту.
+    */
+  private def withTagAndTitleEditedTopic(test: (Int, String, Seq[String]) => Unit): Unit =
+    val auth = doLogin()
+
+    val tags = DemoDb.run:
+      sql"""SELECT value FROM tags_values
+            WHERE counter > 0 AND value ~ '^[a-z0-9-]+$$'
+            ORDER BY value
+            LIMIT 3"""
+        .map(rs => rs.string("value"))
+        .list
+        .apply()
+
+    assertEquals(tags.size, 3, "в тестовой базе должны быть три тега из маленьких букв, цифр и дефисов")
+
+    val topicId = newTopicWithText(auth, tags(0))
+
+    try
+      // tags(1) по алфавиту стоит между tags(0) и tags(2)
+      editTopic(auth, topicId, TestTitle, TopicText, s"${tags(0)}, ${tags(1)}")
+      editTopic(auth, topicId, TestTitle, TopicText, s"${tags(0)}, ${tags(2)}")
+      editTopic(auth, topicId, s"$TestTitle (edited)", TopicText)
+
+      test(topicId, auth, tags)
+    finally
+      deleteTopic(auth, topicId)
+  end withTagAndTitleEditedTopic
 
   test("comment history permissions"):
     withEditedComment: (topicId, commentId, auth) =>
@@ -241,17 +281,28 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
 
       assert(!userDoc.select(linkSelector).isEmpty, "authorized user should see the history link")
 
-  // панель управления показывает history-diff.js; без JavaScript переключать нечего
-  private def assertToolbarHidden(doc: Element): Unit =
-    val toolbar = doc.selectFirst("#historyButtonBar")
+  // переключатель формата показывает history-diff.js: без JavaScript переключать нечего
+  private def assertFormatSwitchHidden(doc: Element): Unit =
+    val formatSwitch = doc.selectFirst("#historyButtonBar")
 
-    assert(toolbar != null, "edits that changed the text get the toolbar")
-    assert(toolbar.hasAttr("hidden"), "the toolbar is shown by history-diff.js")
+    assert(formatSwitch != null, "edits that changed the text get the format switch")
+    assert(formatSwitch.hasAttr("hidden"), "the format switch is shown by history-diff.js")
 
-    val formats = toolbar.select("input[name=history-format]").asScala.toList
+    val formats = formatSwitch.select("input[name=history-format]").asScala.toList
 
     assertEquals(formats.map(_.attr("value")), List("line-by-line", "side-by-side"))
     assertEquals(formats.filter(_.hasAttr("checked")).map(_.attr("value")), List("line-by-line"))
+
+  // легенда не ждёт скрипта: отметки, которые она поясняет, рисует сервер
+  private def assertLegend(doc: Element): Unit =
+    val toolbar = doc.selectFirst(".history-toolbar")
+
+    assert(toolbar != null, "edits with marks get the legend")
+    assert(!toolbar.hasAttr("hidden"), "the legend does not wait for history-diff.js")
+
+    assertEquals(
+      doc.select(".history-legend .history-swatch").eachText().asScala.toList,
+      List("- удалено", "+ добавлено"))
   // history-diff.js рисует, как только загрузится: ему нужен уже загруженный diff2html
   private def assertScriptsLoadInOrder(doc: Element): Unit =
     val scripts = doc.select("script").outerHtml()
@@ -290,14 +341,16 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
       assert(messages(1).select("details").isEmpty, "the original version is not collapsed")
       assert(messages(1).select(".msg_body").text().contains("blah blah blah"), "the original text")
 
-      assertToolbarHidden(doc)
+      assertFormatSwitchHidden(doc)
+      assertLegend(doc)
       assertScriptsLoadInOrder(doc)
 
-  test("topic history page shows the diff of a text edit and names the edit that left the text alone"):
+  test("topic history page shows the diff of a text edit and marks the title the other edit changed"):
     withEditedTopic: (topicId, auth) =>
       val doc = historyPage(auth, topicHistoryUrl(topicId))
 
-      assertEquals(doc.select(".messages .msg").size, 3, "two edits and the original version")
+      val messages = doc.select(".messages .msg").asScala.toList
+      assertEquals(messages.size, 3, "two edits and the original version")
 
       val diff = doc.select("pre.history-diff-source")
       assertEquals(diff.size, 1, "only the edit that changed the text has a diff")
@@ -309,5 +362,43 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
 
       assertEquals(doc.select(".history-note").eachText().asScala.toList, List("Текст не менялся."))
 
-      assertToolbarHidden(doc)
+      // правка заголовка — самая свежая запись: добавленное в нём отмечено
+      assertEquals(messages(0).selectFirst("h2").html().trim, s"$TestTitle <ins>(edited)</ins>")
+
+      assertFormatSwitchHidden(doc)
+      assertLegend(doc)
       assertScriptsLoadInOrder(doc)
+
+  test("topic history page marks the tags and the title an edit changed"):
+    withTagAndTitleEditedTopic: (topicId, auth, tags) =>
+      val doc = historyPage(auth, topicHistoryUrl(topicId))
+
+      val messages = doc.select(".messages .msg").asScala.toList
+      assertEquals(messages.size, 4, "three edits and the original version")
+
+      // текст не менялся ни разу: панелей с diff нет, переключатель формата не нужен
+      assert(doc.select("pre.history-diff-source").isEmpty, "no edit changed the text")
+      assertEquals(doc.select(".history-note").eachText().asScala.toList, List.fill(3)("Текст не менялся."))
+      assert(doc.selectFirst("#historyButtonBar") == null, "no text diff — no format switch")
+
+      // правка заголовка: добавленное отмечено
+      assertEquals(messages(0).selectFirst("h2").html().trim, s"$TestTitle <ins>(edited)</ins>")
+
+      def tagsOf(message: Element): List[(String, String, Boolean)] =
+        message.select(".msg_header .tag").asScala.toList.map(tag => (tag.tagName(), tag.text(), tag.hasAttr("href")))
+
+      // заменённый тег зачёркнут на своём месте по алфавиту, новый отмечен; оставшийся — ссылка, как был
+      assertEquals(tagsOf(messages(1)), List(("a", tags(0), true), ("del", tags(1), false), ("ins", tags(2), false)))
+
+      // первая правка добавила tags(1) к tags(0)
+      assertEquals(tagsOf(messages(2)), List(("a", tags(0), true), ("ins", tags(1), false)))
+
+      // у исходной версии теги без отметок: l:tags получает пустые added и removed
+      assertEquals(tagsOf(messages(3)), List(("a", tags(0), true)))
+
+      // правка заголовка теги не трогала: в её записи их нет, как и раньше
+      assert(messages(0).select(".msg_header .tags").isEmpty, "the title edit did not touch the tags")
+
+      assertLegend(doc)
+      assertScriptsLoadInOrder(doc)
+end EditHistoryWebTest

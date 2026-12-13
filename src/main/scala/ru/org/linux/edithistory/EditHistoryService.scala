@@ -14,8 +14,14 @@
  */
 package ru.org.linux.edithistory
 
+import java.sql.Timestamp
+import java.util
+
+import scala.jdk.CollectionConverters.*
+
 import cats.data.Chain
 import org.springframework.stereotype.Service
+
 import ru.org.linux.comment.Comment
 import ru.org.linux.gallery.{Image, ImageDao, ImageService}
 import ru.org.linux.markup.{MarkupType, MessageTextService}
@@ -26,10 +32,6 @@ import ru.org.linux.tag.{TagRef, TagService}
 import ru.org.linux.topic.{PreparedImage, Topic, TopicTagService}
 import ru.org.linux.user.{User, UserService}
 import ru.org.linux.util.StringUtil
-
-import java.sql.Timestamp
-import java.util
-import scala.jdk.CollectionConverters.SeqHasAsJava
 
 @Service
 class EditHistoryService(
@@ -43,22 +45,69 @@ class EditHistoryService(
     pollDao: PollDao):
 
   /** Разделить изображения на подготовленные (файл есть на диске) и отсутствующие (purged или файл потерян).
-    * Отсутствующие остаются как `Image`-ряды, чтобы история рендерила плейсхолдер «Изображение удалено»
-    * без обращения к файлу.
+    * Отсутствующие остаются как `Image`-ряды, чтобы история рендерила плейсхолдер «Изображение удалено» без обращения к
+    * файлу.
     */
   private def preparedOr(images: Seq[Image]): (List[PreparedImage], List[Image]) =
     val present = List.newBuilder[PreparedImage]
     val missing = List.newBuilder[Image]
     images.foreach { img =>
       imageService.prepareImage(img) match
-        case Some(p) => present += p
-        case None    => missing += img
+        case Some(p) =>
+          present += p
+        case None =>
+          missing += img
     }
     (present.result(), missing.result())
 
   /** Unified diff текста правки (текст до неё → после); null, если построчно тексты не различаются */
   private def textDiff(oldMessage: String, message: String, editId: Int): String =
     Option(TextDiff.unified(oldMessage, message, s"edit-$editId")).filter(_.nonEmpty).orNull
+
+  /** Заголовок после правки с `<del>`/`<ins>` на изменившихся словах ([[InlineDiff]]); null, если различий не видно —
+    * изменились только пробелы. Заголовки передаются такими, какими их показывает страница
+    */
+  private def inlineTitleDiff(oldTitle: String, title: String): String =
+    InlineDiff.html(Option(oldTitle).getOrElse(""), Option(title).getOrElse("")).orNull
+
+  /** Заголовок комментария — в БД и в истории он хранится в исходном виде (raw) — таким, каким его показывает страница:
+    * типографированным; без заголовка — null, а не «Без заглавия»: у комментария заголовка может не быть
+    */
+  private def commentTitle(title: String): String =
+    Option(title).map(_.trim).filter(_.nonEmpty).map(StringUtil.makeTitle).orNull
+
+  /** Теги после правки и то, что правка в них изменила. Теги — упорядоченное по имени множество, поэтому изменение
+    * сводится к добавленным и удалённым; удалённые стоят в tags на своём месте среди остальных
+    */
+  private case class TagDiff(tags: Seq[TagRef], added: Set[String], removed: Set[String])
+
+  private def tagDiff(oldTags: Seq[String], tags: util.List[TagRef]): TagDiff =
+    val current = tags.asScala.toSeq
+
+    // имена сравниваются без учёта регистра: записанные раньше теги могли быть с прописных букв
+    val oldNames = oldTags.map(_.toLowerCase)
+    val currentNames = current.map(_.name.toLowerCase)
+
+    val removed = oldTags.filterNot(name => currentNames.contains(name.toLowerCase))
+    val added = current.filterNot(tag => oldNames.contains(tag.name.toLowerCase)).map(_.name).toSet
+
+    val merged = current.toBuffer
+
+    removed
+      .sorted
+      .foreach: name =>
+        val before = merged.indexWhere(_.name.compareToIgnoreCase(name) > 0)
+
+        merged.insert(
+          if before < 0 then
+            merged.length
+          else
+            before
+          ,
+          TagRef(name, None))
+
+    TagDiff(merged.toSeq, added, removed.toSet)
+  end tagDiff
 
   private case class TopicEditHistoryState(
       message: String,
@@ -105,32 +154,37 @@ class EditHistoryService(
         minor = minor,
         poll = poll,
         first = false,
-        images = images
-      )
+        images = images)
+    end next
 
     def build(dto: EditHistoryRecord): PreparedEditHistory =
-      val (addedImages, addedMissing, removedImages, removedMissing,
-           addedMainImage, addedMainMissing, removedMainImage, removedMainMissing) =
+      val (
+        addedImages,
+        addedMissing,
+        removedImages,
+        removedMissing,
+        addedMainImage,
+        addedMainMissing,
+        removedMainImage,
+        removedMainMissing) =
         if dto.oldaddimages.isDefined then
           val currentIds = this.images.map(_.id).toSet
 
           val added: Seq[Image] = this.images.filterNot(img => dto.oldaddimages.get.contains(img.id))
-          val removed: Seq[Image] = dto
-            .oldaddimages
-            .get
-            .filterNot(currentIds.contains)
-            .map(imageDao.getImage)
+          val removed: Seq[Image] = dto.oldaddimages.get.filterNot(currentIds.contains).map(imageDao.getImage)
 
           val (addedPresent, addedAbsent) = preparedOr(added)
           val (removedPresent, removedAbsent) = preparedOr(removed)
 
-          (addedPresent.asJava, addedAbsent.asJava, removedPresent.asJava, removedAbsent.asJava,
-            null, null, null, null)
+          (addedPresent.asJava, addedAbsent.asJava, removedPresent.asJava, removedAbsent.asJava, null, null, null, null)
 
         else if dto.legacyMainImage.contains(0) then
-          val (addedPresent, addedAbsent) = this.images.headOption match
-            case Some(_) => preparedOr(this.images.take(1))
-            case None => (Nil, Nil)
+          val (addedPresent, addedAbsent) =
+            this.images.headOption match
+              case Some(_) =>
+                preparedOr(this.images.take(1))
+              case None =>
+                (Nil, Nil)
 
           (null, null, null, null, addedPresent.asJava, addedAbsent.asJava, null, null)
 
@@ -157,6 +211,10 @@ class EditHistoryService(
         else
           (null, null, null)
 
+      // заголовок и теги до правки известны, только если правка их меняла
+      val markedTitle = dto.oldtitle.map(old => inlineTitleDiff(StringUtil.makeTitle(old), this.title)).orNull
+      val tagChange = dto.oldtags.map(oldTags => tagDiff(oldTags, this.tags))
+
       PreparedEditHistory(
         original = false,
         editor = userService.getUserCached(dto.editor),
@@ -168,12 +226,7 @@ class EditHistoryService(
           else
             null
         ,
-        tags =
-          if dto.oldtags.isDefined then
-            this.tags
-          else
-            null
-        ,
+        tags = tagChange.map(_.tags.asJava).orNull,
         url =
           if dto.oldurl.isDefined then
             this.url
@@ -208,8 +261,12 @@ class EditHistoryService(
         removedMissingImages = removedMissing,
         addedMainMissingImage = addedMainMissing,
         removedMainMissingImage = removedMainMissing,
-        diff = diff
+        diff = diff,
+        titleDiff = markedTitle,
+        addedTags = tagChange.map(_.added.asJava).orNull,
+        removedTags = tagChange.map(_.removed.asJava).orNull
       )
+    end build
 
     def buildLast(topic: Topic): PreparedEditHistory =
       val (addedPresent, addedAbsent) = preparedOr(this.images)
@@ -240,8 +297,13 @@ class EditHistoryService(
         removedMissingImages = null,
         addedMainMissingImage = null,
         removedMainMissingImage = null,
-        diff = null
+        diff = null,
+        titleDiff = null,
+        addedTags = null,
+        removedTags = null
       )
+    end buildLast
+  end TopicEditHistoryState
 
   private object TopicEditHistoryState:
     def fromTopic(topic: Topic): TopicEditHistoryState =
@@ -267,12 +329,13 @@ class EditHistoryService(
         first = true,
         images = images
       )
+    end fromTopic
+  end TopicEditHistoryState
 
   private case class CommentEditHistoryState(message: String, markup: MarkupType, title: String, first: Boolean):
     def next(dto: EditHistoryRecord): CommentEditHistoryState =
       val message = dto.oldmessage.getOrElse(this.message)
-      // oldtitle хранится в БД в исходном виде (raw) — типографируем для отображения
-      val title = dto.oldtitle.map(StringUtil.makeTitle).getOrElse(this.title)
+      val title = dto.oldtitle.map(commentTitle).getOrElse(this.title)
 
       this.copy(first = false, message = message, title = title)
 
@@ -312,8 +375,12 @@ class EditHistoryService(
         removedMissingImages = null,
         addedMainMissingImage = null,
         removedMainMissingImage = null,
-        diff = diff
+        diff = diff,
+        titleDiff = dto.oldtitle.map(old => inlineTitleDiff(commentTitle(old), this.title)).orNull,
+        addedTags = null,
+        removedTags = null
       )
+    end build
 
     def buildLast(comment: Comment): PreparedEditHistory =
       PreparedEditHistory(
@@ -337,8 +404,12 @@ class EditHistoryService(
         removedMissingImages = null,
         addedMainMissingImage = null,
         removedMainMissingImage = null,
-        diff = null
+        diff = null,
+        titleDiff = null,
+        addedTags = null,
+        removedTags = null
       )
+  end CommentEditHistoryState
 
   private object CommentEditHistoryState:
     def fromComment(comment: Comment): CommentEditHistoryState =
@@ -347,7 +418,7 @@ class EditHistoryService(
       CommentEditHistoryState(
         markup = messageText.markup,
         message = messageText.text,
-        title = Option(comment.title).map(_.trim).filter(_.nonEmpty).map(StringUtil.makeTitle).orNull,
+        title = commentTitle(comment.title),
         first = true)
 
   /** Получить историю изменений топика
@@ -403,3 +474,4 @@ class EditHistoryService(
 
   def getEditHistoryRecord(topic: Topic, recordId: Int): EditHistoryRecord =
     editHistoryDao.getEditRecord(topic.id, recordId, EditHistoryObjectTypeEnum.TOPIC)
+end EditHistoryService

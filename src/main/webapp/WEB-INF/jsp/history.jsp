@@ -21,7 +21,9 @@
 <%--@elvariable id="message" type="ru.org.linux.topic.Topic"--%>
 <%--@elvariable id="editHistories" type="java.util.List<ru.org.linux.edithistory.PreparedEditHistory>"--%>
 <%--@elvariable id="hasDiff" type="java.lang.Boolean"--%>
-<%-- Изменения текста в каждой записи: панель с diff и свёрнутый текст версии (doc/history-diff.md) --%>
+<%--@elvariable id="hasTextDiff" type="java.lang.Boolean"--%>
+<%-- Изменения текста в каждой записи: панель с diff и свёрнутый текст версии; изменения заголовка и тегов отмечает
+     сервер прямо в них (doc/history-diff.md) --%>
 <%-- head.jsp выводит doctype: до него ничего, кроме директив, быть не должно — иначе страница разбирается
      в quirks mode --%>
 <jsp:include page="/WEB-INF/jsp/head.jsp"/>
@@ -42,13 +44,17 @@
 <jsp:include page="/WEB-INF/jsp/header.jsp"/>
 <h1>История изменений</h1>
 <c:if test="${hasDiff}">
-<%-- Панель управления показывает history-diff.js: без JavaScript переключать нечего --%>
-<div id="historyButtonBar" class="history-toolbar" hidden>
-  <div class="history-format-group" role="radiogroup" aria-labelledby="history-format-label">
+<%-- Легенда поясняет отметки и в панели с diff, и в заголовке с тегами. Обе рисует сервер, поэтому легенда видна и
+     без JavaScript. Переключатель формата показывает history-diff.js: без JavaScript переключать нечего. Он нужен,
+     только если на странице есть панели с diff --%>
+<div class="history-toolbar">
+  <c:if test="${hasTextDiff}">
+  <div id="historyButtonBar" class="history-format-group" role="radiogroup" aria-labelledby="history-format-label" hidden>
     <span id="history-format-label">Сравнение</span>
     <label><input type="radio" name="history-format" value="line-by-line" checked>Построчно</label>
     <label><input type="radio" name="history-format" value="side-by-side">В две колонки</label>
   </div>
+  </c:if>
   <div class="history-legend">
     <span class="history-swatch history-swatch-del">- удалено</span>
     <span class="history-swatch history-swatch-ins">+ добавлено</span>
@@ -79,11 +85,13 @@
     </p>
     <div class="msg">
       <div class="msg-container">
-      <div class="msg_header">
-        <h2><c:out value="${editHistory.title}"/></h2>
+      <%-- Заголовок целиком: изменившиеся слова в нём отмечены. history-header нужен стилям отметок в заголовке
+           и в тегах --%>
+      <div class="msg_header history-header">
+        <h2><c:out value="${editHistory.titleHtml}" escapeXml="false"/></h2>
 
         <c:if test="${editHistory.tags != null}">
-            <l:tags list="${editHistory.tags}"/>
+            <l:tags list="${editHistory.tags}" added="${editHistory.addedTags}" removed="${editHistory.removedTags}"/>
         </c:if>
       </div>
       <%-- Панель с изменениями стоит рядом с .msg_body, а не внутри неё: тема задаёт таблицам внутри .msg_body

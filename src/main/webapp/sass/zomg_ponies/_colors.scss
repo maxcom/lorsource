@@ -121,6 +121,9 @@ hue-6-2: #e6c07b
   --diff-panel-text: #ffffdf;
   --diff-panel-border: 1px dashed #777;
   --diff-mark-text: #ffffff;
+  /* текст отметок в заголовке и тегах записи истории: они стоят на светлой записи, а не на тёмной панели, поэтому
+     --diff-mark-text тут не подходит */
+  --diff-inline-text: #{$text_color};
   --diff-dim-color: #50585c;
   --diff-separator-color: #d0bfd0;
   --diff-ins-color: rgba(138, 226, 52, 0.22);

@@ -15,23 +15,20 @@
 
 @use "mixins" as *;
 
-// Страница истории правок (history.jsp): панель управления и панель с изменениями текста в каждой записи.
-// Изменения рисует diff2html (js/history-diff.js); его CSS входит в combined.css раньше этого файла, здесь
-// оно подгоняется к теме. Цвета — токены --diff-* из _colors.scss темы. Как страница устроена — в
+// Страница истории правок (history.jsp): панель управления, отметки в заголовке и тегах записи, панель с изменениями
+// текста в каждой записи. Изменения рисует diff2html (js/history-diff.js); его CSS входит в combined.css раньше этого
+// файла, здесь оно подгоняется к теме. Цвета — токены --diff-* из _colors.scss темы. Как страница устроена — в
 // doc/history-diff.md
 
 // --- Панель управления ----------------------------------------------------------------------
-// Скрыта, пока её не покажет history-diff.js: без JavaScript переключать нечего
+// Легенда видна всегда: отметки, которые она поясняет, рисует сервер. Скрыт только переключатель формата — его
+// показывает history-diff.js: без JavaScript переключать нечего
 .history-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75em 1.5em;
   margin: 0 0 1em;
-
-  &[hidden] {
-    display: none;
-  }
 
   label {
     display: inline-flex;
@@ -63,6 +60,11 @@
     align-items: center;
     gap: 0.25em 1em;
   }
+
+  // до запуска history-diff.js перебивает display: flex
+  &[hidden] {
+    display: none;
+  }
 }
 
 .history-legend {
@@ -86,6 +88,33 @@
 }
 
 // --- Запись истории -------------------------------------------------------------------------
+// Отметки в заголовке и в тегах: <del> — удалённое правкой, <ins> — добавленное. Их рисует сервер (InlineDiff,
+// TagsTag), поэтому стили не ждут JavaScript. Цвет текста — свой и с id в селекторе: темы красят всё внутри h2
+// в --text-color (#bd h2 *), который не читается на подложке, а цвет тега не читается на ней и подавно
+#bd .history-header h2 ins,
+#bd .history-header h2 del,
+#bd .history-header .tags ins.tag,
+#bd .history-header .tags del.tag {
+  padding: 0 0.15em;
+  border-radius: 0.2em;
+  color: var(--diff-inline-text, var(--diff-mark-text));
+  // подчёркивание и зачёркивание различают добавленное и удалённое без цвета. Заданы явно: zomg_ponies снимает
+  // украшение с .tag
+  text-decoration-thickness: 0.08em;
+}
+
+#bd .history-header h2 ins,
+#bd .history-header .tags ins.tag {
+  background-color: var(--diff-ins-mark-color);
+  text-decoration: underline;
+}
+
+#bd .history-header h2 del,
+#bd .history-header .tags del.tag {
+  background-color: var(--diff-del-mark-color);
+  text-decoration: line-through;
+}
+
 // Правка, не менявшая текст: показывать нечего
 .history-note {
   margin: 0.25em 0 0.5em;

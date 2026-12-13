@@ -14,7 +14,7 @@
  */
 
 // Изменения текста на странице истории правок (history-diff.js): сервер присылает unified diff каждой правки,
-// скрипт рисует его средствами diff2html и связывает панель управления со страницей. DOM в Node нет — страница
+// скрипт рисует его средствами diff2html и связывает переключатель формата со страницей. DOM в Node нет — страница
 // собрана из фейковых элементов. Настоящий diff2html подключается в последней группе: после сборки он лежит
 // в target/, куда его распаковывает Maven
 
@@ -146,7 +146,7 @@ function fakePanel(diff, mount) {
   return panel;
 }
 
-// Страница: панель управления, панели с diff, свёрнутые тексты. checked — отмеченный переключатель формата
+// Страница: переключатель формата, панели с diff, свёрнутые тексты. checked — отмеченный переключатель формата
 function fakePage({panels = [], checked = 'line-by-line', toolbar = true, readyState = 'interactive'} = {}) {
   const listeners = {toolbar: [], document: [], desktop: []};
   const control = {
@@ -353,8 +353,8 @@ describe('history-diff.js: отрисовка панели', () => {
   });
 });
 
-describe('history-diff.js: панель управления', () => {
-  test('инициализация рисует панели отмеченным форматом и показывает панель управления', () => {
+describe('history-diff.js: переключатель формата', () => {
+  test('инициализация рисует панели отмеченным форматом и показывает переключатель формата', () => {
     const page = recordedPage();
 
     HistoryDiff.init(page.document, page.diff2html, page.desktop);
@@ -403,7 +403,7 @@ describe('history-diff.js: панель управления', () => {
     assert.deepEqual(page.rendered, ['line-by-line', 'side-by-side']);
   });
 
-  test('страница без правок текста обходится без панели управления', () => {
+  test('страница без правок текста обходится без переключателя формата', () => {
     const page = recordedPage({toolbar: false, panels: []});
 
     HistoryDiff.init(page.document, page.diff2html, page.desktop);
@@ -411,7 +411,7 @@ describe('history-diff.js: панель управления', () => {
     assert.deepEqual(page.rendered, []);
   });
 
-  test('запись, diff которой не нарисовался, остаётся с сырым diff — остальные записи и панель управления работают', () => {
+  test('запись, diff которой не нарисовался, остаётся с сырым diff — остальные записи и переключатель формата работают', () => {
     const panels = [fakePanel(Diff, () => fakeWrapper(null, [])), fakePanel('broken', () => fakeWrapper(null, []))];
     const page = fakePage({panels});
     const diff2html = {
@@ -432,7 +432,7 @@ describe('history-diff.js: панель управления', () => {
 
     assert.equal(panels[0].source.hidden, true, 'нарисованная запись — с таблицей, сырой diff скрыт');
     assert.equal(panels[1].source.hidden, false, 'сырой diff показан');
-    assert.equal(page.control.hidden, false, 'панель управления показана');
+    assert.equal(page.control.hidden, false, 'переключатель формата показан');
     assert.equal(logged.length, 1, 'ошибка попала в консоль');
   });
 });
@@ -481,15 +481,42 @@ describe('страница истории (history.jsp, _history.scss)', () => {
     assert.equal((wiring.match(/\$script\(/g) || []).length, 2, 'других скриптов страница не грузит');
   });
 
-  test('панель управления скрыта до запуска скрипта и есть только у правок с изменениями текста', () => {
-    const toolbar = historyJsp.slice(
-      historyJsp.indexOf('<div id="historyButtonBar"'), historyJsp.indexOf('class="messages"'));
+  test('легенда не ждёт скрипта: отметки, которые она поясняет, рисует сервер', () => {
+    const legend = historyJsp.slice(
+      historyJsp.indexOf('<div class="history-toolbar">'), historyJsp.indexOf('class="messages"'));
 
-    assert.ok(historyJsp.includes('<c:if test="${hasDiff}">'), 'правок текста не было — нечего и переключать');
-    assert.match(toolbar, /^<div id="historyButtonBar" class="history-toolbar" hidden>/);
-    assert.match(toolbar, /name="history-format" value="line-by-line" checked/);
-    assert.match(toolbar, /name="history-format" value="side-by-side"/);
-    assert.match(toolbar, /role="radiogroup" aria-labelledby="history-format-label"/);
+    assert.ok(historyJsp.indexOf('<c:if test="${hasDiff}">') < historyJsp.indexOf('<div class="history-toolbar">'),
+      'отметок нет — нечего и пояснять');
+    assert.match(legend, /^<div class="history-toolbar">/, 'панель управления не скрыта: без JavaScript видна легенда');
+    assert.match(legend, /<div class="history-legend">\s*<span class="history-swatch history-swatch-del">- удалено<\/span>\s*<span class="history-swatch history-swatch-ins">\+ добавлено<\/span>/);
+  });
+
+  test('переключатель формата скрыт до запуска скрипта и есть только у правок с изменениями текста', () => {
+    const toolbar = historyJsp.indexOf('<div class="history-toolbar">');
+    const textDiff = historyJsp.indexOf('<c:if test="${hasTextDiff}">');
+    const formatSwitch = historyJsp.indexOf('<div id="historyButtonBar" class="history-format-group"');
+
+    assert.ok(toolbar < textDiff && textDiff < formatSwitch,
+      'панелей с diff нет — переключать нечего; менять текст правка может и без того');
+    assert.match(historyJsp.slice(formatSwitch),
+      /^<div id="historyButtonBar" class="history-format-group" role="radiogroup" aria-labelledby="history-format-label" hidden>/,
+      'показывает history-diff.js: без JavaScript переключать нечего');
+
+    const group = historyJsp.slice(formatSwitch, historyJsp.indexOf('</c:if>', formatSwitch));
+
+    assert.match(group, /name="history-format" value="line-by-line" checked/);
+    assert.match(group, /name="history-format" value="side-by-side"/);
+  });
+
+  test('отметки в заголовке и тегах записи рисует сервер', () => {
+    assert.ok(historyJsp.includes('<div class="msg_header history-header">'), 'стилям отметок нужен класс записи');
+    assert.ok(historyJsp.includes('<h2><c:out value="${editHistory.titleHtml}" escapeXml="false"/></h2>'),
+      'заголовок приходит с отметками; текст его экранирован на сервере');
+    assert.ok(historyJsp.includes('<l:tags list="${editHistory.tags}" ' +
+      'added="${editHistory.addedTags}" removed="${editHistory.removedTags}"/>'),
+    'теги знают, какие из них добавлены и какие удалены');
+    assert.match(historyScss, /#bd \.history-header h2 ins,\s*#bd \.history-header h2 del,\s*#bd \.history-header \.tags ins\.tag,\s*#bd \.history-header \.tags del\.tag \{/,
+      'отметки заголовка и тегов стилизованы одним правилом: с id — иначе тема перебивает цвет (#bd h2 *)');
   });
 
   test('diff записи экранируется и без JavaScript остаётся виден', () => {
@@ -516,6 +543,8 @@ describe('страница истории (history.jsp, _history.scss)', () => {
     assert.equal(HistoryDiff.DesktopMedia, desktops[1]);
     assert.match(historyScss, /\.history-format-group \{\s*display: none;\s*@include respond-to\(desktops\)/,
       'на узком экране переключатель формата скрыт целиком');
+    assert.match(historyScss, /\.history-format-group \{[\s\S]*?&\[hidden\] \{\s*display: none;/,
+      'до запуска скрипта переключатель скрыт и на широком экране');
   });
 });
 
