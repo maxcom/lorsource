@@ -223,11 +223,13 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
   user leaves the session unauthorized
 - Integration tests require the database; OpenSearch tests use Testcontainers (Docker required)
 - JS (`src/test/js`): `node:test` + `node:assert/strict`, no dependencies; cover `markup-editor.js`, `add-form.js`
-  (loading order, inline form, image deletion), the websocket reconnect of `realtime.js` and the edit-history diff
-  (`history-diff.js`). Editor tests go through
+  (loading order, inline form, image deletion), the websocket connection of `realtime.js` — on mobile it lives only
+  while the page is visible, on desktop also in a background tab — and the edit-history diff (`history-diff.js`).
+  Editor tests go through
   the public API (`MarkupEditor`) with a fake textarea (`fake-textarea.js`); there is no DOM in Node, so the tests of
-  `add-form.js` run it inside a function with stubbed `window`/`$script`/`$` and read the JSPs as text. The reconnect
-  tests of `realtime.js` run it the same way with a fake `WebSocket` and `document` and `t.mock.timers`. The tests of
+  `add-form.js` run it inside a function with stubbed `window`/`$script`/`$` and read the JSPs as text. The tests of
+  `realtime.js` run it the same way with a fake `WebSocket`, `document` and `navigator` and `t.mock.timers`; the page
+  is mobile unless a test passes a desktop platform. The tests of
   `history-diff.js` additionally run the real diff2html bundle from `target/` (needs a build) in a `vm` context that
   forbids eval, as the CSP of the site does. Helpers must
   not be named `*.test.js`, the Maven run picks up only that pattern
