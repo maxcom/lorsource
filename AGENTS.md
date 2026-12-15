@@ -13,7 +13,11 @@ Log4j2.
 `springapp-servlet.xml`, `springapp-security.xml`) plus Scala config classes (`SpringSecurityConfiguration.scala`,
 `PekkoConfiguration.scala`, ...). Do not assume annotation-only wiring. The root context (`applicationContext.xml`)
 scans `ru.org.linux` for every bean but `@Controller`, the servlet context (`springapp-servlet.xml`) scans only
-`@Controller`; the root scan also skips class names matching `.*Test.*`.
+`@Controller`; the root scan also skips class names matching `.*Test.*`. The site is sessionless:
+`springapp-security.xml` sets `create-session="stateless"` and nothing may create an `HttpSession`
+(`SessionlessWebTest` fails on a `JSESSIONID` cookie). The remember-me filter is therefore declared there as an
+explicit bean: the `<remember-me>` element leaves it with a session-backed context repository, which created a
+session on every auto-login.
 
 Production runs on Tomcat (`deploy/`); the dev server and the integration tests run on an embedded Jetty 12.
 

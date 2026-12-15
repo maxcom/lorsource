@@ -46,7 +46,7 @@ http://www.springframework.org/schema/security/spring-security.xsd">
     <http auto-config="false" authentication-manager-ref="authenticationManager"
           create-session="stateless" entry-point-ref="authenticationEntryPoint">
         <intercept-url pattern="/**" access="permitAll"/>
-        <remember-me key="${Secret}" services-ref="rememberMeServices"/>
+        <custom-filter ref="rememberMeAuthenticationFilter" position="REMEMBER_ME_FILTER"/>
         <anonymous username="anonymous" granted-authority="ROLE_SYSTEM_ANONYMOUS"/>
         <custom-filter after="ANONYMOUS_FILTER" ref="securityFilter"/>
         <csrf token-repository-ref="csrfTokenRepository"
@@ -60,6 +60,7 @@ http://www.springframework.org/schema/security/spring-security.xsd">
     <!-- <debug/> -->
     <authentication-manager alias="authenticationManager">
         <authentication-provider ref="daoAuthenticationProvider"/>
+        <authentication-provider ref="rememberMeAuthenticationProvider"/>
     </authentication-manager>
 
     <beans:bean id="daoAuthenticationProvider"
@@ -77,6 +78,26 @@ http://www.springframework.org/schema/security/spring-security.xsd">
         <!-- 365 days -->
         <beans:property name="tokenValiditySeconds" value="31536000"/>
         <beans:property name="alwaysRemember" value="true" />
+    </beans:bean>
+
+    <!-- Фильтр remember-me объявлен явно, а не элементом <remember-me>: XML-парсер Spring Security не передаёт
+         в фильтр securityContextRepository, и фильтр по умолчанию сохраняет контекст в HttpSession — каждый запрос
+         по cookie remember_me создавал сессию (JSESSIONID), хотя сайт сессиями не пользуется. Репозиторий тот же,
+         что цепочка использует при create-session="stateless" -->
+    <beans:bean id="rememberMeAuthenticationFilter"
+                class="org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter">
+        <beans:constructor-arg ref="authenticationManager"/>
+        <beans:constructor-arg ref="rememberMeServices"/>
+        <beans:property name="securityContextRepository">
+            <beans:bean class="org.springframework.security.web.context.RequestAttributeSecurityContextRepository"/>
+        </beans:property>
+    </beans:bean>
+
+    <!-- Провайдер remember-me раньше регистрировался элементом <remember-me>; без него менеджер аутентификации
+         отвергнет remember-me токен, и фильтр сотрёт cookie у всех вошедших -->
+    <beans:bean id="rememberMeAuthenticationProvider"
+                class="org.springframework.security.authentication.RememberMeAuthenticationProvider">
+        <beans:constructor-arg value="${Secret}"/>
     </beans:bean>
 
     <beans:bean id="securityFilter" class="ru.org.linux.auth.CommonContextFilter"/>
