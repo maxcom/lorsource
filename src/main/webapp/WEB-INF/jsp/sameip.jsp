@@ -330,13 +330,7 @@
         <button type="submit" name="ban" class="btn btn-default">ban ip</button>
         <script type="text/javascript">
             function allowPostingOnChange(object) {
-
-                var captchaRequired = $('#captchaRequired');
-                if ($(object).is(':checked')) {
-                    captchaRequired.removeAttr("disabled");
-                } else {
-                    captchaRequired.attr("disabled","disabled");
-                }
+                $('#captchaRequired').prop('disabled', !$(object).is(':checked'));
             }
 
             function checkCustomBan(idx) {

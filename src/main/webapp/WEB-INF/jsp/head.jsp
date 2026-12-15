@@ -69,7 +69,7 @@
 </script>
 
 <script type="text/javascript">
-  $script('/webjars/jquery/3.7.1/jquery.min.js', 'jquery');
+  $script('/webjars/jquery/3.8.0/jquery.min.js', 'jquery');
 
   $script.ready('jquery', function() {
     $script('/js/lor.js?<lor:assetVersion/>', 'lorjs');
