@@ -42,7 +42,9 @@ the commit's `package.json` carries another version or if the base line is missi
   `highlight.min.js` and `qrerror/good-penguin.png` are copied by `maven-antrun-plugin` at `process-resources`, so they
   are in place in a build without tests (`-DskipTests`) as well.
 - The directories the dev server writes to (`target/uploads/{gallery,images,gallery/preview,photos}` for `upload.path`)
-  are created by `maven-antrun-plugin` at `process-resources`; the application never creates them itself.
+  are created by `maven-antrun-plugin` at `process-resources`; the application never creates them itself. The same
+  phase runs `sql/place-demo-images.sh`, which fills `target/uploads/images/` with the placeholder images of demo.db
+  (`doc/demo-db.md`).
 - Committed pre-built artifacts: `js/highlight.min.js` (rebuild via `./build-hljs <path-to-highlight.js-checkout>`),
   `js/script.min.js`.
 

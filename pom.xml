@@ -1090,6 +1090,23 @@
             </goals>
           </execution>
           <execution>
+            <!-- Placeholder-картинки demo.db: настоящих файлов изображений слепка нет, а target/ очищается
+                 mvn clean, поэтому раскладка повторяется при каждой сборке dev-сервера и тестов. Профиль
+                 production (install_www) пропускает её свойством skipDemoImages; см. doc/demo-db.md -->
+            <id>place-demo-images</id>
+            <phase>process-resources</phase>
+            <configuration>
+              <target unless="skipDemoImages">
+                <exec executable="sh" dir="${basedir}">
+                  <arg value="sql/place-demo-images.sh"/>
+                </exec>
+              </target>
+            </configuration>
+            <goals>
+              <goal>run</goal>
+            </goals>
+          </execution>
+          <execution>
             <!-- Конфигурация Jetty интеграционных тестов, грузится последним из locations бина properties
                  (applicationContext.xml) и перекрывает остальные файлы. Только pre-integration-test, не package:
                  install_www собирает clean package, и иначе файл уехал бы в продакшен. Должен выполняться до
@@ -1365,6 +1382,10 @@
   <profiles>
     <profile>
       <id>production</id>
+      <properties>
+        <!-- Placeholder-картинки demo.db нужны только dev-серверу и тестам: install_www собирает с этим профилем -->
+        <skipDemoImages>true</skipDemoImages>
+      </properties>
       <build>
         <plugins>
           <plugin>

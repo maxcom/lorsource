@@ -98,6 +98,12 @@ the CI workflow and the devcontainer Dockerfile install `libatomic1` for it, and
   of one month five years ago plus its authors without personal data. The slice script grants the app role `linuxweb`
   its privileges, leaves the password of `anonymous` empty (the app recognises the anonymous user by it) and drops
   the extensions the test loaders cannot create — all three are part of the snapshot, not of the migrations.
+- The image files of demo.db are not in the repository: the app shows an image only when its files exist under
+  `upload.path`, so every build runs `sql/place-demo-images.sh` (`maven-antrun-plugin`, execution `place-demo-images`,
+  `process-resources`), which fills `target/uploads/images/<id>/` for the rows of `images` with hard links to the
+  placeholders in `sql/demo-images/` (`doc/demo-db.md`). The script never touches an existing `images/<id>/` and never
+  deletes anything; the ids of the slice are below `images_id_seq`, so new uploads don't collide with the placeholders.
+  The `production` profile skips the execution (`skipDemoImages`).
 - Tests do not pin rows of demo.db: the snapshot is regenerated and the slice window moves, so a hard-coded message
   id, topic count or tag prefix breaks on the next slice. Find the row by a query on its properties (`DemoDb.run` in
   tests without a Spring context, `springDB.run` otherwise) or create it as a fixture. The accounts `maxcom`, `svu`,
@@ -271,7 +277,8 @@ src/
 │   ├── scala/ru/org/linux/         # Scala tests (MUnit); no src/test/java
 │   ├── js/                         # JS tests (node:test)
 │   └── resources/                  # test configs (common.xml, database*.xml), config-test.properties, log4j2-test.xml
-sql/                                # liquibase (main.xml, updates/); demo.db and make-demo-db.sh that builds it
+sql/                                # liquibase (main.xml, updates/); demo.db and make-demo-db.sh that builds it; demo-images/
+                                    # placeholders and place-demo-images.sh that lays them out
 doc/                                # docs: data retention rules, demo.db rules, JS/CSS build, markup editor and inline comment form, edit-history diff
 .devcontainer/                      # Docker Compose dev environment + init-db.sh
 deploy/                             # production configs: Tomcat, systemd unit, nginx
