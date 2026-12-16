@@ -45,8 +45,6 @@ import java.util.concurrent.{Callable, TimeUnit}
 import scala.collection.mutable
 import scala.concurrent.duration.Duration
 import scala.jdk.CollectionConverters.*
-import scala.util.boundary
-import scala.util.boundary.break
 
 object TopicController {
   private val MoreLikeThisTimeout = Duration.apply(500, TimeUnit.MILLISECONDS)
@@ -409,72 +407,102 @@ class TopicController(sectionService: SectionService, topicDao: TopicDao, prepar
     new ModelAndView(new RedirectView(link.toString))
   }
 
-  private def jumpMessage(msgid: Int, cid: Int, skipDeleted: Boolean): ModelAndView = MaybeAuthorized { session =>
-    boundary {
+  /** Переход к комментарию: страница топика с якорем на него. Удалённый, если он виден пользователю, — /view-deleted.
+    * Остальным он «не существует» — как и отсутствующий в базе.
+    *
+    * @param skipDeleted
+    *   удалённый или отсутствующий комментарий не открывается: переход к следующему за ним
+    */
+  private def jumpMessage(msgid: Int, cid: Int, skipDeleted: Boolean): ModelAndView =
+    MaybeAuthorized { implicit session =>
       val topic = topicDao.getById(msgid)
+      val comments = getCommentList(topic, showDeleted = false)
 
-      var comments = getCommentList(topic, showDeleted = false)
+      val link =
+        comments.getNodeOpt(cid) match
+          case Some(node) =>
+            commentLink(topic, comments, node.comment)
+          case None if skipDeleted =>
+            nearestComment(comments, cid).map(comment => commentLink(topic, comments, comment)).getOrElse(topic.getLink)
+          case None =>
+            missingCommentLink(topic, cid)
 
-      var node = comments.getNodeOpt(cid).orNull
-
-      if (node == null && skipDeleted) {
-        val list = comments.comments
-
-        if (list.isEmpty) {
-          break(new ModelAndView(new RedirectView(topic.getLink)))
-        }
-
-        val c = list.find(_.id > cid).getOrElse(list.last)
-        node = comments.getNode(c.id)
-      }
-
-      var deleted = false
-
-      if (node == null && session.moderator) {
-        comments = getCommentList(topic, showDeleted = true)
-        node = comments.getNode(cid)
-        deleted = true
-      }
-
-      if (node == null) {
-        throw new MessageNotFoundException(topic, cid, s"Сообщение #$cid было удалено или не существует")
-      }
-
-      val pagenum = if (deleted) 0 else comments.getCommentPage(node.comment, session.profile.messages)
-
-      var redirectUrl = TopicLinkBuilder.pageLink(topic, pagenum).lastmod(session.profile.messages).comment(node.comment.id)
-
-      if (deleted) redirectUrl = redirectUrl.showDeleted
-
-      if (session.authorized && !deleted) {
-        val ignoreList = ignoreListDao.get(session.userOpt.get.id)
-        val hideSet = commentService.makeHideSet(comments, TopicController.getDefaultFilter(ignoreList.isEmpty), ignoreList)
-
-        if (hideSet.contains(node.comment.id)) {
-          redirectUrl = redirectUrl.filterShow()
-        }
-      }
-
-      new ModelAndView(new RedirectView(redirectUrl.build))
+      new ModelAndView(new RedirectView(link))
     }
-  }
+
+  /** Адрес комментария на странице топика: страница, где он показан, и якорь на него. Скрытый игнор-листом комментарий
+    * показан только с filter=show.
+    *
+    * @param showDeleted
+    *   комментарий показан только вместе с удалёнными (вся ветка на одной странице)
+    */
+  private def commentLink(topic: Topic, comments: CommentList, comment: Comment, showDeleted: Boolean = false)(using
+      session: AnySession): String =
+    val page =
+      if showDeleted then
+        0
+      else
+        comments.getCommentPage(comment, session.profile.messages)
+
+    val link = TopicLinkBuilder.pageLink(topic, page).lastmod(session.profile.messages).comment(comment.id)
+    val withDeleted =
+      if showDeleted then
+        link.showDeleted()
+      else
+        link
+
+    if hiddenByIgnoreList(comments, comment.id) then
+      withDeleted.filterShow().build
+    else
+      withDeleted.build
+
+  /** Скрыт ли комментарий игнор-листом пользователя: в списке его автор либо автор комментария, на который он отвечает.
+    */
+  private def hiddenByIgnoreList(comments: CommentList, commentId: Int)(using session: AnySession): Boolean =
+    if session.authorized then
+      val ignoreList = ignoreListDao.get(session.user.id)
+      val filterMode = TopicController.getDefaultFilter(ignoreList.isEmpty)
+
+      commentService.makeHideSet(comments, filterMode, ignoreList).contains(commentId)
+    else
+      false
+
+  /** skipdeleted=true: комментарий, следующий за пропускаемым, а если такого нет — последний в топике */
+  private def nearestComment(comments: CommentList, cid: Int): Option[Comment] =
+    val list = comments.comments
+
+    Option.when(list.nonEmpty)(list.find(_.id > cid).getOrElse(list.last))
+
+  /** Комментария нет среди неудалённых: он удалён, скрыт вместе с комментариями топика или не существует. Удалённый
+    * комментарий открывается на странице /view-deleted тем, кому он виден; остальным, как и отсутствующему в базе, —
+    * «Сообщение удалено или не существует» со ссылкой на топик.
+    */
+  private def missingCommentLink(topic: Topic, cid: Int)(using session: AnySession): String =
+    commentService.findById(cid).filter(_.topicId == topic.id) match
+      case Some(comment) if session.moderator && !comment.deleted =>
+        // не удалён, но скрыт вместе с комментариями топика: модератору — среди удалённых
+        commentLink(topic, getCommentList(topic, showDeleted = true), comment, showDeleted = true)
+      case Some(comment) if comment.deleted && permissionService.canViewDeletedComment(topic, comment) =>
+        s"/view-deleted?id=$cid"
+      case _ =>
+        throw new MessageNotFoundException(topic, cid, s"Сообщение #$cid было удалено или не существует")
 
   @RequestMapping(value = Array("/jump-message.jsp"), method = Array(RequestMethod.GET, RequestMethod.HEAD))
   def jumpMessage(@RequestParam msgid: Int, @RequestParam(required = false) page: Integer,
                   @RequestParam(required = false) cid: Integer): ModelAndView = {
     if (cid != null) {
-      return jumpMessage(msgid, cid, skipDeleted = false)
-    }
-
-    val topic = topicDao.getById(msgid)
-
-    val builder: TopicLinkBuilder = if (page != null) {
-      TopicLinkBuilder.pageLink(topic, page)
+      jumpMessage(msgid, cid, skipDeleted = false)
     } else {
-      TopicLinkBuilder.baseLink(topic)
-    }
+      val topic = topicDao.getById(msgid)
 
-    new ModelAndView(new RedirectView(builder.build))
+      val builder: TopicLinkBuilder = if (page != null) {
+        TopicLinkBuilder.pageLink(topic, page)
+      } else {
+        TopicLinkBuilder.baseLink(topic)
+      }
+
+      new ModelAndView(new RedirectView(builder.build))
+    }
   }
 
   @ExceptionHandler(Array(classOf[MessageNotFoundException]))

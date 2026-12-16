@@ -73,6 +73,16 @@ class CommentDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
       commentDao.getById(999999999)
     }
 
+  test("findById"):
+    val commentId = springDB.run:
+      sql"select nextval('s_msgid') as msgid".map(rs => rs.int("msgid")).single.apply().get
+
+    assertEquals(commentDao.findById(commentId), None, "comment does not exist yet")
+
+    insertComment(commentId, None, "testFindById comment", "test body")
+
+    assertEquals(commentDao.findById(commentId).map(_.id), Some(commentId))
+
   test("getCommentListWithDeleted"):
     val commentId1 = springDB.run:
       sql"select nextval('s_msgid') as msgid".map(rs => rs.int("msgid")).single.apply().get

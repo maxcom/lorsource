@@ -17,7 +17,7 @@ package ru.org.linux.topic
 import com.google.common.base.Preconditions
 import org.springframework.stereotype.Service
 import org.springframework.validation.{Errors, MapBindingResult}
-import ru.org.linux.auth.{AccessViolationException, AnySession}
+import ru.org.linux.auth.{AccessViolationException, AnySession, AuthorizedSession}
 import ru.org.linux.comment.{Comment, CommentReadService}
 import ru.org.linux.group.Group
 import ru.org.linux.markup.MarkupType
@@ -251,9 +251,20 @@ class TopicPermissionService(commentService: CommentReadService, deleteInfoDao: 
     if topic.deleted || topic.draft || topic.isCommentsHidden then
       false
     else if comment.deleted then
-      currentUser.opt.exists: session =>
-        deleteInfoDao.getDeleteInfo(comment.id).exists: info =>
-          viewDeletedCommentChecker.checkViewDeletedComment(topic, comment, info)(using session).permitted
+      canViewDeletedComment(topic, comment)
     else
       true
+
+  /** Виден ли пользователю удалённый комментарий по отдельности (страница /view-deleted): проверка та же, что выполняет
+    * DeletedCommentController.
+    */
+  def canViewDeletedComment(topic: Topic, comment: Comment)(using session: AnySession): Boolean =
+    session.opt.exists(auth => deletedCommentPermitted(topic, comment)(using auth))
+
+  private def deletedCommentPermitted(topic: Topic, comment: Comment)(using auth: AuthorizedSession): Boolean =
+    deleteInfoDao.getDeleteInfo(comment.id) match
+      case Some(info) =>
+        viewDeletedCommentChecker.checkViewDeletedComment(topic, comment, info).permitted
+      case None =>
+        false
 }

@@ -44,8 +44,8 @@ class ViewDeletedCommentChecker(slowModeChecker: SlowModeChecker):
       .restrict(slowModeChecker.checkChain(session.user))
       .seal
 
-  /** Один удаленный комментарий: страница /view-deleted и предпросмотр ответа
-    * (TopicPermissionService.canShowReplyPreview)
+  /** Один удаленный комментарий: страница /view-deleted, переход к нему по ссылке (TopicController.jumpMessage) и
+    * предпросмотр ответа (TopicPermissionService.canShowReplyPreview)
     */
   def checkViewDeletedComment(topic: Topic, comment: Comment, deleteInfo: DeleteInfo)(using
       session: AuthorizedSession): Permission =

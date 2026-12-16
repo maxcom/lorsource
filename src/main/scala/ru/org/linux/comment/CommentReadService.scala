@@ -38,6 +38,15 @@ class CommentReadService(commentDao: CommentDao, springDB: SpringDB) {
   @throws[MessageNotFoundException]
   def getById(id: Int): Comment = commentDao.getById(id)
 
+  /** Найти объект комментария по идентификационному номеру
+    *
+    * @param id
+    *   идентификационный номер комментария
+    * @return
+    *   объект комментария или None, если комментария нет
+    */
+  def findById(id: Int): Option[Comment] = commentDao.findById(id)
+
   /**
    * Проверка, имеет ли указанный комментарий ответы.
    *

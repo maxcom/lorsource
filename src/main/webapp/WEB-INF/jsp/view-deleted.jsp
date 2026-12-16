@@ -27,7 +27,7 @@
 
 <nav>
 <c:if test="${template.moderatorSession}">
-  <a class="btn btn-default" href="${topic.link}?cid=${comment.id}">Перейти в топик</a></li>
+  <a class="btn btn-default" href="${topic.link}?deleted=true#comment-${comment.id}">Перейти в топик</a>
 </c:if>
 <c:if test="${not template.moderatorSession}">
   <a class="btn btn-default" href="${topic.link}">Перейти в топик</a></li>

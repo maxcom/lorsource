@@ -45,7 +45,16 @@ class CommentDao(springDB: SpringDB):
     *   при отсутствии сообщения
     */
   @throws[MessageNotFoundException]
-  def getById(id: Int): Comment =
+  def getById(id: Int): Comment = findById(id).getOrElse(throw new MessageNotFoundException(id))
+
+  /** Найти комментарий по id
+    *
+    * @param id
+    *   id нужного комментария
+    * @return
+    *   нужный комментарий или None, если его нет
+    */
+  def findById(id: Int): Option[Comment] =
     springDB.run:
       sql"""SELECT postdate, topic, userid, comments.id as msgid, comments.title,
             deleted, replyto, edit_count, edit_date, editor_id,
@@ -54,7 +63,6 @@ class CommentDao(springDB: SpringDB):
         .map(rs => Comment(rs.underlying))
         .single
         .apply()
-        .getOrElse(throw new MessageNotFoundException(id))
 
   /** Список комментариев топика
     *
