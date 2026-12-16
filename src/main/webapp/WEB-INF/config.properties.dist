@@ -30,6 +30,10 @@ LoginDelayMin=1000
 LoginDelayMax=3000
 
 EnableHsts=false
+
+# Проверка источника запроса (Sec-Fetch-Site, Origin) для небезопасных методов — работает вместе с CSRF-токеном.
+# При true запрос не с сайта отвергается (403), при false — только записывается в журнал (doc/csrf.md).
+CheckRequestOrigin=true
 # admin.emailAddress=bugz@linux.org.ru
 admin.emailAddress=specify_your_real_email_if_you_want_receive_messages
 

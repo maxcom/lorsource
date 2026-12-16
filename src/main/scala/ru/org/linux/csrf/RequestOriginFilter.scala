@@ -22,53 +22,83 @@ import org.springframework.web.util.WebUtils
 
 import ru.org.linux.spring.SiteConfig
 
-/** Первый этап замены CSRF-токена проверкой источника запроса (doc/csrf.md): ничего не блокирует, а записывает в журнал
-  * запросы, которые отклонила бы [[RequestOriginPolicy]].
+/** Проверка источника запроса небезопасным методом по заголовкам, которые ставит сам браузер (doc/csrf.md). Работает
+  * вместе с проверкой CSRF-токена, а не вместо неё: фильтр стоит в цепочке сразу после CsrfFilter, поэтому запрос с
+  * неверным токеном до него не доходит.
   *
-  * Стоит в цепочке сразу после CsrfFilter: запрос с неверным токеном до фильтра не доходит, поэтому строка с csrf=valid
-  * — запрос, который сегодня проходит, а после включения проверки получит 403. Шесть путей с ручной проверкой
-  * (`SpringSecurityConfiguration.ManuallyCheckedCsrfPaths`) CsrfFilter пропускает; для них фильтр сверяет токен сам,
-  * если тело не multipart, — csrf=invalid в строке означает, что запрос отклонён и сейчас.
+  * Режим задаёт `CheckRequestOrigin` (`SiteConfig.checkRequestOrigin`):
+  *   - включён (по умолчанию) — запрос, который не прошла [[RequestOriginPolicy]], получает 403 через
+  *     [[CsrfAccessDeniedHandler]]; о каждом отказе пишется строка в журнал;
+  *   - выключен — запрос уходит дальше по цепочке, фильтр только записывает в журнал те, которые отклонила бы проверка.
+  *     Строка пишется только при cookie CSRF_TOKEN: без неё запрос и сейчас не проходит проверку токена.
+  *
+  * Шесть путей с ручной проверкой (`SpringSecurityConfiguration.ManuallyCheckedCsrfPaths`) CsrfFilter пропускает, и до
+  * фильтра доходит запрос с любым токеном. Для строки журнала фильтр сверяет токен сам, если тело не multipart; на
+  * решение токен не влияет.
   */
-class RequestOriginFilter(siteConfig: SiteConfig) extends OncePerRequestFilter:
+class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAccessDeniedHandler)
+    extends OncePerRequestFilter:
   private val policy = RequestOriginPolicy(RequestOriginPolicy.trustedOrigins(siteConfig.getSecureURI))
+  private val reject = siteConfig.checkRequestOrigin
 
   private val RememberMeCookie = "remember_me"
   private val MultipartToken = "multipart"
+  private val NoCookieToken = "-"
+  private val Rejected = "Запрос отклонён проверкой источника"
+  private val WouldReject = "Запрос отклонила бы проверка источника"
 
   override protected def doFilterInternal(
       request: HttpServletRequest,
       response: HttpServletResponse,
       filterChain: FilterChain): Unit =
-    wouldReject(request).foreach(logger.warn(_))
+    if !denied(request) then
+      filterChain.doFilter(request, response)
+    else
+      logLine(request).foreach(logger.warn(_))
 
-    filterChain.doFilter(request, response)
+      if reject then
+        accessDeniedHandler.handle(request, response, RequestOriginDeniedException())
+      else
+        filterChain.doFilter(request, response)
 
-  /** Строка журнала для запроса, который отклонила бы проверка источника. None — запрос разрешён, безопасный метод или
-    * нет cookie CSRF_TOKEN: без неё запрос и сейчас не проходит проверку токена.
-    */
-  def wouldReject(request: HttpServletRequest): Option[String] =
+  /** Запрос небезопасным методом, который не прошла проверка источника */
+  def denied(request: HttpServletRequest): Boolean =
     if RequestOriginPolicy.SafeMethods.contains(request.getMethod) then
-      None
+      false
     else
       val secFetchSite = request.getHeader(RequestOriginPolicy.SecFetchSiteHeader)
       val origin = request.getHeader(RequestOriginPolicy.OriginHeader)
 
-      if policy.allows(secFetchSite, origin) then
-        None
-      else
-        csrfTokenState(request).map: token =>
-          val rememberMe =
-            if hasCookie(request, RememberMeCookie) then
-              "yes"
-            else
-              "no"
+      !policy.allows(secFetchSite, origin)
 
-          s"Запрос отклонила бы проверка источника: ${request.getMethod} ${request.getRequestURI}, " +
-            s"${RequestOriginPolicy.SecFetchSiteHeader}=${value(secFetchSite)}, " +
-            s"${RequestOriginPolicy.OriginHeader}=${value(origin)}, csrf=$token, " +
-            s"$RememberMeCookie=$rememberMe, ip=${request.getRemoteAddr}, " +
-            s"User-Agent=${value(request.getHeader("User-Agent"))}"
+  /** Строка журнала для отклонённого запроса ([[denied]]). None — режим журнала и нет cookie CSRF_TOKEN: без неё запрос
+    * и сейчас не проходит проверку токена.
+    */
+  def logLine(request: HttpServletRequest): Option[String] =
+    val token = csrfTokenState(request)
+
+    Option.when(reject || token.isDefined):
+      val verdict =
+        if reject then
+          Rejected
+        else
+          WouldReject
+
+      val secFetchSite = value(request.getHeader(RequestOriginPolicy.SecFetchSiteHeader))
+      val origin = value(request.getHeader(RequestOriginPolicy.OriginHeader))
+      val userAgent = value(request.getHeader("User-Agent"))
+
+      val rememberMe =
+        if hasCookie(request, RememberMeCookie) then
+          "yes"
+        else
+          "no"
+
+      s"$verdict: ${request.getMethod} ${request.getRequestURI}, " +
+        s"${RequestOriginPolicy.SecFetchSiteHeader}=$secFetchSite, " +
+        s"${RequestOriginPolicy.OriginHeader}=$origin, csrf=${token.getOrElse(NoCookieToken)}, " +
+        s"$RememberMeCookie=$rememberMe, ip=${request.getRemoteAddr}, User-Agent=$userAgent"
+  end logLine
 
   /** None — cookie CSRF_TOKEN нет; multipart — тело не разбирается, токен остаётся неизвестным */
   private def csrfTokenState(request: HttpServletRequest): Option[String] =

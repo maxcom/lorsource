@@ -16,14 +16,16 @@ package ru.org.linux.test
 
 import munit.{BaseFunSuite, FunFixtures}
 import org.jsoup.Jsoup
-import ru.org.linux.csrf.CSRFProtectionService
+import ru.org.linux.csrf.{CSRFProtectionService, RequestOriginPolicy}
 import ru.org.linux.scalikejdbc.Transaction
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.section.Section
 import scalikejdbc.*
+import sttp.capabilities.Effect
 import sttp.client4.*
 import sttp.client4.httpclient.HttpClientSyncBackend
 import sttp.model.{HeaderNames, StatusCode, Uri}
+import sttp.shared.Identity
 
 import java.io.File
 import scala.jdk.CollectionConverters.*
@@ -43,7 +45,31 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
   val GalleryGroup = 19393 // раздел «Галерея» (imagepost: формы add.jsp и edit.jsp — multipart)
   val GalleryImage = "src/test/resources/images/i_want_to_be_a_hero__apng_animated__by_tamalesyatole-d5ht8eu.png"
 
-  val backend: SyncBackend = HttpClientSyncBackend()
+  /** Бэкенд, который не подменяет заголовки, — для тестов проверки источника запроса, которым нужен запрос не из
+    * браузера.
+    */
+  val rawBackend: SyncBackend = HttpClientSyncBackend()
+
+  /** Источник сайта в том виде, в каком браузер ставит его в Origin: источник MainUrl, совпадает с источником SecureUrl */
+  val SiteOrigin = "http://127.0.0.1:8080"
+
+  /** Как браузер: запрос небезопасным методом уходит с Origin сайта. Проверка источника запроса (RequestOriginFilter,
+    * CheckRequestOrigin включён по умолчанию) иначе отвергает его — как и любой клиент без этого заголовка. Origin или
+    * Sec-Fetch-Site, заданные тестом, не заменяются.
+    */
+  val backend: SyncBackend = new SyncBackend:
+    override def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Identity[Response[T]] =
+      val carriesOrigin =
+        RequestOriginPolicy.SafeMethods.contains(request.method.method) ||
+          request.header(RequestOriginPolicy.OriginHeader).isDefined ||
+          request.header(RequestOriginPolicy.SecFetchSiteHeader).isDefined
+
+      if carriesOrigin then
+        rawBackend.send(request)
+      else
+        rawBackend.send(request.header(RequestOriginPolicy.OriginHeader, SiteOrigin))
+
+    override def close(): Unit = rawBackend.close()
 
   def doLogin(user: String = TestUser, password: String = TestPassword): String = {
     val response = basicRequest

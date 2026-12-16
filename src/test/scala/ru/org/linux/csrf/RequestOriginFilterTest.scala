@@ -23,121 +23,202 @@ import jakarta.servlet.http.{Cookie, HttpServletRequest, HttpServletResponse}
 import munit.FunSuite
 import org.springframework.mock.web.{MockFilterChain, MockHttpServletRequest, MockHttpServletResponse}
 
+import ru.org.linux.auth.AccessViolationException
 import ru.org.linux.spring.SiteConfig
 
-/** Фильтр работает в режиме «только журнал»: строка описывает запрос, который отклонила бы проверка источника, а сам
-  * запрос всегда уходит дальше по цепочке.
+/** Фильтр в двух режимах (`CheckRequestOrigin`): включённый (по умолчанию) отвергает запросы, которые не прошла
+  * проверка источника; выключенный только записывает их в журнал и пропускает дальше по цепочке.
   */
 class RequestOriginFilterTest extends FunSuite:
   private val TrustedOrigin = "https://www.linux.org.ru"
   private val Token = "5f1c0d8e-7f0e-4a3b-9c2d-000000000001"
   private val OtherToken = "00000000-0000-0000-0000-000000000002"
 
-  private val filter = RequestOriginFilter(new SiteConfig(config(s"$TrustedOrigin/")))
+  private val rejecting = newFilter(checkRequestOrigin = None)
+  private val logging = newFilter(Some("false"))
+  private val filters = Seq("включён" -> rejecting, "выключен" -> logging)
 
   test("безопасные методы фильтр не рассматривает"):
-    for method <- RequestOriginPolicy.SafeMethods.toSeq do
-      assertEquals(filter.wouldReject(withCsrf(httpRequest(method, "/"))), None, method)
+    for (name, filter) <- filters do
+      for method <- RequestOriginPolicy.SafeMethods.toSeq do
+        val request = withCsrf(httpRequest(method, "/"))
+        val chain = MockFilterChain()
+
+        filter.doFilter(request, new MockHttpServletResponse, chain)
+
+        assertEquals(chain.getRequest eq request, true, s"$name $method")
 
   test("same-origin разрешён без Origin"):
-    val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
-    request.addHeader("Sec-Fetch-Site", "same-origin")
+    for (name, filter) <- filters do
+      val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
+      request.addHeader("Sec-Fetch-Site", "same-origin")
 
-    assertEquals(filter.wouldReject(request), None)
+      assertEquals(filter.denied(request), false, name)
 
   test("доверенный Origin разрешён без Sec-Fetch-Site"):
+    for (name, filter) <- filters do
+      val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
+      request.addHeader("Origin", TrustedOrigin)
+
+      assertEquals(filter.denied(request), false, name)
+
+  test("включённый режим: без свойства CheckRequestOrigin защита не снимается"):
+    assertEquals(rejecting.logLine(withCsrf(httpRequest("POST", "/add_comment.jsp"))).isDefined, true)
+
+  test("включённый режим: отклонённый запрос не уходит дальше по цепочке и получает 403"):
     val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
-    request.addHeader("Origin", TrustedOrigin)
+    val response = new MockHttpServletResponse
+    val chain = MockFilterChain()
 
-    assertEquals(filter.wouldReject(request), None)
+    rejecting.doFilter(request, response, chain)
 
-  test("без обоих заголовков запрос с верным токеном попадает в журнал"):
-    val line = filter
-      .wouldReject(withCsrf(httpRequest("POST", "/add_comment.jsp")))
-      .getOrElse(fail("нет строки журнала"))
+    assertEquals(response.getStatus, HttpServletResponse.SC_FORBIDDEN)
+    assertEquals(Option(chain.getRequest), None)
+    assertEquals(
+      request.getAttribute("exception").asInstanceOf[AccessViolationException].getMessage,
+      CsrfAccessDeniedHandler.RequestOriginMessage)
+
+  test("включённый режим: отказ не зависит от токена"):
+    // путь с ручной проверкой токена CsrfFilter пропускает: без заголовков запрос получает 403 и без cookie CSRF_TOKEN,
+    // и с неверным токеном
+    val requests = Seq(
+      "без cookie" -> httpRequest("POST", "/add_comment.jsp"),
+      "с неверным токеном" -> withCsrf(httpRequest("POST", "/add_comment.jsp"), OtherToken))
+
+    for (name, request) <- requests do
+      val response = new MockHttpServletResponse
+      val chain = MockFilterChain()
+
+      rejecting.doFilter(request, response, chain)
+
+      assertEquals(response.getStatus, HttpServletResponse.SC_FORBIDDEN, name)
+      assertEquals(Option(chain.getRequest), None, name)
+
+  test("включённый режим: о каждом отказе пишется в журнал, csrf=- без cookie CSRF_TOKEN"):
+    val expected =
+      "Запрос отклонён проверкой источника: POST /add_comment.jsp, Sec-Fetch-Site=-, Origin=-, " +
+        "csrf=valid, remember_me=no, ip=192.0.2.1, User-Agent=-"
+
+    assertEquals(rejecting.logLine(withCsrf(httpRequest("POST", "/add_comment.jsp"))), Some(expected))
+
+    val noCookie = httpRequest("POST", "/add_comment.jsp")
+
+    assertEquals(
+      rejecting.logLine(noCookie),
+      Some(
+        "Запрос отклонён проверкой источника: POST /add_comment.jsp, Sec-Fetch-Site=-, Origin=-, " +
+          "csrf=-, remember_me=no, ip=192.0.2.1, User-Agent=-")
+    )
+
+  test("включённый режим: разрешённый запрос уходит дальше по цепочке"):
+    val sameOrigin = withCsrf(httpRequest("POST", "/add_comment.jsp"))
+    sameOrigin.addHeader("Sec-Fetch-Site", "same-origin")
+
+    val trusted = httpRequest("DELETE", "/x")
+    trusted.addHeader("Origin", TrustedOrigin)
+
+    for request <- Seq(sameOrigin, trusted) do
+      val chain = MockFilterChain()
+      val response = new MockHttpServletResponse
+
+      rejecting.doFilter(request, response, chain)
+
+      assertEquals(chain.getRequest eq request, true, request.getMethod)
+      assert(response.getStatus != HttpServletResponse.SC_FORBIDDEN, request.getMethod)
+
+  test("выключенный режим: без обоих заголовков запрос с верным токеном попадает в журнал"):
+    val line = logging.logLine(withCsrf(httpRequest("POST", "/add_comment.jsp"))).getOrElse(fail("нет строки журнала"))
     val expected =
       "Запрос отклонила бы проверка источника: POST /add_comment.jsp, Sec-Fetch-Site=-, Origin=-, " +
         "csrf=valid, remember_me=no, ip=192.0.2.1, User-Agent=-"
 
     assertEquals(line, expected)
 
-  test("cross-site с чужим Origin попадает в журнал"):
+  test("выключенный режим: cross-site с чужим Origin попадает в журнал"):
     val request = withCsrf(httpRequest("DELETE", "/x"))
     request.addHeader("Sec-Fetch-Site", "cross-site")
     request.addHeader("Origin", "https://evil.example")
     request.addHeader("User-Agent", "Mozilla/5.0")
 
-    val line = filter.wouldReject(request).getOrElse(fail("нет строки журнала"))
+    val line = logging.logLine(request).getOrElse(fail("нет строки журнала"))
 
     assert(line.contains("DELETE /x, "), line)
     assert(line.contains("Sec-Fetch-Site=cross-site"), line)
     assert(line.contains("Origin=https://evil.example"), line)
     assert(line.contains("User-Agent=Mozilla/5.0"), line)
 
-  test("строка журнала различает верный и неверный токен и наличие remember_me"):
+  test("выключенный режим: строка журнала различает верный и неверный токен и наличие remember_me"):
     val valid = withCsrf(httpRequest("POST", "/a"))
     valid.setCookies(new Cookie(CSRFProtectionService.CSRF_COOKIE, Token), new Cookie("remember_me", "value"))
-    assert(filter.wouldReject(valid).exists(_.contains("csrf=valid, remember_me=yes")))
+    assert(logging.logLine(valid).exists(_.contains("csrf=valid, remember_me=yes")))
 
     val invalid = withCsrf(httpRequest("POST", "/b"), OtherToken)
-    assert(filter.wouldReject(invalid).exists(_.contains("csrf=invalid")))
+    assert(logging.logLine(invalid).exists(_.contains("csrf=invalid")))
 
     val noParam = httpRequest("POST", "/c")
     noParam.setCookies(new Cookie(CSRFProtectionService.CSRF_COOKIE, Token))
-    assert(filter.wouldReject(noParam).exists(_.contains("csrf=invalid")))
+    assert(logging.logLine(noParam).exists(_.contains("csrf=invalid")))
 
-  test("без cookie CSRF_TOKEN запрос в журнал не попадает: он и сейчас не проходит проверку токена"):
-    assertEquals(filter.wouldReject(httpRequest("POST", "/add_comment.jsp")), None)
+  test(
+    "выключенный режим: без cookie CSRF_TOKEN запрос в журнал не попадает — он и сейчас не проходит проверку токена"):
+    assertEquals(logging.logLine(httpRequest("POST", "/add_comment.jsp")), None)
 
     val empty = httpRequest("POST", "/add_comment.jsp")
     empty.setCookies(new Cookie(CSRFProtectionService.CSRF_COOKIE, ""))
-    assertEquals(filter.wouldReject(empty), None)
+    assertEquals(logging.logLine(empty), None)
 
-  test("multipart-тело фильтр не разбирает"):
+  test("выключенный режим: multipart-тело фильтр не разбирает"):
     val request = withCsrf(httpRequest("POST", "/add.jsp"), OtherToken)
     request.setContentType("multipart/form-data; boundary=xyz")
 
-    assert(filter.wouldReject(request).exists(_.contains("csrf=multipart")))
+    assert(logging.logLine(request).exists(_.contains("csrf=multipart")))
 
-  test("запрос всегда уходит дальше по цепочке"):
+  test("выключенный режим: отклонённый запрос всегда уходит дальше по цепочке"):
     val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
     val chain = MockFilterChain()
 
-    filter.doFilter(request, new MockHttpServletResponse, chain)
+    logging.doFilter(request, new MockHttpServletResponse, chain)
 
-    assert(filter.wouldReject(request).isDefined)
-    assert(chain.getRequest eq request)
+    assert(logging.logLine(request).isDefined)
+    assertEquals(chain.getRequest eq request, true)
 
   test("повторная диспетчеризация того же запроса не рассматривает его второй раз"):
     // страницу 403/500 контейнер рендерит повторным проходом цепочки (ERROR), асинхронный контроллер — ASYNC;
     // цепочка при этом проходится целиком, пропускается только сам фильтр
-    val checked = AtomicInteger()
-    val counting =
-      new RequestOriginFilter(new SiteConfig(config(s"$TrustedOrigin/"))):
-        override protected def doFilterInternal(
-            request: HttpServletRequest,
-            response: HttpServletResponse,
-            filterChain: FilterChain): Unit =
-          checked.incrementAndGet()
-          super.doFilterInternal(request, response, filterChain)
+    for (name, checkRequestOrigin) <- Seq("включён" -> None, "выключен" -> Some("false")) do
+      val checked = AtomicInteger()
+      val counting = newFilter(checkRequestOrigin, () => checked.incrementAndGet())
+      val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
 
-    val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
+      counting.doFilter(request, new MockHttpServletResponse, MockFilterChain())
+      assertEquals(checked.get(), 1, name)
 
-    counting.doFilter(request, new MockHttpServletResponse, MockFilterChain())
-    assertEquals(checked.get(), 1)
+      // ERROR OncePerRequestFilter распознаёт по атрибуту jakarta.servlet.error.request_uri, ASYNC — по типу диспетчера
+      request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, request.getRequestURI)
 
-    // ERROR OncePerRequestFilter распознаёт по атрибуту jakarta.servlet.error.request_uri, ASYNC — по типу диспетчера
-    request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, request.getRequestURI)
+      for dispatcherType <- Seq(DispatcherType.ERROR, DispatcherType.ASYNC) do
+        request.setDispatcherType(dispatcherType)
+        val chain = MockFilterChain()
 
-    for dispatcherType <- Seq(DispatcherType.ERROR, DispatcherType.ASYNC) do
-      request.setDispatcherType(dispatcherType)
-      val chain = MockFilterChain()
+        counting.doFilter(request, new MockHttpServletResponse, chain)
 
-      counting.doFilter(request, new MockHttpServletResponse, chain)
+        assertEquals(chain.getRequest eq request, true, s"$name $dispatcherType")
 
-      assert(chain.getRequest eq request, dispatcherType.toString)
+      assertEquals(checked.get(), 1, name)
 
-    assertEquals(checked.get(), 1)
+  /** Фильтр над доверенным источником TrustedOrigin; `check` вызывается в начале каждого прохода doFilterInternal */
+  private def newFilter(checkRequestOrigin: Option[String], check: Runnable = () => ()): RequestOriginFilter =
+    val properties = config(s"$TrustedOrigin/")
+
+    checkRequestOrigin.foreach(properties.setProperty("CheckRequestOrigin", _))
+
+    new RequestOriginFilter(new SiteConfig(properties), CsrfAccessDeniedHandler()):
+      override protected def doFilterInternal(
+          request: HttpServletRequest,
+          response: HttpServletResponse,
+          filterChain: FilterChain): Unit =
+        check.run()
+        super.doFilterInternal(request, response, filterChain)
 
   private def httpRequest(method: String, uri: String): MockHttpServletRequest =
     val request = MockHttpServletRequest(method, uri)
