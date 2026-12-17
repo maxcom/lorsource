@@ -20,6 +20,7 @@ import ru.org.linux.csrf.{CSRFProtectionService, RequestOriginPolicy}
 import ru.org.linux.scalikejdbc.Transaction
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.section.Section
+import ru.org.linux.util.LorURI
 import scalikejdbc.*
 import sttp.capabilities.Effect
 import sttp.client4.*
@@ -34,7 +35,29 @@ import sttp.model.Part
 
 trait WebHelper extends FunFixtures { self: BaseFunSuite =>
   val AuthCookie = "remember_me"
-  val MainUrl: Uri = Uri.unsafeParse("http://127.0.0.1:8080/")
+
+  /** MainUrl приложения: DemoDb.appProperty читает те же config.properties.dist и config.properties, что и webapp под
+    * тестовым Jetty. В worktree порт в них свой (doc/worktrees.md).
+    */
+  private val mainUrl: String =
+    Option(DemoDb.appProperty("MainUrl")).getOrElse(throw new AssertionError("MainUrl is not set in config.properties.dist"))
+
+  /** Адрес тестового Jetty. */
+  val MainUrl: Uri = Uri.unsafeParse(mainUrl)
+
+  // Maven передаёт в JVM тестов свойства из командной строки, в том числе lor.http.port из .mvn/maven.config — порт,
+  // на котором слушает Jetty. Расхождение с MainUrl означало бы, что тесты ходят не туда: говорим об этом сразу, а не
+  // отказом соединения в каждом веб-тесте
+  private def checkJettyPort(jettyPort: String): Unit =
+    val defaultPort = if MainUrl.scheme.contains("https") then 443 else 80
+
+    require(
+      jettyPort.toIntOption.contains(MainUrl.port.getOrElse(defaultPort)),
+      s"lor.http.port=$jettyPort не совпадает с портом MainUrl=$MainUrl: в worktree разошлись .mvn/maven.config " +
+        "и config.properties (doc/worktrees.md)"
+    )
+
+  Option(System.getProperty("lor.http.port")).foreach(checkJettyPort)
 
   /** Ник для входа по умолчанию — обычный пользователь, найденный в тестовой базе (DemoDb.PlainUser): фиксированный
     * ник из demo.db может оказаться заблокированным в новом срезе, и вход по нему не авторизует сессию.
@@ -51,7 +74,7 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
   val rawBackend: SyncBackend = HttpClientSyncBackend()
 
   /** Источник сайта в том виде, в каком браузер ставит его в Origin: источник MainUrl, совпадает с источником SecureUrl */
-  val SiteOrigin = "http://127.0.0.1:8080"
+  val SiteOrigin: String = RequestOriginPolicy.origin(LorURI.parse(mainUrl))
 
   /** Как браузер: запрос небезопасным методом уходит с Origin сайта. Проверка источника запроса (RequestOriginFilter,
     * CheckRequestOrigin включён по умолчанию) иначе отвергает его — как и любой клиент без этого заголовка. Origin или

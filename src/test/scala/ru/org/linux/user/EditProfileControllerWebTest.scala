@@ -152,8 +152,11 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
       .send(backend)
 
     assertEquals(StatusCode.Found, cr2.code, "redirect status")
-    assertEquals(Some(Uri.unsafeParse("http://127.0.0.1:8080/people/JB/profile")),
-      cr2.header(HeaderNames.Location).map(Uri.unsafeParse).map(MainUrl.resolve), "redirect location")
+    assertEquals(
+      Some(MainUrl.resolve(Uri.unsafeParse("people/JB/profile"))),
+      cr2.header(HeaderNames.Location).map(Uri.unsafeParse).map(MainUrl.resolve),
+      "redirect location"
+    )
 
   test("ChangePassword"):
     val auth = doLogin("maxcom", MAXCOM_PASS)
@@ -314,8 +317,11 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
       .send(backend)
 
     assertEquals(StatusCode.Found, cr.code, "redirect status")
-    assertEquals(Some(Uri.unsafeParse("http://127.0.0.1:8080/people/maxcom/profile")),
-      cr.header(HeaderNames.Location).map(Uri.unsafeParse).map(MainUrl.resolve), "redirect location")
+    assertEquals(
+      Some(MainUrl.resolve(Uri.unsafeParse("people/maxcom/profile"))),
+      cr.header(HeaderNames.Location).map(Uri.unsafeParse).map(MainUrl.resolve),
+      "redirect location"
+    )
 
     val stored = userDao.getUser(userDao.findUserId("maxcom"))
 

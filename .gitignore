@@ -21,4 +21,5 @@ docker/db/
 server.log
 trace.json
 src/main/webapp/WEB-INF/config.properties
+.mvn/maven.config
 .opencode

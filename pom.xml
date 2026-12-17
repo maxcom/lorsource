@@ -53,6 +53,12 @@
     <sttp.version>4.1.3</sttp.version>
     <flexmark.version>0.64.8</flexmark.version>
     <jackson.version>2.23.0</jackson.version>
+
+    <!-- Порты dev-сервера (jetty:run-war) и Jetty интеграционных тестов; stop-порт читает jetty:stop. Одноимённых
+         user-property у плагина нет, поэтому переопределить их можно только отсюда: worktree подставляет свои значения
+         через .mvn/maven.config (doc/worktrees.md) -->
+    <lor.http.port>8080</lor.http.port>
+    <lor.stop.port>9999</lor.stop.port>
   </properties>
 
   <dependencies>
@@ -1353,7 +1359,7 @@
         </executions>
         <configuration>
           <stopKey>foo</stopKey>
-          <stopPort>9999</stopPort>
+          <stopPort>${lor.stop.port}</stopPort>
           <stopWait>20</stopWait>
           <webApp>
             <war>${project.build.directory}/${project.build.finalName}</war>
@@ -1372,7 +1378,7 @@
           </systemProperties>
 
           <httpConnector>
-            <port>8080</port>
+            <port>${lor.http.port}</port>
           </httpConnector>
         </configuration>
       </plugin>
