@@ -22,7 +22,8 @@ import sttp.model.StatusCode
 import ru.org.linux.test.WebHelper
 
 /** Проверка источника запроса в реальной цепочке фильтров (springapp-security.xml) при включённом по умолчанию
-  * CheckRequestOrigin. WebHelper.backend ставит Origin, как браузер, поэтому запросы здесь уходят через rawBackend.
+  * CheckRequestOrigin. WebHelper.backend ставит Origin, как браузер, поэтому запросы здесь уходят через rawBackend — он
+  * не ставит ни Origin, ни Referer.
   */
 class RequestOriginWebTest extends FunSuite with WebHelper:
   private val ForeignOrigin = "https://evil.example"
@@ -53,6 +54,35 @@ class RequestOriginWebTest extends FunSuite with WebHelper:
     val response = postLogout().header(RequestOriginPolicy.OriginHeader, SiteOrigin).send(rawBackend)
 
     assertEquals(response.code, StatusCode.Found)
+
+  test("без заголовков источника Referer своего источника проходит"):
+    // Firefox до 70-й версии не посылает ни Sec-Fetch-Site, ни Origin
+    val response = postLogout().header(RequestOriginPolicy.RefererHeader, s"$SiteOrigin/topic/1234").send(rawBackend)
+
+    assertEquals(response.code, StatusCode.Found)
+
+  test("Referer чужого источника отвергается с 403"):
+    val referers = Seq(
+      "https://evil.example/topic/1234",
+      "https" + SiteOrigin.drop("http".length), // другая схема
+      s"$SiteOrigin.evil.example/topic/1234", // источник сайта — начало чужого хоста
+      s"https://evil.example/?next=$SiteOrigin/topic/1234"
+    )
+
+    for referer <- referers do
+      val response = postLogout().header(RequestOriginPolicy.RefererHeader, referer).send(rawBackend)
+
+      assertEquals(response.code, StatusCode.Forbidden, referer)
+      assert(response.body.merge.contains(CsrfAccessDeniedHandler.RequestOriginMessage), referer)
+
+  test("Origin: null отвергается с 403 даже со своим Referer"):
+    // sandboxed iframe: браузер, приславший Origin, уже назвал источник, Referer его не заменяет
+    val response = postLogout()
+      .header(RequestOriginPolicy.OriginHeader, "null")
+      .header(RequestOriginPolicy.RefererHeader, s"$SiteOrigin/topic/1234")
+      .send(rawBackend)
+
+    assertDenied(response)
 
   test("неверный токен без заголовков источника: 403 с сообщением о CSRF — токен проверяется первым"):
     val response = postLogout(token = "wrong-csrf-value").send(rawBackend)

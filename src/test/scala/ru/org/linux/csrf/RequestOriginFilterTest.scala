@@ -33,6 +33,7 @@ class RequestOriginFilterTest extends FunSuite:
   private val TrustedOrigin = "https://www.linux.org.ru"
   private val Token = "5f1c0d8e-7f0e-4a3b-9c2d-000000000001"
   private val OtherToken = "00000000-0000-0000-0000-000000000002"
+  private val NoHeaders = "Sec-Fetch-Site=-, Origin=-, Referer=-, "
 
   private val rejecting = newFilter(checkRequestOrigin = None)
   private val logging = newFilter(Some("false"))
@@ -59,6 +60,14 @@ class RequestOriginFilterTest extends FunSuite:
     for (name, filter) <- filters do
       val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
       request.addHeader("Origin", TrustedOrigin)
+
+      assertEquals(filter.denied(request), false, name)
+
+  test("без Sec-Fetch-Site и Origin Referer своего источника разрешает запрос"):
+    // Firefox до 70-й версии не посылает ни того, ни другого
+    for (name, filter) <- filters do
+      val request = withCsrf(httpRequest("POST", "/reactions/ajax"))
+      request.addHeader("Referer", s"$TrustedOrigin/topic/1234")
 
       assertEquals(filter.denied(request), false, name)
 
@@ -94,9 +103,20 @@ class RequestOriginFilterTest extends FunSuite:
       assertEquals(response.getStatus, HttpServletResponse.SC_FORBIDDEN, name)
       assertEquals(Option(chain.getRequest), None, name)
 
+  test("включённый режим: чужой Referer не помогает — запрос получает 403"):
+    val request = withCsrf(httpRequest("POST", "/reactions/ajax"))
+    request.addHeader("Referer", "https://beta.linux.org.ru/topic/1234")
+    val response = new MockHttpServletResponse
+    val chain = MockFilterChain()
+
+    rejecting.doFilter(request, response, chain)
+
+    assertEquals(response.getStatus, HttpServletResponse.SC_FORBIDDEN)
+    assertEquals(Option(chain.getRequest), None)
+
   test("включённый режим: о каждом отказе пишется в журнал, csrf=- без cookie CSRF_TOKEN"):
     val expected =
-      "Запрос отклонён проверкой источника: POST /add_comment.jsp, Sec-Fetch-Site=-, Origin=-, " +
+      "Запрос отклонён проверкой источника: POST /add_comment.jsp, " + NoHeaders +
         "csrf=valid, remember_me=no, ip=192.0.2.1, User-Agent=-"
 
     assertEquals(rejecting.logLine(withCsrf(httpRequest("POST", "/add_comment.jsp"))), Some(expected))
@@ -106,7 +126,7 @@ class RequestOriginFilterTest extends FunSuite:
     assertEquals(
       rejecting.logLine(noCookie),
       Some(
-        "Запрос отклонён проверкой источника: POST /add_comment.jsp, Sec-Fetch-Site=-, Origin=-, " +
+        "Запрос отклонён проверкой источника: POST /add_comment.jsp, " + NoHeaders +
           "csrf=-, remember_me=no, ip=192.0.2.1, User-Agent=-")
     )
 
@@ -117,7 +137,10 @@ class RequestOriginFilterTest extends FunSuite:
     val trusted = httpRequest("DELETE", "/x")
     trusted.addHeader("Origin", TrustedOrigin)
 
-    for request <- Seq(sameOrigin, trusted) do
+    val byReferer = withCsrf(httpRequest("POST", "/reactions/ajax"))
+    byReferer.addHeader("Referer", s"$TrustedOrigin/topic/1234")
+
+    for request <- Seq(sameOrigin, trusted, byReferer) do
       val chain = MockFilterChain()
       val response = new MockHttpServletResponse
 
@@ -126,10 +149,56 @@ class RequestOriginFilterTest extends FunSuite:
       assertEquals(chain.getRequest eq request, true, request.getMethod)
       assert(response.getStatus != HttpServletResponse.SC_FORBIDDEN, request.getMethod)
 
+  test("о запросе, прошедшем по Referer, пишется в журнал в обоих режимах"):
+    val request = withCsrf(httpRequest("POST", "/reactions/ajax"))
+    request.addHeader("Referer", s"$TrustedOrigin/topic/1234?page=1#comment")
+    request.setCookies(new Cookie(CSRFProtectionService.CSRF_COOKIE, Token), new Cookie("remember_me", "value"))
+    request.addHeader("User-Agent", "Mozilla/5.0 (Android 8.1.0; Tablet; rv:68.0) Gecko/68.0 Firefox/68.0")
+
+    val expected =
+      "Запрос прошёл по Referer: POST /reactions/ajax, Sec-Fetch-Site=-, Origin=-, " +
+        "Referer=https://www.linux.org.ru, csrf=valid, remember_me=yes, ip=192.0.2.1, " +
+        "User-Agent=Mozilla/5.0 (Android 8.1.0; Tablet; rv:68.0) Gecko/68.0 Firefox/68.0"
+
+    for (name, filter) <- filters do
+      assertEquals(filter.passedByReferer(request), Some(expected), name)
+
+  test("строка о проходе по Referer не пишется запросу, который прошёл проверку по-другому"):
+    val own = s"$TrustedOrigin/topic/1234"
+
+    val withOrigin = withCsrf(httpRequest("POST", "/a"))
+    withOrigin.addHeader("Origin", TrustedOrigin)
+
+    val withSecFetchSite = withCsrf(httpRequest("POST", "/a"))
+    withSecFetchSite.addHeader("Sec-Fetch-Site", "same-origin")
+
+    val safe = withCsrf(httpRequest("GET", "/a"))
+    safe.addHeader("Referer", own)
+
+    val nullOrigin = withCsrf(httpRequest("POST", "/a"))
+    nullOrigin.addHeader("Origin", "null")
+    nullOrigin.addHeader("Referer", own)
+
+    val foreignReferer = withCsrf(httpRequest("POST", "/a"))
+    foreignReferer.addHeader("Referer", "https://evil.example/")
+
+    val cases = Seq(
+      "с Origin" -> withOrigin,
+      "с Sec-Fetch-Site" -> withSecFetchSite,
+      "безопасный метод" -> safe,
+      "без Referer" -> withCsrf(httpRequest("POST", "/a")),
+      "с Origin: null" -> nullOrigin,
+      "с чужим Referer" -> foreignReferer
+    )
+
+    for (name, filter) <- filters do
+      for (how, request) <- cases do
+        assertEquals(filter.passedByReferer(request), None, s"$name, $how")
+
   test("выключенный режим: без обоих заголовков запрос с верным токеном попадает в журнал"):
     val line = logging.logLine(withCsrf(httpRequest("POST", "/add_comment.jsp"))).getOrElse(fail("нет строки журнала"))
     val expected =
-      "Запрос отклонила бы проверка источника: POST /add_comment.jsp, Sec-Fetch-Site=-, Origin=-, " +
+      "Запрос отклонила бы проверка источника: POST /add_comment.jsp, " + NoHeaders +
         "csrf=valid, remember_me=no, ip=192.0.2.1, User-Agent=-"
 
     assertEquals(line, expected)
@@ -146,6 +215,16 @@ class RequestOriginFilterTest extends FunSuite:
     assert(line.contains("Sec-Fetch-Site=cross-site"), line)
     assert(line.contains("Origin=https://evil.example"), line)
     assert(line.contains("User-Agent=Mozilla/5.0"), line)
+
+  test("в строке журнала Referer — источник без пути и запроса, invalid — если источник не разобрался"):
+    def lineWith(referer: String): String =
+      val request = withCsrf(httpRequest("POST", "/a"))
+      request.addHeader("Referer", referer)
+      logging.logLine(request).getOrElse(fail("нет строки журнала"))
+
+    assert(lineWith("https://evil.example/path?x=1#y").contains("Referer=https://evil.example, csrf=valid"))
+    assert(lineWith(s"$TrustedOrigin/topic/1234").contains(s"Referer=$TrustedOrigin, csrf=valid"))
+    assert(lineWith("/topic/1234").contains("Referer=invalid, csrf=valid"))
 
   test("выключенный режим: строка журнала различает верный и неверный токен и наличие remember_me"):
     val valid = withCsrf(httpRequest("POST", "/a"))
@@ -166,6 +245,14 @@ class RequestOriginFilterTest extends FunSuite:
     val empty = httpRequest("POST", "/add_comment.jsp")
     empty.setCookies(new Cookie(CSRFProtectionService.CSRF_COOKIE, ""))
     assertEquals(logging.logLine(empty), None)
+
+  test("выключенный режим: без cookie CSRF_TOKEN в журнал не попадает и запрос, прошедший по Referer"):
+    val request = httpRequest("POST", "/a")
+    request.addHeader("Referer", s"$TrustedOrigin/topic/1234")
+
+    assertEquals(logging.passedByReferer(request), None)
+    // во включённом режиме пишется каждое решение фильтра
+    assert(rejecting.passedByReferer(request).isDefined)
 
   test("выключенный режим: multipart-тело фильтр не разбирает"):
     val request = withCsrf(httpRequest("POST", "/add.jsp"), OtherToken)

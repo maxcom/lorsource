@@ -48,11 +48,11 @@ object CsrfAccessDeniedHandler:
 
   /** Текст страницы 403 для запроса, который пришёл не с сайта: страница дописывает точку */
   val RequestOriginMessage =
-    "Запрос пришёл не с сайта. Обновите страницу и повторите попытку; если ошибка повторяется, проверьте, что " +
-      "прокси и расширения браузера не удаляют заголовки Origin и Sec-Fetch-Site"
+    "Запрос пришёл не с сайта. Перезагрузите страницу и повторите попытку; если ошибка повторяется, обновите браузер и " +
+      "проверьте, что его настройки, прокси и расширения не удаляют заголовки Origin, Referer и Sec-Fetch-Site"
 
 /** Отказ запросу небезопасным методом, источник которого не подтверждён заголовками `Sec-Fetch-Site` и `Origin`
-  * (`RequestOriginFilter`). Не бросается: фильтр передаёт его в `CsrfAccessDeniedHandler`, как это делает CsrfFilter с
-  * `CsrfException`.
+  * (`RequestOriginFilter`), а без них — `Referer` своего источника. Не бросается: фильтр передаёт его в
+  * `CsrfAccessDeniedHandler`, как это делает CsrfFilter с `CsrfException`.
   */
 final class RequestOriginDeniedException extends AccessDeniedException(CsrfAccessDeniedHandler.RequestOriginMessage)

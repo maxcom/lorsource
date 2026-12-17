@@ -261,12 +261,14 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
 - Protection is token-based: `CsrfFilter` compares the cookie `CSRF_TOKEN` with the request parameter `csrf`; six POST
   paths (`SpringSecurityConfiguration.ManuallyCheckedCsrfPaths`) are checked by their controllers through
   `CSRFProtectionService.checkCSRF`
-- A request-origin check (`Sec-Fetch-Site`, `Origin`) works alongside the token: `RequestOriginFilter` is in the chain
-  right after `CsrfFilter`. `CheckRequestOrigin` (`SiteConfig`, default `true`) selects the mode: on — a request the
-  check rejects gets 403 through `CsrfAccessDeniedHandler`, and a WARN line is written for every rejection; off — the
-  filter blocks nothing and writes the WARN line only for requests that carry the CSRF cookie. The test Jetty runs
-  with the default, so `WebHelper.backend` sends `Origin` on every non-safe request like a browser; tests of the
-  rejection go through `WebHelper.rawBackend`. The policy, the log format and the rollout are in `doc/csrf.md`
+- A request-origin check (`Sec-Fetch-Site`, `Origin`; `Referer` only when both are absent) works alongside the token:
+  `RequestOriginFilter` is in the chain right after `CsrfFilter`. `CheckRequestOrigin` (`SiteConfig`, default `true`)
+  selects the mode: on — a request the check rejects gets 403 through `CsrfAccessDeniedHandler`, and a WARN line is
+  written for every rejection; off — the filter blocks nothing and writes the WARN line only for requests that carry
+  the CSRF cookie. A request admitted by `Referer` alone (Firefox before 70) gets an INFO line in either mode. The test
+  Jetty runs with the default, so `WebHelper.backend` sends `Origin` on every non-safe request like a browser; tests
+  of the rejection and of the `Referer` fallback go through `WebHelper.rawBackend`. The policy, the log format and the
+  rollout are in `doc/csrf.md`
 - State-changing handlers must stay on non-safe methods: both checks ignore `GET`, `HEAD`, `OPTIONS` and `TRACE`
 
 ### Form Binding & Client Errors

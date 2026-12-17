@@ -32,6 +32,9 @@ import ru.org.linux.spring.SiteConfig
   *   - выключен — запрос уходит дальше по цепочке, фильтр только записывает в журнал те, которые отклонила бы проверка.
   *     Строка пишется только при cookie CSRF_TOKEN: без неё запрос и сейчас не проходит проверку токена.
   *
+  * О запросе, прошедшем только по `Referer` (браузер без `Sec-Fetch-Site` и `Origin`), в обоих режимах пишется строка
+  * INFO: по ним видно, какому браузеру ещё нужен резерв ([[passedByReferer]]).
+  *
   * Шесть путей с ручной проверкой (`SpringSecurityConfiguration.ManuallyCheckedCsrfPaths`) CsrfFilter пропускает, и до
   * фильтра доходит запрос с любым токеном. Для строки журнала фильтр сверяет токен сам, если тело не multipart; на
   * решение токен не влияет.
@@ -44,32 +47,37 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
   private val RememberMeCookie = "remember_me"
   private val MultipartToken = "multipart"
   private val NoCookieToken = "-"
+  private val NoHeader = "-"
+  private val InvalidReferer = "invalid"
   private val Rejected = "Запрос отклонён проверкой источника"
   private val WouldReject = "Запрос отклонила бы проверка источника"
+  private val PassedByReferer = "Запрос прошёл по Referer"
 
   override protected def doFilterInternal(
       request: HttpServletRequest,
       response: HttpServletResponse,
       filterChain: FilterChain): Unit =
-    if !denied(request) then
-      filterChain.doFilter(request, response)
-    else
+    if denied(request) then
       logLine(request).foreach(logger.warn(_))
 
       if reject then
         accessDeniedHandler.handle(request, response, RequestOriginDeniedException())
       else
         filterChain.doFilter(request, response)
+    else
+      passedByReferer(request).foreach(logger.info(_))
+      filterChain.doFilter(request, response)
 
   /** Запрос небезопасным методом, который не прошла проверка источника */
   def denied(request: HttpServletRequest): Boolean =
     if RequestOriginPolicy.SafeMethods.contains(request.getMethod) then
       false
     else
-      val secFetchSite = request.getHeader(RequestOriginPolicy.SecFetchSiteHeader)
-      val origin = request.getHeader(RequestOriginPolicy.OriginHeader)
-
-      !policy.allows(secFetchSite, origin)
+      !policy.allows(
+        request.getHeader(RequestOriginPolicy.SecFetchSiteHeader),
+        request.getHeader(RequestOriginPolicy.OriginHeader),
+        request.getHeader(RequestOriginPolicy.RefererHeader)
+      )
 
   /** Строка журнала для отклонённого запроса ([[denied]]). None — режим журнала и нет cookie CSRF_TOKEN: без неё запрос
     * и сейчас не проходит проверку токена.
@@ -77,28 +85,31 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
   def logLine(request: HttpServletRequest): Option[String] =
     val token = csrfTokenState(request)
 
-    Option.when(reject || token.isDefined):
+    Option.when(logged(token)):
       val verdict =
         if reject then
           Rejected
         else
           WouldReject
 
-      val secFetchSite = value(request.getHeader(RequestOriginPolicy.SecFetchSiteHeader))
-      val origin = value(request.getHeader(RequestOriginPolicy.OriginHeader))
-      val userAgent = value(request.getHeader("User-Agent"))
+      line(request, verdict, token)
 
-      val rememberMe =
-        if hasCookie(request, RememberMeCookie) then
-          "yes"
-        else
-          "no"
+  /** Строка журнала для запроса небезопасным методом, который прошла только `Referer`: ни `Sec-Fetch-Site`, ни
+    * `Origin`, источник в `Referer` — доверенный. None — запрос прошла проверку по другим заголовкам, безопасным
+    * методом или не прошла вовсе. Как и [[logLine]], в режиме журнала пишется только при cookie CSRF_TOKEN.
+    */
+  def passedByReferer(request: HttpServletRequest): Option[String] =
+    val onlyReferer =
+      !RequestOriginPolicy.SafeMethods.contains(request.getMethod) &&
+        request.getHeader(RequestOriginPolicy.SecFetchSiteHeader) == null &&
+        request.getHeader(RequestOriginPolicy.OriginHeader) == null && !denied(request)
 
-      s"$verdict: ${request.getMethod} ${request.getRequestURI}, " +
-        s"${RequestOriginPolicy.SecFetchSiteHeader}=$secFetchSite, " +
-        s"${RequestOriginPolicy.OriginHeader}=$origin, csrf=${token.getOrElse(NoCookieToken)}, " +
-        s"$RememberMeCookie=$rememberMe, ip=${request.getRemoteAddr}, User-Agent=$userAgent"
-  end logLine
+    if onlyReferer then
+      val token = csrfTokenState(request)
+
+      Option.when(logged(token))(line(request, PassedByReferer, token))
+    else
+      None
 
   /** None — cookie CSRF_TOKEN нет; multipart — тело не разбирается, токен остаётся неизвестным */
   private def csrfTokenState(request: HttpServletRequest): Option[String] =
@@ -117,7 +128,38 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
         else
           "invalid"
 
+  /** В режиме журнала строка пишется только при cookie CSRF_TOKEN: без неё запрос и сейчас не проходит проверку токена
+    */
+  private def logged(token: Option[String]): Boolean = reject || token.isDefined
+
+  private def line(request: HttpServletRequest, verdict: String, token: Option[String]): String =
+    val secFetchSite = value(request.getHeader(RequestOriginPolicy.SecFetchSiteHeader))
+    val origin = value(request.getHeader(RequestOriginPolicy.OriginHeader))
+    val referer = refererValue(request)
+    val userAgent = value(request.getHeader("User-Agent"))
+
+    val rememberMe =
+      if hasCookie(request, RememberMeCookie) then
+        "yes"
+      else
+        "no"
+
+    s"$verdict: ${request.getMethod} ${request.getRequestURI}, " +
+      s"${RequestOriginPolicy.SecFetchSiteHeader}=$secFetchSite, " +
+      s"${RequestOriginPolicy.OriginHeader}=$origin, ${RequestOriginPolicy.RefererHeader}=$referer, " +
+      s"csrf=${token.getOrElse(NoCookieToken)}, " +
+      s"$RememberMeCookie=$rememberMe, ip=${request.getRemoteAddr}, User-Agent=$userAgent"
+
+  /** `-` — заголовка нет; `invalid` — есть, но источник из него не получился */
+  private def refererValue(request: HttpServletRequest): String =
+    val referer = request.getHeader(RequestOriginPolicy.RefererHeader)
+
+    if referer == null then
+      NoHeader
+    else
+      RequestOriginPolicy.refererOrigin(referer).getOrElse(InvalidReferer)
+
   private def hasCookie(request: HttpServletRequest, name: String): Boolean = WebUtils.getCookie(request, name) != null
 
-  private def value(headerValue: String): String = Option(headerValue).filter(_.nonEmpty).getOrElse("-")
+  private def value(headerValue: String): String = Option(headerValue).filter(_.nonEmpty).getOrElse(NoHeader)
 end RequestOriginFilter
