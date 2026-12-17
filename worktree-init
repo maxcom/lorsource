@@ -1,0 +1,340 @@
+#!/bin/sh
+#
+# Copyright 1998-2026 Linux.org.ru
+#    Licensed under the Apache License, Version 2.0 (the "License");
+#    you may not use this file except in compliance with the License.
+#    You may obtain a copy of the License at
+#
+#        http://www.apache.org/licenses/LICENSE-2.0
+#
+#    Unless required by applicable law or agreed to in writing, software
+#    distributed under the License is distributed on an "AS IS" BASIS,
+#    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#    See the License for the specific language governing permissions and
+#    limitations under the License.
+
+# Среда разработки для git worktree: свои порты Jetty и своя база, чтобы сборки и dev-серверы нескольких worktree не
+# мешали друг другу. Всё созданное локально для worktree:
+#
+#   .mvn/maven.config          порты Jetty (lor.http.port, lor.stop.port) и адрес БД для Liquibase — Maven читает
+#                              файл при каждом запуске в каталоге проекта
+#   WEB-INF/config.properties  jdbc.url, MainUrl, SecureUrl, WSUrl приложения (файл gitignored)
+#   база lor_<имя>             клон шаблона lor_demo — sql/demo.db, загруженный как в .devcontainer/init-db.sh
+#
+# В основном checkout ничего из этого нет: там сборка работает с портами 8080/9999 и базой lor, и скрипт в нём
+# отказывается запускаться. Повторный запуск в том же worktree ничего не меняет. Правила — doc/worktrees.md.
+
+set -eu
+
+ROOT=$(cd "$(dirname "$0")" && pwd)
+CONFIG_DIR=$ROOT/src/main/webapp/WEB-INF
+MAVEN_CONFIG=$ROOT/.mvn/maven.config
+TEMPLATE=lor_demo
+TEMPLATE_MARK='demo.db sha256='
+WORKTREE_MARK='worktree: '
+HTTP_BASE=8100
+STOP_BASE=9900
+MAX_SLOT=99
+LOCK=${TMPDIR:-/tmp}/lorsource-worktree-init.lock
+LOAD_LOG=${TMPDIR:-/tmp}/lorsource-worktree-init-demo-db.log
+
+die() {
+  echo "worktree-init: $*" >&2
+  exit 1
+}
+
+usage() {
+  cat <<EOF
+usage: ./worktree-init [--reset-db] [--no-migrate]
+       ./worktree-init --prune
+
+  --reset-db     пересоздать базу worktree из шаблона и очистить target/uploads
+  --no-migrate   не запускать liquibase:update
+  --prune        удалить базы worktree, которых больше нет; запускается откуда угодно в репозитории
+
+Реквизиты PostgreSQL — PGHOST (по умолчанию postgres), PGUSER, PGPASSWORD, как у psql.
+EOF
+}
+
+# SQL к базе: -At — результат без заголовков, ON_ERROR_STOP — ошибка запроса останавливает скрипт
+sql() {
+  psql -w -d "$1" -At -v ON_ERROR_STOP=1 -c "$2"
+}
+
+db_exists() {
+  [ "$(sql postgres "select 1 from pg_database where datname = '$1'")" = "1" ]
+}
+
+db_comment() {
+  sql postgres "select coalesce(shobj_description(oid, 'pg_database'), '') from pg_database where datname = '$1'"
+}
+
+# Значение ключа из config.properties.dist (key=value) или sql/liquibase.config (key: value): последнее определение
+property() {
+  sed -n -E "s/^[[:space:]]*$1[[:space:]]*[:=][[:space:]]*//p" | tail -n 1
+}
+
+# Занят ли TCP-порт. lsof есть не везде; без него проверка пропускается
+listening() {
+  command -v lsof >/dev/null 2>&1 || return 1
+  lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
+}
+
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
+
+# Порт Jetty из maven.config другого worktree — пусто, если файла или свойства там нет
+worktree_http_port() {
+  if [ -f "$1/.mvn/maven.config" ]; then
+    sed -n -E 's/^-Dlor\.http\.port=([0-9]+).*/\1/p' "$1/.mvn/maven.config"
+  fi
+}
+
+# Адрес БД с другим именем: последняя часть пути заменяется на имя базы, параметры после ? сохраняются
+with_db() {
+  case $1 in
+    jdbc:*://*/*) ;;
+    *) die "unexpected JDBC URL: $1" ;;
+  esac
+
+  printf '%s\n' "$1" | sed -E "s#(/[^/?]+)([?].*)?\$#/$2\2#"
+}
+
+RESET_DB=0
+NO_MIGRATE=0
+PRUNE=0
+
+while [ $# -gt 0 ]; do
+  option=$1
+
+  case $option in
+    --reset-db) RESET_DB=1; shift ;;
+    --no-migrate) NO_MIGRATE=1; shift ;;
+    --prune) PRUNE=1; shift ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -*) die "unknown option: $option (see --help)" ;;
+    *) die "unexpected argument: $option" ;;
+  esac
+done
+
+[ "$PRUNE" -eq 0 ] || [ "$RESET_DB$NO_MIGRATE" = "00" ] || die "--prune takes no other options"
+
+export PGHOST="${PGHOST:-postgres}"
+
+if [ "${PGUSER+set}" = set ]; then
+  export PGUSER
+fi
+
+if [ "${PGPASSWORD+set}" = set ]; then
+  export PGPASSWORD
+fi
+
+for tool in psql createdb dropdb; do
+  command -v "$tool" >/dev/null 2>&1 || die "$tool not found: install the PostgreSQL client tools"
+done
+
+# Шаблон: demo.db без подключений к нему — иначе CREATE DATABASE … TEMPLATE не сработает. Пересоздаётся, когда слепок
+# в репозитории изменился (отпечаток хранится в комментарии базы)
+ensure_template() {
+  demo_db=$ROOT/sql/demo.db
+  [ -f "$demo_db" ] || die "demo.db not found: $demo_db"
+  sum=$(sha256 "$demo_db")
+
+  if db_exists "$TEMPLATE"; then
+    if [ "$(db_comment "$TEMPLATE")" = "$TEMPLATE_MARK$sum" ]; then
+      return 0
+    fi
+
+    echo "worktree-init: $TEMPLATE is built from another demo.db, recreating"
+    dropdb -w -- "$TEMPLATE" || die "cannot drop $TEMPLATE: nothing may be connected to it"
+  fi
+
+  # Как .devcontainer/init-db.sh и CI: базу создаёт владелец схемы, расширения делает тот, кто запускает скрипт
+  # (суперпользователь), дамп загружает владелец. psql не останавливается на ошибках прав при загрузке (CREATE
+  # EXTENSION в дампе выполняется повторно), поэтому результат проверяется запросом
+  owner=$(property username < "$ROOT/sql/liquibase.config")
+  owner_password=$(property password < "$ROOT/sql/liquibase.config")
+  app_user=$(property jdbc.user < "$CONFIG_DIR/config.properties.dist")
+
+  missing=$(sql postgres "select string_agg(role, ' ') from unnest(array['$owner', '$app_user', 'jamwiki']) as role
+    where not exists (select 1 from pg_roles where rolname = role)")
+  [ -z "$missing" ] || die "PostgreSQL roles missing: $missing (they are created by .devcontainer/init-db.sh)"
+
+  echo "worktree-init: creating $TEMPLATE from sql/demo.db"
+  createdb -w -O "$owner" -- "$TEMPLATE"
+  sql "$TEMPLATE" 'create extension hstore'
+  sql "$TEMPLATE" 'create extension fuzzystrmatch'
+
+  if ! PGPASSWORD="$owner_password" psql -w -q -f "$demo_db" -U "$owner" -d "$TEMPLATE" > /dev/null 2> "$LOAD_LOG"; then
+    die "loading demo.db failed, see $LOAD_LOG"
+  fi
+
+  topics=$(sql "$TEMPLATE" 'select count(*) from topics')
+  [ "$topics" -gt 0 ] || die "$TEMPLATE is empty after loading demo.db, see $LOAD_LOG"
+
+  sql postgres "comment on database \"$TEMPLATE\" is '$TEMPLATE_MARK$sum'"
+}
+
+if [ "$PRUNE" -eq 1 ]; then
+  live=$(git -C "$ROOT" worktree list --porcelain)
+  TAB=$(printf '\t')
+
+  sql postgres "select datname || '$TAB' || coalesce(shobj_description(oid, 'pg_database'), '')
+    from pg_database where datname like 'lor\_%'" |
+    while IFS="$TAB" read -r db comment; do
+      case $comment in
+        "$WORKTREE_MARK"*) ;;
+        *) continue ;;
+      esac
+
+      path=${comment#"$WORKTREE_MARK"}
+
+      if printf '%s\n' "$live" | grep -Fxq -- "worktree $path" && [ -d "$path" ]; then
+        continue
+      fi
+
+      echo "worktree-init: dropping $db, its worktree $path is gone"
+      dropdb -w -- "$db"
+    done
+
+  if printf '%s\n' "$live" | grep -q '^prunable'; then
+    echo "worktree-init: some worktrees are not pruned yet: git worktree prune"
+  fi
+
+  exit 0
+fi
+
+# Дальше — режим настройки worktree: скрипт должен лежать в его корне
+top=$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null) || die "$ROOT is not a git checkout"
+[ "$(cd "$top" && pwd -P)" = "$(cd "$ROOT" && pwd -P)" ] || die "the script must be run from the root of the worktree"
+
+git_dir=$(cd "$ROOT" && git rev-parse --path-format=absolute --git-dir)
+common_dir=$(cd "$ROOT" && git rev-parse --path-format=absolute --git-common-dir)
+[ "$git_dir" != "$common_dir" ] ||
+  die "this is the main checkout: it keeps the default ports and the database lor, run the script in a worktree (doc/worktrees.md)"
+
+# Имя базы — имя каталога worktree без префикса lorsource- (lorsource-sast → lor_sast); идентификатор PostgreSQL —
+# до 63 байт, поэтому lor_ и не больше 56 символов [a-z0-9_]
+name=$(basename "$ROOT" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed -E 's/^lorsource[-_]//')
+name=$(printf '%s\n' "$name" | LC_ALL=C sed -E -e 's/[^a-z0-9]+/_/g' -e 's/^_+//' -e 's/_+$//' | LC_ALL=C cut -c1-56)
+[ -n "$name" ] || name=wt
+DB=lor_$name
+
+# Номер порта выделяется по списку worktree, поэтому два одновременных запуска не должны выбрать один слот
+mkdir "$LOCK" 2>/dev/null || die "another worktree-init is running; if it is not, remove $LOCK"
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+http_port=
+stop_port=
+
+if [ -f "$MAVEN_CONFIG" ]; then
+  http_port=$(sed -n -E 's/^-Dlor\.http\.port=([0-9]+).*/\1/p' "$MAVEN_CONFIG" | tail -n 1)
+  stop_port=$(sed -n -E 's/^-Dlor\.stop\.port=([0-9]+).*/\1/p' "$MAVEN_CONFIG" | tail -n 1)
+
+  if [ -z "$http_port" ] || [ -z "$stop_port" ]; then
+    die "$MAVEN_CONFIG exists but does not set lor.http.port and lor.stop.port"
+  fi
+fi
+
+if [ -z "$http_port" ]; then
+  used=$(git -C "$ROOT" worktree list --porcelain | sed -n 's/^worktree //p' |
+    while IFS= read -r worktree; do
+      worktree_http_port "$worktree"
+    done)
+
+  slot=1
+
+  while [ "$slot" -le "$MAX_SLOT" ]; do
+    candidate=$((HTTP_BASE + slot))
+
+    if ! printf '%s\n' "$used" | grep -qx -- "$candidate" &&
+      ! listening "$candidate" && ! listening "$((STOP_BASE + slot))"; then
+      http_port=$candidate
+      stop_port=$((STOP_BASE + slot))
+      break
+    fi
+
+    slot=$((slot + 1))
+  done
+
+  [ -n "$http_port" ] || die "no free slot: ports $((HTTP_BASE + 1))-$((HTTP_BASE + MAX_SLOT)) are taken"
+fi
+
+if [ ! -f "$MAVEN_CONFIG" ]; then
+  mkdir -p "$ROOT/.mvn"
+
+  cat > "$MAVEN_CONFIG" <<EOF
+# Создан worktree-init: порты Jetty и адрес БД Liquibase этого worktree. Файл gitignored, не коммитить (doc/worktrees.md).
+-Dlor.http.port=$http_port
+-Dlor.stop.port=$stop_port
+-Dliquibase.url=$(with_db "$(property url < "$ROOT/sql/liquibase.config")" "$DB")
+EOF
+fi
+
+# Адреса сайта и база приложения. Хост остаётся 127.0.0.1: по нему отключаются FloodProtector и SearchRateLimiter,
+# а тесты на это рассчитаны. Остальные ключи существующего файла сохраняются
+jdbc_url=$(with_db "$(property jdbc.url < "$CONFIG_DIR/config.properties.dist")" "$DB")
+tmp=$CONFIG_DIR/.config.properties.worktree-init
+
+{
+  if [ -f "$CONFIG_DIR/config.properties" ]; then
+    grep -vE '^[[:space:]]*(MainUrl|SecureUrl|WSUrl|jdbc\.url)[[:space:]]*=' "$CONFIG_DIR/config.properties" || true
+  else
+    echo "# Создан worktree-init: адреса сайта и база этого worktree. Файл gitignored, не коммитить (doc/worktrees.md)."
+  fi
+
+  echo "MainUrl=http://127.0.0.1:$http_port/"
+  echo "SecureUrl=http://127.0.0.1:$http_port/"
+  echo "WSUrl=ws://127.0.0.1:$http_port/"
+  echo "jdbc.url=$jdbc_url"
+} > "$tmp"
+
+mv "$tmp" "$CONFIG_DIR/config.properties"
+
+# Сброс базы — новый слепок, а последовательность images_id_seq в нём начинается заново: каталоги прошлых загрузок
+# заставляют приложение отвечать 500 на сохранении картинки (doc/demo-db.md)
+if [ "$RESET_DB" -eq 1 ]; then
+  rm -rf "$ROOT/target/uploads"
+fi
+
+if db_exists "$DB" && [ "$RESET_DB" -eq 0 ]; then
+  created_for=$(db_comment "$DB")
+  [ "$created_for" = "$WORKTREE_MARK$ROOT" ] ||
+    die "$DB already exists but was not created for this worktree ($created_for); drop it or run with --reset-db"
+else
+  if db_exists "$DB"; then
+    echo "worktree-init: dropping $DB"
+    dropdb -w -- "$DB" || die "cannot drop $DB: stop the dev server and the tests connected to it"
+  fi
+
+  ensure_template
+
+  echo "worktree-init: creating $DB from $TEMPLATE"
+  createdb -w -T "$TEMPLATE" -- "$DB" || die "cannot clone $TEMPLATE: nothing may be connected to it"
+
+  comment_path=$(printf '%s' "$ROOT" | sed "s/'/''/g")
+  sql postgres "comment on database \"$DB\" is '$WORKTREE_MARK$comment_path'"
+fi
+
+if [ "$NO_MIGRATE" -eq 0 ]; then
+  command -v mvn >/dev/null 2>&1 || die "mvn not found: run with --no-migrate and apply the migrations yourself"
+  echo "worktree-init: mvn liquibase:update"
+  (cd "$ROOT" && mvn --batch-mode --no-transfer-progress liquibase:update) || die "liquibase:update failed"
+fi
+
+cat <<EOF
+worktree-init: ready
+  dev server   http://127.0.0.1:$http_port/     mvn -DskipTests package jetty:run-war
+  database     $DB, a clone of $TEMPLATE
+  files        .mvn/maven.config, src/main/webapp/WEB-INF/config.properties
+EOF

@@ -59,8 +59,9 @@ mvn test -Dtest=ru.org.linux.topic.TopicControllerIntegrationTest
 mvn test -Dtest=StringUtilTest#processTitle
 ```
 `-Dtest` overrides Surefire's includes/excludes, so this also runs a single `*IntegrationTest` class directly,
-skipping the Jetty/Liquibase lifecycle — but PostgreSQL must still be up. `*WebTest` classes speak HTTP to
-`http://127.0.0.1:8080/` and need a server there — the test Jetty of the full lifecycle below.
+skipping the Jetty/Liquibase lifecycle — but PostgreSQL must still be up. `*WebTest` classes speak HTTP to the app's
+`MainUrl` (`http://127.0.0.1:8080/` unless a worktree overrides it) and need a server there — the test Jetty of the full
+lifecycle below.
 
 **Run integration tests / a single one:**
 ```bash
@@ -72,11 +73,11 @@ mvn integration-test -Dit.test=TopicControllerIntegrationTest
 
 `mvn verify` lifecycle (all automatic, per pom.xml):
 1. Liquibase `update` (phase `pre-integration-test`)
-2. Jetty starts the built webapp on port 8080 (`pre-integration-test`)
+2. Jetty starts the built webapp on port `lor.http.port` — 8080 unless a worktree overrides it (`pre-integration-test`)
 3. Failsafe runs `*IntegrationTest` (Spring context, DB) and `*WebTest` (HTTP against the live Jetty)
 4. Jetty stops (`post-integration-test`)
 
-The test Jetty binds the same port 8080 as the dev server — stop the dev server before `mvn verify`.
+The test Jetty binds the same HTTP port as the dev server — stop the dev server before `mvn verify`.
 
 Test stdout/stderr is redirected to files (`redirectTestOutputToFile`), not the console — look in
 `target/surefire-reports/<Class>-output.txt` (unit) and `target/failsafe-reports/<Class>-output.txt` (integration)
@@ -93,9 +94,10 @@ the CI workflow and the devcontainer Dockerfile install `libatomic1` for it, and
 ### Database & Environment Prerequisites
 
 - Integration tests and the dev server need PostgreSQL with **hostname `postgres` resolvable** — the JDBC URL
-  `jdbc:postgresql://postgres:5432/lor` is hard-coded in `src/test/resources/database.xml` (app user
-  `linuxweb`/`linuxweb`) and in `sql/liquibase.config` (owner `maxcom`/`maxcom`). Devcontainer and CI provide this
-  host; on bare metal add a `postgres` alias (e.g. in `/etc/hosts` → 127.0.0.1).
+  `jdbc:postgresql://postgres:5432/lor` is hard-coded as `jdbc.url` in `WEB-INF/config.properties.dist`, which the app,
+  the test contexts (`database*.xml`) and `DemoDb` read, and as `url` in `sql/liquibase.config` (owner
+  `maxcom`/`maxcom`). Devcontainer and CI provide this host; on bare metal add a `postgres` alias (e.g. in
+  `/etc/hosts` → 127.0.0.1).
 - Database `lor` must exist with extensions `hstore` and `fuzzystrmatch`, loaded from `sql/demo.db`, with users
   `maxcom`, `linuxweb`, `jamwiki` (created by `.devcontainer/init-db.sh`; CI in `.github/workflows/it.yml` mirrors it).
 - `sql/demo.db` is built from a production dump by `sql/make-demo-db.sh` (rules in `doc/demo-db.md`): the public data
@@ -126,7 +128,8 @@ the CI workflow and the devcontainer Dockerfile install `libatomic1` for it, and
 - Runtime config comes from the committed `WEB-INF/config.properties.dist` (always loaded). A local
   `src/main/webapp/WEB-INF/config.properties` (**gitignored**) is optional and only overrides values of `.dist`
   (`applicationContext.xml` loads both and ignores missing files). The devcontainer init creates a minimal one holding
-  just the OpenSearch URL of the compose network.
+  just the OpenSearch URL of the compose network; `worktree-init` creates one with the ports and database of a worktree
+  (see Worktrees).
 - For the integration-test Jetty a third file, `src/test/resources/config-test.properties`, is copied into the exploded
   WAR's `WEB-INF/` at `pre-integration-test` (`maven-antrun-plugin`, execution `copy-test-config`) and overrides both. It
   sets `LoginDelayMin`/`LoginDelayMax` to 0: the random 1–3 s login and password-reset response delay would otherwise cost
@@ -152,7 +155,8 @@ devcontainer up --workspace-folder . --remove-existing-container   # rebuild fro
 mvn -DskipTests package jetty:run-war > server.log 2>&1 &
 ```
 
-Server: http://127.0.0.1:8080/ — **must be restarted after a change in Scala or Java code.** Stop with `mvn jetty:stop`
+Server: http://127.0.0.1:8080/ — in a worktree, the port that `./worktree-init` printed. **The server must be restarted
+after a change in Scala or Java code.** Stop with `mvn jetty:stop`
 (stopPort 9999). `jetty:run-war` takes the lifecycle through `package` first (unit tests included), so it rebuilds the
 webapp before starting.
 
@@ -174,6 +178,14 @@ All users in the test database have password `passwd`, except `anonymous` (empty
 * maxcom: administrator, full permissions
 * svu: moderator
 * edo: user (score >= 50)
+
+### Worktrees
+
+Several git worktrees can be built, tested and served at the same time, each with its own Jetty ports and its own
+database: run `./worktree-init` once in a new worktree — never in the main checkout, which keeps the defaults
+8080/9999 and `lor` — after that plain `mvn` works there as usual. `./worktree-init --reset-db` returns the worktree
+database to the snapshot, `./worktree-init --prune` drops the databases of worktrees that no longer exist. `mvn test`
+needs none of this. OpenSearch stays shared. Details: `doc/worktrees.md`.
 
 ### JavaScript & CSS Build (Maven-only — no npm)
 
@@ -293,10 +305,10 @@ src/
 ├── test/
 │   ├── scala/ru/org/linux/         # Scala tests (MUnit); no src/test/java
 │   ├── js/                         # JS tests (node:test)
-│   └── resources/                  # test configs (common.xml, database*.xml), config-test.properties, log4j2-test.xml
+│   └── resources/                  # test configs (common.xml, app-properties.xml, database*.xml), config-test.properties, log4j2-test.xml
 sql/                                # liquibase (main.xml, updates/); demo.db and make-demo-db.sh that builds it; demo-images/
                                     # placeholders and place-demo-images.sh that lays them out
-doc/                                # docs: data retention rules, demo.db rules, JS/CSS build, markup editor and inline comment form, edit-history diff, CSRF request-origin check
+doc/                                # docs: data retention rules, demo.db rules, JS/CSS build, markup editor and inline comment form, edit-history diff, CSRF request-origin check, parallel worktrees
 .devcontainer/                      # Docker Compose dev environment + init-db.sh
 deploy/                             # production configs: Tomcat, systemd unit, nginx
 ```
@@ -312,4 +324,5 @@ Update this file if the changes you have done are worth updating here. The inten
 idea of the project, from where you can explore further, if needed. Implementation details do not belong here: the
 JS/CSS build pipeline is described in `doc/js-build.md`, the markup editor, the inline comment form and the image
 deletion of the edit form in `doc/markup-editor.md`, the diff on the edit-history page in `doc/history-diff.md`, the
-request-origin check that works alongside the CSRF token in `doc/csrf.md` — update those documents instead.
+request-origin check that works alongside the CSRF token in `doc/csrf.md`, the ports and databases of parallel worktrees
+in `doc/worktrees.md` — update those documents instead.
