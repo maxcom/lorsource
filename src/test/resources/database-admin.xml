@@ -18,13 +18,16 @@
        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd"
         >
+  <!-- Адрес БД — как у приложения (app-properties.xml), а реквизиты — владельца схемы (maxcom, как в
+       sql/liquibase.config) -->
+  <import resource="classpath:app-properties.xml"/>
 
   <bean id="hikariConfig" class="com.zaxxer.hikari.HikariConfig">
     <property name="driverClassName">
       <value>org.postgresql.Driver</value>
     </property>
     <property name="jdbcUrl">
-      <value>jdbc:postgresql://postgres:5432/lor?stringtype=unspecified</value>
+      <value>${jdbc.url}</value>
     </property>
     <property name="username">
       <value>maxcom</value>

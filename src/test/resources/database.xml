@@ -18,24 +18,26 @@
        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd"
         >
+  <!-- Реквизиты приложения — из config.properties.dist и локального config.properties (app-properties.xml): как у
+       dev-сервера и webapp под тестовым Jetty. В worktree jdbc.url указывает на базу этого worktree (doc/worktrees.md).
+       Пул больше единицы нужен многопоточным интеграционным тестам (см. ReactionRateLimitConcurrencyIntegrationTest);
+       minimumIdle=1, чтобы кешируемые Spring-контексты не держали по 10 соединений (postgres по умолчанию допускает
+       max_connections=100); продакшен использует jdbc.poolSize=10 -->
+  <import resource="classpath:app-properties.xml"/>
 
   <bean id="hikariConfig" class="com.zaxxer.hikari.HikariConfig">
     <property name="driverClassName">
       <value>org.postgresql.Driver</value>
     </property>
-    <!-- TODO: здесь захардкодены реквизиты СУБД. Нужно будет потом вынести в ресурсы -->
     <property name="jdbcUrl">
-      <value>jdbc:postgresql://postgres:5432/lor?stringtype=unspecified</value>
+      <value>${jdbc.url}</value>
     </property>
     <property name="username">
-      <value>linuxweb</value>
+      <value>${jdbc.user}</value>
     </property>
     <property name="password">
-      <value>linuxweb</value>
+      <value>${jdbc.password}</value>
     </property>
-    <!-- пул больше единицы нужен многопоточным интеграционным тестам (см. ReactionRateLimitConcurrencyIntegrationTest);
-         minimumIdle=1, чтобы кешируемые Spring-контексты не держали по 10 соединений (postgres по умолчанию
-         допускает max_connections=100); продакшен использует jdbc.poolSize=10 -->
     <property name="minimumIdle" value="1"/>
     <property name="maximumPoolSize" value="10"/>
   </bean>
