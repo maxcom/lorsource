@@ -315,7 +315,7 @@ deploy/                             # production configs: Tomcat, systemd unit, 
 
 ## Git & Commit Rules
 
-* **Wait for Approval:** Do not commit or push changes without explicit user confirmation.
+* **Wait for Approval:** Do not push changes without explicit user confirmation.
 * Update the copyright year in all modified files to 2026.
 
 ## To LLM
