@@ -22,6 +22,7 @@ enum UserEventFilterEnum(val label: String, val dbType: String):
   case REFERENCE extends UserEventFilterEnum("упоминания", "REF")
   case TAG extends UserEventFilterEnum("теги", "TAG")
   case GROUP extends UserEventFilterEnum("форумы", "GROUP")
+  case TOPIC extends UserEventFilterEnum("мои топики", "TOPIC")
   case REACTION extends UserEventFilterEnum("реакции", "REACTION")
   case WARNING extends UserEventFilterEnum("предупреждения", "WARNING")
 

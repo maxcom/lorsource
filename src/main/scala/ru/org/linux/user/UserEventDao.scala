@@ -368,14 +368,14 @@ class UserEventDao(springDB: SpringDB):
       val affectedUsers =
         sql"""SELECT DISTINCT userid FROM user_events
           WHERE message_id IN ($topics)
-            AND type IN ('TAG', 'GROUP', 'REF', 'REPLY', 'WATCH', 'REACTION', 'WARNING')"""
+            AND type IN ('TAG', 'GROUP', 'REF', 'REPLY', 'WATCH', 'REACTION', 'WARNING', 'TOPIC')"""
           .map(rs => rs.int("userid"))
           .list
           .apply()
 
       sql"""DELETE FROM user_events
           WHERE message_id IN ($topics)
-            AND type IN ('TAG', 'GROUP', 'REF', 'REPLY', 'WATCH', 'REACTION', 'WARNING')"""
+            AND type IN ('TAG', 'GROUP', 'REF', 'REPLY', 'WATCH', 'REACTION', 'WARNING', 'TOPIC')"""
         .update
         .apply()
 

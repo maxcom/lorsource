@@ -83,6 +83,21 @@ object DemoDb:
         .apply()
         .getOrElse(throw new AssertionError("в тестовой базе нет обычного пользователя с score >= 500"))
 
+  /** Корректор — не модератор и не администратор: правит чужие топики премодерируемых разделов и подтверждает их, но не
+    * переносит топики и не отменяет подтверждение.
+    */
+  lazy val Corrector: String =
+    run:
+      sql"""SELECT nick FROM users
+            WHERE corrector AND NOT canmod AND NOT candel AND activated AND NOT blocked AND passwd <> ''
+              AND (frozen_until IS NULL OR frozen_until <= CURRENT_TIMESTAMP)
+            ORDER BY id
+            LIMIT 1"""
+        .map(rs => rs.string("nick"))
+        .single
+        .apply()
+        .getOrElse(throw new AssertionError("в тестовой базе нет корректора"))
+
   /** Обычный пользователь с низким score (ниже ViewDeletedScore): удалённые топики ему закрыты, и проверка их просмотра
     * называет причину «низкий score». Замороженные исключены: им PUT/POST могут запрещаться раньше. Служебная запись
     * «Deleted» (score 0) исключена: иначе первой по id выбирается она, и тест входит под ней.

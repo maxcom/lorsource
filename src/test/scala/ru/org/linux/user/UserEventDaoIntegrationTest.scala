@@ -135,6 +135,45 @@ class UserEventDaoIntegrationTest extends FunSuite with TransactionalTestSupport
     }
     assert(groupEventsOfTestTopic.isEmpty, "GROUP event is deleted together with the topic")
 
+  test("deleteTopicEvents removes TOPIC events"):
+    userEventDao.addEvent(
+      eventType = UserEventFilterEnum.TOPIC.getType,
+      userId = UserEventDaoIntegrationTest.TestUserId,
+      isPrivate = true,
+      topicId = Some(UserEventDaoIntegrationTest.TestTopicId),
+      commentId = None,
+      message = Some("Топик подтверждён, бонус +3"),
+      originUser = Some(userDao.findUserId("maxcom"))
+    )
+
+    def topicEventsOfTestTopic = userEventDao
+      .getRepliesForUser(UserEventDaoIntegrationTest.TestUserId, showPrivate = true, 50, 0, UserEventFilterEnum.TOPIC)
+      .filter(_.topicId == UserEventDaoIntegrationTest.TestTopicId)
+
+    val event = topicEventsOfTestTopic.headOption.getOrElse(fail("TOPIC event is not created"))
+    assertEquals(event.eventType, UserEventFilterEnum.TOPIC)
+    assertEquals(event.originUserId, userDao.findUserId("maxcom"))
+    assertEquals(event.eventMessage, "Топик подтверждён, бонус +3")
+
+    // приватное событие — только владельцу: в общей ленте пользователя его нет
+    assert(
+      userEventDao
+        .getRepliesForUser(
+          UserEventDaoIntegrationTest.TestUserId,
+          showPrivate = false,
+          50,
+          0,
+          UserEventFilterEnum.TOPIC)
+        .filter(_.topicId == UserEventDaoIntegrationTest.TestTopicId)
+        .isEmpty,
+      "private TOPIC event must not be visible to others"
+    )
+
+    springDB.localTx {
+      userEventDao.deleteTopicEvents(Seq(UserEventDaoIntegrationTest.TestTopicId))
+    }
+    assert(topicEventsOfTestTopic.isEmpty, "TOPIC event is deleted together with the topic")
+
   test("removeSyntax"):
     springDB.localTx {
       userEventDao.deleteTopicEvents(Seq(UserEventDaoIntegrationTest.TestTopicId))

@@ -127,6 +127,9 @@
       <c:when test="${topic.event.eventType == 'GROUP'}">
         <span title="Новый топик в форуме">📁</span>
       </c:when>
+      <c:when test="${topic.event.eventType == 'TOPIC'}">
+        <span title="Изменения вашего топика">✏️</span>
+      </c:when>
     </c:choose>
   </td>
   <td>
@@ -148,6 +151,11 @@
         <c:if test="${topic.event.closedWarning}"><s></c:if>
         <c:out value="${topic.event.eventMessage}" escapeXml="true"/> ${' '}
         <c:if test="${topic.event.closedWarning}"></s></c:if>
+      </c:if>
+
+      <c:if test="${topic.event.eventType == 'TOPIC'}">
+        <br>
+        <c:out value="${topic.event.eventMessage}" escapeXml="true"/>
       </c:if>
 
     <c:if test="${topic.event.unread}">&bull;</c:if>

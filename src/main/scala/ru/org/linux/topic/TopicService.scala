@@ -24,7 +24,7 @@ import org.springframework.web.multipart.MultipartFile
 import ru.org.linux.auth.AuthorizedSession
 import ru.org.linux.edithistory.{EditHistoryDao, EditHistoryObjectTypeEnum, EditHistoryRecord}
 import ru.org.linux.gallery.{Image, ImageService, UploadedImagePreview}
-import ru.org.linux.group.{Group, GroupPermissionService}
+import ru.org.linux.group.{Group, GroupPermissionService, GroupService}
 import ru.org.linux.markup.MessageTextService
 import ru.org.linux.msgbase.{MessageText, MsgbaseDao}
 import ru.org.linux.poll.{PollDao, PollVariant}
@@ -52,7 +52,8 @@ object TopicService {
 
 @Service
 class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: SectionService,
-                   imageService: ImageService, pollDao: PollDao, userEventService: UserEventService,
+                   groupService: GroupService, imageService: ImageService, pollDao: PollDao,
+                   userEventService: UserEventService,
                    topicTagService: TopicTagService, userService: UserService, userTagService: UserTagService,
                    textService: MessageTextService, editHistoryDao: EditHistoryDao,
                    permissionService: GroupPermissionService, springDB: SpringDB, 
@@ -270,23 +271,43 @@ class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: S
       if publish then
         topicDao.publish(newMsg)
 
-      if commit then
-        changeGroupId.foreach { changeGroupId =>
-          if (oldMsg.groupId != changeGroupId) {
-            topicDao.changeGroup(oldMsg, changeGroupId)
-          }
-        }
+      // группа меняется только вместе с подтверждением
+      val movedTo: Option[Group] =
+        if commit then
+          changeGroupId.filter(_ != oldMsg.groupId).map { newGroupId =>
+            val newGroup = groupService.getGroup(newGroupId)
 
+            topicDao.changeGroup(oldMsg, newGroupId)
+
+            newGroup
+          }
+        else
+          None
+
+      if commit then
         doCommit(oldMsg, user, bonus, editorBonus)
 
-      (modified, notified)
+      val actions: Seq[TopicAction] =
+        (if modified then Seq(TopicAction.Edited) else Seq.empty) ++
+          (if publish then Seq(TopicAction.Published) else Seq.empty) ++
+          movedTo.toList.map(movedAction(oldMsg, _)) ++
+          (if commit then Seq(TopicAction.Committed(bonus)) else Seq.empty)
+
+      // все действия правки — в одном уведомлении автора; черновик — тоже его топик
+      val authorNotified = TopicAction.describe(actions).exists { message =>
+        userEventService.insertTopicActionNotification(oldMsg, user, message)
+      }
+
+      (modified, if authorNotified then notified + oldMsg.authorUserId else notified)
     }
 
     if modified then
       logger.info(s"сообщение ${oldMsg.id} исправлено ${user.nick}")
 
-    if (modified || commit || publish) && !newMsg.draft then
+    if users.nonEmpty then
       RealtimeEventHub.notifyEvents(realtimeHubWS, users)
+
+    if (modified || commit || publish) && !newMsg.draft then
       searchQueueSender.updateMessage(newMsg.id, true)
 
     modified
@@ -364,13 +385,52 @@ class TopicService(topicDao: TopicDao, msgbaseDao: MsgbaseDao, sectionService: S
 
   def getUncommitedCount(section: Section): Int = topicDao.getUncommitedCount(section.id)
 
-  def moveTopic(msg: Topic, newGrp: Group, moveBy: User): Unit = springDB.localTx {
-    topicDao.moveTopic(msg, newGrp)
+  /** Перенос для уведомления автора: с разделом и группой топика до и после */
+  private def movedAction(oldMsg: Topic, newGroup: Group): TopicAction.Moved = {
+    val oldGroup = groupService.getGroup(oldMsg.groupId)
 
-    if !newGrp.linksAllowed then
-      val markup = msgbaseDao.getMessageText(msg.id).markup
-      val moveInfo = textService.moveInfo(markup, msg.url, msg.linktext, moveBy, msg.groupUrl)
-      msgbaseDao.appendMessage(msg.id, moveInfo)
-    end if
+    TopicAction.Moved(
+      from = TopicAction.place(sectionService.getSection(oldMsg.sectionId).getTitle, oldGroup.title),
+      to = TopicAction.place(sectionService.getSection(newGroup.sectionId).getTitle, newGroup.title))
+  }
+
+  /** Перенос топика в другую группу. Оповещает автора, если переносил не он.
+    */
+  def moveTopic(msg: Topic, newGrp: Group, moveBy: User): Unit = {
+    val authorNotified = springDB.localTx {
+      val moved = msg.groupId != newGrp.id
+
+      if moved then {
+        topicDao.moveTopic(msg, newGrp)
+
+        if !newGrp.linksAllowed then {
+          val markup = msgbaseDao.getMessageText(msg.id).markup
+          val moveInfo = textService.moveInfo(markup, msg.url, msg.linktext, moveBy, msg.groupUrl)
+          msgbaseDao.appendMessage(msg.id, moveInfo)
+        }
+
+        userEventService.insertTopicActionNotification(msg, moveBy, TopicAction.message(movedAction(msg, newGrp)))
+      } else {
+        false
+      }
+    }
+
+    if authorNotified then {
+      RealtimeEventHub.notifyEvents(realtimeHubWS, Set(msg.authorUserId))
+    }
+  }
+
+  /** Отмена подтверждения: топик возвращается в неподтверждённые. Оповещает автора, если отменял не он.
+    */
+  def uncommit(topic: Topic, uncommitBy: User): Unit = {
+    val authorNotified = springDB.localTx {
+      topicDao.uncommit(topic)
+
+      userEventService.insertTopicActionNotification(topic, uncommitBy, TopicAction.UncommittedMessage)
+    }
+
+    if authorNotified then {
+      RealtimeEventHub.notifyEvents(realtimeHubWS, Set(topic.authorUserId))
+    }
   }
 }

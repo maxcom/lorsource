@@ -16,6 +16,8 @@
 package ru.org.linux.topic
 
 import com.typesafe.scalalogging.StrictLogging
+import org.apache.pekko.actor.typed.ActorRef
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{ModelAttribute, RequestMapping, RequestMethod, RequestParam}
 import org.springframework.web.servlet.ModelAndView
@@ -24,6 +26,7 @@ import ru.org.linux.auth.{AccessViolationException, AuthorizedSession}
 import ru.org.linux.comment.DeleteService
 import ru.org.linux.common.DeleteReasons
 import ru.org.linux.group.GroupPermissionService
+import ru.org.linux.realtime.RealtimeEventHub
 import ru.org.linux.search.SearchQueueSender
 import ru.org.linux.section.SectionService
 import ru.org.linux.site.BadParameterException
@@ -37,7 +40,9 @@ class DeleteTopicController(searchQueueSender: SearchQueueSender, sectionService
                             topicDao: TopicDao, deleteService: DeleteService,
                             prepareService: TopicPrepareService,
                             permissionService: GroupPermissionService,
-                            userService: UserService) extends StrictLogging {
+                            userService: UserService,
+                            @Qualifier("realtimeHubWS") realtimeHubWS: ActorRef[RealtimeEventHub.Protocol])
+    extends StrictLogging {
   private def checkUndeletable(topic: Topic)(implicit currentUser: AuthorizedSession): Unit = {
     if (!permissionService.isUndeletable(topic)) {
       throw new AccessViolationException("это сообщение нельзя восстановить")
@@ -124,11 +129,15 @@ class DeleteTopicController(searchQueueSender: SearchQueueSender, sectionService
     checkUndeletable(topic)
 
     if (topic.deleted) {
-      deleteService.undeleteTopic(topic)
+      val authorNotified = deleteService.undeleteTopic(topic)
 
       logger.info(s"Восстановлено сообщение $msgid пользователем ${currentUser.user.nick}")
 
       searchQueueSender.updateMessage(msgid, true)
+
+      if (authorNotified) {
+        RealtimeEventHub.notifyEvents(realtimeHubWS, Set(topic.authorUserId))
+      }
     }
 
     new ModelAndView("action-done",

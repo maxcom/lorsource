@@ -67,6 +67,12 @@ class UserEventFeedView(siteConfig: SiteConfig) extends AbstractRomeView:
         message.setValue(s"$reactionNote<br>$text")
         message.setType("text/html")
         feedEntry.setDescription(message)
+      else if item.eventType == UserEventFilterEnum.TOPIC then
+        // суть уведомления — действие с топиком, а не его текст
+        val message = new SyndContentImpl()
+        message.setValue(s"@${preparedUserEvent.author.nick}: ${item.eventMessage}<br>$text")
+        message.setType("text/html")
+        feedEntry.setDescription(message)
       else if text.nonEmpty then
         val message = new SyndContentImpl()
         message.setValue(text)

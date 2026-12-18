@@ -118,6 +118,9 @@
       <c:when test="${topic.event.eventType == 'GROUP'}">
         <span title="Новый топик в форуме">📁</span>
       </c:when>
+      <c:when test="${topic.event.eventType == 'TOPIC'}">
+        <span title="Изменения вашего топика">✏️</span>
+      </c:when>
     </c:choose>
     </p>
   </div>
@@ -184,6 +187,10 @@
             </c:when>
             <c:when test="${topic.event.eventType == 'GROUP'}">
               <c:out value="${topic.group.title}"/>
+            </c:when>
+
+            <c:when test="${topic.event.eventType == 'TOPIC'}">
+              <c:out value="${topic.event.eventMessage}" escapeXml="true"/>
             </c:when>
           </c:choose>
         </p>

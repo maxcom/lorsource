@@ -170,8 +170,7 @@ class TopicModificationController(prepareService: TopicPrepareService, messageDa
 
     checkUncommitable(topic)
 
-    springDB.localTx:
-      messageDao.uncommit(topic)
+    topicService.uncommit(topic, currentUser.user)
 
     searchQueueSender.updateMessage(topic.id, true)
 

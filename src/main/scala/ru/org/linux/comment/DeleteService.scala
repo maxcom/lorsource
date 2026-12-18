@@ -21,7 +21,7 @@ import ru.org.linux.msgbase.DeleteInfoDao
 import ru.org.linux.site.ScriptErrorException
 import ru.org.linux.msgbase.InsertDeleteInfo
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
-import ru.org.linux.topic.{Topic, TopicDao}
+import ru.org.linux.topic.{Topic, TopicAction, TopicDao}
 import ru.org.linux.user.{User, UserConstants, UserEventService, UserErrorException, UserService}
 
 import java.sql.Timestamp
@@ -186,8 +186,13 @@ class DeleteService(commentDao: CommentDao, userService: UserService, userEventS
     topicDao.updateLastmod(comment.topicId, scoreLossRestore)
   }
 
+  /**
+   * Восстанавливает удалённый топик.
+   *
+   * @return уведомлён ли автор топика о восстановлении
+   */
   def undeleteTopic(topic: Topic)
-                     (using currentUser: AuthorizedSession): Unit = springDB.localTx {
+                   (using currentUser: AuthorizedSession): Boolean = springDB.localTx {
     assert(currentUser.moderator, "Только модератор может восстанавливать")
 
     val deleteInfo = deleteInfoDao.getDeleteInfo(topic.id, true)
@@ -200,6 +205,8 @@ class DeleteService(commentDao: CommentDao, userService: UserService, userEventS
 
     topicDao.undelete(topic)
     deleteInfoDao.delete(topic.id)
+
+    userEventService.insertTopicActionNotification(topic, currentUser.user, TopicAction.UndeletedMessage)
   }
 
   /** Приращение topics.score_loss при удалении комментария с данным штрафом (анонимные авторы не учитываются,

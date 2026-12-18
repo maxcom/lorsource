@@ -248,4 +248,33 @@ class UserEventService(userEventDao: UserEventDao, userService: UserService, spr
       userEventDao.insertCommentMassDeleteNotifications(commentIds, reason, deletedBy.id)
     }
   }
+
+  /**
+   * Уведомление автору топика о действии с ним другого пользователя: правке, подтверждении, переносе, восстановлении.
+   *
+   * О собственных действиях автор не оповещается; анонимному и замороженному автору уведомление не нужно — как и
+   * об удалении. Приватное: иначе через ленту уведомлений станут видны заголовки ещё не подтверждённых топиков.
+   *
+   * @param topic топик
+   * @param actionBy пользователь, сделавший действие
+   * @param message что произошло с топиком
+   * @return отправлено ли уведомление
+   */
+  def insertTopicActionNotification(topic: Topic, actionBy: User, message: String): Boolean = {
+    val notify = actionBy.id != topic.authorUserId && topic.authorUserId != UserConstants.ANONYMOUS_ID &&
+      !userService.getUserCached(topic.authorUserId).isFrozen
+
+    if (notify) {
+      userEventDao.addEvent(
+        eventType = TOPIC.getType,
+        userId = topic.authorUserId,
+        isPrivate = true,
+        topicId = Some(topic.id),
+        commentId = None,
+        message = Some(message),
+        originUser = Some(actionBy.id))
+    }
+
+    notify
+  }
 }
