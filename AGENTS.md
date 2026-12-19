@@ -262,13 +262,11 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
   paths (`SpringSecurityConfiguration.ManuallyCheckedCsrfPaths`) are checked by their controllers through
   `CSRFProtectionService.checkCSRF`
 - A request-origin check (`Sec-Fetch-Site`, `Origin`; `Referer` only when both are absent) works alongside the token:
-  `RequestOriginFilter` is in the chain right after `CsrfFilter`. `CheckRequestOrigin` (`SiteConfig`, default `true`)
-  selects the mode: on — a request the check rejects gets 403 through `CsrfAccessDeniedHandler`, and a WARN line is
-  written for every rejection; off — the filter blocks nothing and writes the WARN line only for requests that carry
-  the CSRF cookie. A request admitted by `Referer` alone (Firefox before 70) gets an INFO line in either mode. The test
-  Jetty runs with the default, so `WebHelper.backend` sends `Origin` on every non-safe request like a browser; tests
-  of the rejection and of the `Referer` fallback go through `WebHelper.rawBackend`. The policy, the log format and the
-  rollout are in `doc/csrf.md`
+  `RequestOriginFilter` is in the chain right after `CsrfFilter` and cannot be switched off — there is no property for
+  it. A request the check rejects gets 403 through `CsrfAccessDeniedHandler`, and a WARN line is written for every
+  rejection; a request admitted by `Referer` alone (Firefox before 70) gets an INFO line. `WebHelper.backend` sends
+  `Origin` on every non-safe request like a browser; tests of the rejection and of the `Referer` fallback go through
+  `WebHelper.rawBackend`. The policy, the log format and the rollout are in `doc/csrf.md`
 - `remember_me` is issued with `SameSite=Lax` (`GenerationBasedTokenRememberMeServices`, `setCookieCustomizer`): the
   browser itself withholds the login cookie from cross-site `POST`, `fetch` and iframe requests — a second layer behind
   the origin check. It does not cover same-site subdomains or top-level GET navigations, and it reaches a user with the

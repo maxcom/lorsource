@@ -97,13 +97,6 @@ class SiteConfig(
     else
       property.toBoolean
 
-  /** Отвергать ли запросы небезопасными методами, которые не прошла проверка источника (`Sec-Fetch-Site`, `Origin`, без
-    * них — `Referer`; `ru.org.linux.csrf.RequestOriginFilter`). При выключенном флаге такие запросы только записываются
-    * в журнал. По умолчанию включено: потеря настройки не должна снимать защиту.
-    */
-  def checkRequestOrigin: Boolean =
-    properties.getProperty("CheckRequestOrigin", SiteConfig.DefaultCheckRequestOrigin.toString).toBoolean
-
   def getTelegramToken: String = properties.getProperty("telegram.token")
 
   def getFallbackProxyHost: String = properties.getProperty("fallback.proxy.host")
@@ -189,5 +182,3 @@ object SiteConfig:
 
   val DefaultLoginDelayMinMillis = 1000
   val DefaultLoginDelayMaxMillis = 3000
-
-  val DefaultCheckRequestOrigin = true

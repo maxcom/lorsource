@@ -105,8 +105,7 @@ http://www.springframework.org/schema/security/spring-security.xsd">
     <beans:bean id="authenticationEntryPoint" class="ru.org.linux.auth.AuthenticationEntryPointImpl" />
 
     <!-- Проверка источника запроса (Sec-Fetch-Site, Origin, без них — Referer) для небезопасных методов — работает
-         вместе с проверкой CSRF-токена (doc/csrf.md): фильтр стоит сразу после CsrfFilter. Режим задаёт
-         CheckRequestOrigin (по умолчанию включён): запрос не с сайта получает 403 через csrfAccessDeniedHandler; при
-         выключенном флаге фильтр ничего не блокирует, а записывает такие запросы в журнал -->
+         вместе с проверкой CSRF-токена (doc/csrf.md): фильтр стоит сразу после CsrfFilter. Запрос не с сайта получает
+         403 через csrfAccessDeniedHandler. Проверка включена всегда: настройки, которая её отключала, нет -->
     <beans:bean id="requestOriginFilter" class="ru.org.linux.csrf.RequestOriginFilter"/>
 </beans:beans>

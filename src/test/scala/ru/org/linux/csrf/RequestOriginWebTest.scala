@@ -21,9 +21,8 @@ import sttp.model.StatusCode
 
 import ru.org.linux.test.WebHelper
 
-/** Проверка источника запроса в реальной цепочке фильтров (springapp-security.xml) при включённом по умолчанию
-  * CheckRequestOrigin. WebHelper.backend ставит Origin, как браузер, поэтому запросы здесь уходят через rawBackend — он
-  * не ставит ни Origin, ни Referer.
+/** Проверка источника запроса в реальной цепочке фильтров (springapp-security.xml). WebHelper.backend ставит Origin, как
+  * браузер, поэтому запросы здесь уходят через rawBackend — он не ставит ни Origin, ни Referer.
   */
 class RequestOriginWebTest extends FunSuite with WebHelper:
   private val ForeignOrigin = "https://evil.example"

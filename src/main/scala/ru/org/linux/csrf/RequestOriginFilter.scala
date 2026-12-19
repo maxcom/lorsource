@@ -26,14 +26,11 @@ import ru.org.linux.spring.SiteConfig
   * вместе с проверкой CSRF-токена, а не вместо неё: фильтр стоит в цепочке сразу после CsrfFilter, поэтому запрос с
   * неверным токеном до него не доходит.
   *
-  * Режим задаёт `CheckRequestOrigin` (`SiteConfig.checkRequestOrigin`):
-  *   - включён (по умолчанию) — запрос, который не прошла [[RequestOriginPolicy]], получает 403 через
-  *     [[CsrfAccessDeniedHandler]]; о каждом отказе пишется строка в журнал;
-  *   - выключен — запрос уходит дальше по цепочке, фильтр только записывает в журнал те, которые отклонила бы проверка.
-  *     Строка пишется только при cookie CSRF_TOKEN: без неё запрос и сейчас не проходит проверку токена.
+  * Запрос, который не прошла [[RequestOriginPolicy]], получает 403 через [[CsrfAccessDeniedHandler]]; о каждом отказе
+  * пишется строка в журнал. Проверка включена всегда — настройки, которая её отключала, нет.
   *
-  * О запросе, прошедшем только по `Referer` (браузер без `Sec-Fetch-Site` и `Origin`), в обоих режимах пишется строка
-  * INFO: по ним видно, какому браузеру ещё нужен резерв ([[passedByReferer]]).
+  * О запросе, прошедшем только по `Referer` (браузер без `Sec-Fetch-Site` и `Origin`), пишется строка INFO: по ним
+  * видно, какому браузеру ещё нужен резерв ([[passedByReferer]]).
   *
   * Шесть путей с ручной проверкой (`SpringSecurityConfiguration.ManuallyCheckedCsrfPaths`) CsrfFilter пропускает, и до
   * фильтра доходит запрос с любым токеном. Для строки журнала фильтр сверяет токен сам, если тело не multipart; на
@@ -42,7 +39,6 @@ import ru.org.linux.spring.SiteConfig
 class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAccessDeniedHandler)
     extends OncePerRequestFilter:
   private val policy = RequestOriginPolicy(RequestOriginPolicy.trustedOrigins(siteConfig.getSecureURI))
-  private val reject = siteConfig.checkRequestOrigin
 
   private val RememberMeCookie = "remember_me"
   private val MultipartToken = "multipart"
@@ -50,7 +46,6 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
   private val NoHeader = "-"
   private val InvalidReferer = "invalid"
   private val Rejected = "Запрос отклонён проверкой источника"
-  private val WouldReject = "Запрос отклонила бы проверка источника"
   private val PassedByReferer = "Запрос прошёл по Referer"
 
   override protected def doFilterInternal(
@@ -58,12 +53,9 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
       response: HttpServletResponse,
       filterChain: FilterChain): Unit =
     if denied(request) then
-      logLine(request).foreach(logger.warn(_))
+      logger.warn(logLine(request))
 
-      if reject then
-        accessDeniedHandler.handle(request, response, RequestOriginDeniedException())
-      else
-        filterChain.doFilter(request, response)
+      accessDeniedHandler.handle(request, response, RequestOriginDeniedException())
     else
       passedByReferer(request).foreach(logger.info(_))
       filterChain.doFilter(request, response)
@@ -79,24 +71,12 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
         request.getHeader(RequestOriginPolicy.RefererHeader)
       )
 
-  /** Строка журнала для отклонённого запроса ([[denied]]). None — режим журнала и нет cookie CSRF_TOKEN: без неё запрос
-    * и сейчас не проходит проверку токена.
-    */
-  def logLine(request: HttpServletRequest): Option[String] =
-    val token = csrfTokenState(request)
-
-    Option.when(logged(token)):
-      val verdict =
-        if reject then
-          Rejected
-        else
-          WouldReject
-
-      line(request, verdict, token)
+  /** Строка журнала для отклонённого запроса ([[denied]]) */
+  def logLine(request: HttpServletRequest): String = line(request, Rejected, csrfTokenState(request))
 
   /** Строка журнала для запроса небезопасным методом, который прошла только `Referer`: ни `Sec-Fetch-Site`, ни
     * `Origin`, источник в `Referer` — доверенный. None — запрос прошла проверку по другим заголовкам, безопасным
-    * методом или не прошла вовсе. Как и [[logLine]], в режиме журнала пишется только при cookie CSRF_TOKEN.
+    * методом или не прошла вовсе.
     */
   def passedByReferer(request: HttpServletRequest): Option[String] =
     val onlyReferer =
@@ -105,9 +85,7 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
         request.getHeader(RequestOriginPolicy.OriginHeader) == null && !denied(request)
 
     if onlyReferer then
-      val token = csrfTokenState(request)
-
-      Option.when(logged(token))(line(request, PassedByReferer, token))
+      Some(line(request, PassedByReferer, csrfTokenState(request)))
     else
       None
 
@@ -127,10 +105,6 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
           "valid"
         else
           "invalid"
-
-  /** В режиме журнала строка пишется только при cookie CSRF_TOKEN: без неё запрос и сейчас не проходит проверку токена
-    */
-  private def logged(token: Option[String]): Boolean = reject || token.isDefined
 
   private def line(request: HttpServletRequest, verdict: String, token: Option[String]): String =
     val secFetchSite = value(request.getHeader(RequestOriginPolicy.SecFetchSiteHeader))

@@ -77,8 +77,8 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
   val SiteOrigin: String = RequestOriginPolicy.origin(LorURI.parse(mainUrl))
 
   /** Как браузер: запрос небезопасным методом уходит с Origin сайта. Проверка источника запроса (RequestOriginFilter,
-    * CheckRequestOrigin включён по умолчанию) иначе отвергает его — как и любой клиент без этого заголовка. Origin или
-    * Sec-Fetch-Site, заданные тестом, не заменяются.
+    * включена всегда) иначе отвергает его — как и любой клиент без этого заголовка. Origin или Sec-Fetch-Site, заданные
+    * тестом, не заменяются.
     */
   val backend: SyncBackend = new SyncBackend:
     override def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Identity[Response[T]] =
