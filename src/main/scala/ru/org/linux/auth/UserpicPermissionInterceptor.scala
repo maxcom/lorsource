@@ -41,10 +41,10 @@ class UserpicPermissionInterceptor(userService: UserService) extends HandlerInte
 
             if (!allowed) {
               if (user.photo!=null && user.photo.nonEmpty) {
-                logger.warn(s"Redirect $image for ${currentUser.map(_.nick).getOrElse("unauthorized user")} to ${user.photo}")
+                logger.debug(s"Redirect $image for ${currentUser.map(_.nick).getOrElse("unauthorized user")} to ${user.photo}")
                 response.sendRedirect(s"/photos/${user.photo}")
               } else {
-                logger.warn(s"Forbidden access $image for ${currentUser.map(_.nick).getOrElse("unauthorized user")}")
+                logger.debug(s"Forbidden access $image for ${currentUser.map(_.nick).getOrElse("unauthorized user")}")
                 response.sendRedirect(UserService.DisabledUserpic.url)
               }
             }
