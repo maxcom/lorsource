@@ -29,7 +29,6 @@
   <lor:topic messageMenu="<%= null %>" preparedMessage="${preparedMessage}" message="${message}" showMenu="false"/>
 </div>
 <form method=POST action="uncommit.jsp">
-  <lor:csrf/>
   <input type=hidden name=msgid value="${message.id}">
   <button type=submit name=undel class="btn btn-primary">Отменить подтверждение</button>
 </form>

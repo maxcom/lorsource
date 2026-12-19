@@ -55,7 +55,6 @@ $script.ready('jquery', function() {
 </nav>
 
 <form method=POST id="profileForm" action="/people/${nick}/settings">
-<lor:csrf/>
 <table>
 <tr><td><label for="photos">Показывать фотографии</label></td>
 <td><input type="checkbox" id="photos" name="photos" <c:if test="${template.prof.showPhotos}">checked</c:if> ></td></tr>

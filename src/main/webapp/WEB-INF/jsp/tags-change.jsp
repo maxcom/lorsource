@@ -30,7 +30,6 @@
   <c:param name="firstLetter" value="${firstLetter}"/>
 </c:url>
 <form:form modelAttribute="tagRequestChange" method="POST" action="${change_url}">
-  <lor:csrf/>
   <form:errors path="*" element="div" cssClass="error"/>
   <form:hidden path="oldTagName" />
   Старое название: <c:out value="${tagRequestChange.oldTagName}"/><br>

@@ -32,7 +32,6 @@ import org.springframework.web.servlet.view.RedirectView
 import org.springframework.web.util.UriComponentsBuilder
 import ru.org.linux.auth.*
 import ru.org.linux.auth.AuthUtil.{MaybeAuthorized, MaybeAuthorizedCtx}
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.gallery.UploadedImagePreview
 import ru.org.linux.group.GroupPermissionService.TopicLimitInfo
 import ru.org.linux.group.{Group, GroupPermissionService, GroupService}
@@ -270,9 +269,6 @@ class AddTopicController(
 
       val topicMenu = prepareService.getTopicMenu(preparedTopic, loadUserpics = true)(using sessionUserOpt)
       params.put("topicMenu", topicMenu)
-
-      if !form.isPreviewMode && !errors.hasErrors then
-        CSRFProtectionService.checkCSRF(request, errors)
 
       if !form.isPreviewMode && !errors.hasErrors then
         dupeProtector.checkRateLimit(FloodProtector.AddTopic, request.getRemoteAddr, postingUser.userOpt.orNull, errors)

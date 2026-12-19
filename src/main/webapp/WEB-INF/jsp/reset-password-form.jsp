@@ -25,7 +25,6 @@
 
 <H1>Получить забытый пароль</H1>
 <form method=POST action="/reset-password">
-  <lor:csrf/>
 
   <c:if test="${not empty error}">
     <div class="error">

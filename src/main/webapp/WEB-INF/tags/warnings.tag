@@ -1,5 +1,5 @@
 <%--
-  ~ Copyright 1998-2025 Linux.org.ru
+  ~ Copyright 1998-2026 Linux.org.ru
   ~    Licensed under the Apache License, Version 2.0 (the "License");
   ~    you may not use this file except in compliance with the License.
   ~    You may obtain a copy of the License at
@@ -32,7 +32,6 @@
         <c:if test="${not warning.closed}">
           &nbsp;
           <form class="clear-warning-form" action="clear-warning" method="POST" style="display: inline-block">
-            <lor:csrf/>
             <input type="hidden" name="id" value="${warning.id}">
             <button type="submit" class="btn btn-small btn-default">закрыть</button>
           </form>

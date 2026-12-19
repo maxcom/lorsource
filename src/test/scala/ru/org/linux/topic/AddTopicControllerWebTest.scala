@@ -16,7 +16,6 @@ package ru.org.linux.topic
 
 import munit.FunSuite
 import org.jsoup.Jsoup
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.section.Section
 import ru.org.linux.test.WebHelper
@@ -45,34 +44,13 @@ class AddTopicControllerWebTest extends FunSuite with WebHelper:
     val doc = Jsoup.parse(response.body.merge, MainUrl.toString())
     assert(doc.text().contains("некорректные"), s"$group: unexpected body: ${doc.text().take(200)}")
 
-  authorized().test("post form opens and has CSRF"): auth =>
+  authorized().test("post form opens"): auth =>
     val response = basicRequest
       .get(uri"${MainUrl}add.jsp?group=${TestGroup}")
       .cookie(AuthCookie, auth)
       .send(backend)
 
     assertEquals(response.code, StatusCode.Ok, "status code")
-
-    val doc = Jsoup.parse(response.body.merge, response.request.uri.toString())
-
-    assert(doc.select("input[name=csrf]").asScala.nonEmpty, "csrf input should exist")
-
-  authorized().test("post action rejects request without CSRF"): auth =>
-    val response = basicRequest
-      .body(Map(
-        "section" -> Section.Forum.toString,
-        "group" -> TestGroup.toString))
-      .post(MainUrl.addPath("add.jsp"))
-      .cookie(AuthCookie, auth)
-      .send(backend)
-
-    assertEquals(response.code, StatusCode.Ok, "status code")
-
-    val doc = Jsoup.parse(response.body.merge, MainUrl.toString())
-
-    assert(doc.select("#messageForm").asScala.nonEmpty, "message form should exist")
-    assert(doc.select(".error").asScala.nonEmpty, "error should exist")
-    assert(doc.select("input[name=csrf]").asScala.nonEmpty, "csrf input should exist")
 
   test("POST add.jsp with bad group answers 400 instead of NPE"):
     BadGroups.foreach { group =>
@@ -106,9 +84,7 @@ class AddTopicControllerWebTest extends FunSuite with WebHelper:
         "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001",
         "section" -> Section.News.toString,
         "group" -> TestGroupNews.toString,
-        "csrf" -> "csrf",
         "title" -> "Новость без аутентификации"))
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .post(MainUrl.addPath("add.jsp"))
       .send(backend)
 

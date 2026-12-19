@@ -16,7 +16,7 @@ package ru.org.linux.test
 
 import munit.{BaseFunSuite, FunFixtures}
 import org.jsoup.Jsoup
-import ru.org.linux.csrf.{CSRFProtectionService, RequestOriginPolicy}
+import ru.org.linux.csrf.RequestOriginPolicy
 import ru.org.linux.scalikejdbc.Transaction
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.section.Section
@@ -99,8 +99,7 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
     */
   def loginRequest(user: String, password: String) =
     basicRequest
-      .body(Map("nick" -> user, "passwd" -> password, "csrf" -> "csrf", "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001"))
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
+      .body(Map("nick" -> user, "passwd" -> password, "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001"))
       .followRedirects(false)
       .post(MainUrl.addPath("login_process"))
 
@@ -117,10 +116,8 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
       .body(Map(
         "section" -> Section.Forum.toString,
         "group" -> groupId.toString,
-        "csrf" -> "csrf",
         "title" -> title))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("add.jsp"))
       .send(backend)
@@ -145,10 +142,8 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
           multipart("section", Section.Gallery.toString),
           multipart("group", GalleryGroup.toString),
           multipart("title", title),
-          multipart("msg", "текст галерейного топика"),
-          multipart("csrf", "csrf")) ++ images.map(multipartFile("images", _)))
+          multipart("msg", "текст галерейного топика")) ++ images.map(multipartFile("images", _)))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("add.jsp"))
       .send(backend)
@@ -171,12 +166,10 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
       .body(Map(
         "section" -> Section.Forum.toString,
         "group" -> groupId.toString,
-        "csrf" -> "csrf",
         "title" -> title,
         "msg" -> text,
         "draft" -> "Сохранить в черновики"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("add.jsp"))
       .send(backend)
@@ -219,10 +212,8 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
         "msgid" -> commentId.toString,
         "reason" -> reason,
         "bonus" -> "0",
-        "delete_replys" -> "false",
-        "csrf" -> "csrf"))
+        "delete_replys" -> "false"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("delete_comment.jsp"))
       .send(backend)
@@ -235,10 +226,8 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
       .body(Map(
         "msgid" -> topicId.toString,
         "reason" -> reason,
-        "bonus" -> "0",
-        "csrf" -> "csrf"))
+        "bonus" -> "0"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("delete.jsp"))
       .send(backend)
@@ -253,10 +242,8 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
         "section" -> Section.Forum.toString,
         "group" -> groupId.toString,
         "topic" -> topicId.toString,
-        "msg" -> text,
-        "csrf" -> "csrf"))
+        "msg" -> text))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("add_comment.jsp"))
       .send(backend)

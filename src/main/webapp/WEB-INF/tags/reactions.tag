@@ -26,7 +26,6 @@
 <c:set var="mainClass"><c:if test="${reactions.emptyMap and not all}">zero-reactions</c:if></c:set>
 <div class="reactions ${mainClass}">
   <form class="reactions-form" action="/reactions" method="POST">
-    <lor:csrf/>
     <input type="hidden" name="topic" value="${topic.id}">
     <c:if test="${comment != null}">
       <input type="hidden" name="comment" value="${comment.id}">

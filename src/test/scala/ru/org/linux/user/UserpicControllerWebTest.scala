@@ -27,7 +27,6 @@ import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
 
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.gallery.Image
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.{DemoDb, SpringTestSupport, WebHelper}
@@ -59,9 +58,8 @@ class UserpicControllerWebTest extends FunSuite with WebHelper with SpringTestSu
   private def addPhoto(filename: String, auth: String) =
     val file = new File(filename)
     basicRequest
-      .multipartBody(multipart("csrf", "csrf"), multipartFile("file", file))
+      .multipartBody(multipartFile("file", file))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
       .post(MainUrl.addPath("addphoto.jsp"))
       .followRedirects(false)
       .send(backend)
@@ -99,21 +97,6 @@ class UserpicControllerWebTest extends FunSuite with WebHelper with SpringTestSu
     assertEquals(cr.code, StatusCode.BadRequest, "status code")
     val doc = Jsoup.parse(cr.body.merge, cr.request.uri.toString())
     assertEquals("Ошибка! Invalid image", doc.select(".error").text, "error message")
-
-  test("Тест неверного CSRF: форма с ошибкой"):
-    val auth = doLogin("JB", "passwd")
-    val cr = basicRequest
-      .multipartBody(
-        multipart("csrf", "wrong-csrf-value"),
-        multipartFile("file", new File("src/test/resources/database.xml")))
-      .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "actual-cookie-token")
-      .post(MainUrl.addPath("addphoto.jsp"))
-      .followRedirects(false)
-      .send(backend)
-    assertEquals(cr.code, StatusCode.BadRequest, "status code")
-    val doc = Jsoup.parse(cr.body.merge, cr.request.uri.toString())
-    assertEquals("Ошибка! сбой добавления, попробуйте еще раз", doc.select(".error").text, "error message")
 
   test("Тест неправильной картинки: слишком большой файл"):
     val auth = doLogin("JB", "passwd")

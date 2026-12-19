@@ -258,21 +258,24 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
 
 ### CSRF
 
-- Protection is token-based: `CsrfFilter` compares the cookie `CSRF_TOKEN` with the request parameter `csrf`; six POST
-  paths (`SpringSecurityConfiguration.ManuallyCheckedCsrfPaths`) are checked by their controllers through
-  `CSRFProtectionService.checkCSRF`
-- A request-origin check (`Sec-Fetch-Site`, `Origin`; `Referer` only when both are absent) works alongside the token:
-  `RequestOriginFilter` is in the chain right after `CsrfFilter` and cannot be switched off — there is no property for
-  it. A request the check rejects gets 403 through `CsrfAccessDeniedHandler`, and a WARN line is written for every
-  rejection; a request admitted by `Referer` alone (Firefox before 70) gets an INFO line. `WebHelper.backend` sends
-  `Origin` on every non-safe request like a browser; tests of the rejection and of the `Referer` fallback go through
-  `WebHelper.rawBackend`. The policy, the log format and the rollout are in `doc/csrf.md`
+- Protection is a request-origin check: `RequestOriginFilter` (`ru.org.linux.csrf`) verifies the headers the browser sets
+  itself — `Sec-Fetch-Site`, `Origin`, and `Referer` only when both are absent — on every non-safe request. A request
+  that fails gets 403 through `CsrfAccessDeniedHandler` and a WARN line; one admitted by `Referer` alone (Firefox before
+  70) gets an INFO line. The check cannot be switched off — there is no property for it
+- There is no CSRF token. `<csrf disabled="true"/>` in `springapp-security.xml` must stay: without the element the
+  Spring Security namespace enables `CsrfFilter` with an `HttpSession` token repository. Do not reintroduce the
+  `CSRF_TOKEN` cookie, a `csrf` request parameter or `_csrf` in a JSP; the stale cookie of returning visitors is deleted
+  by `RequestOriginFilter`
 - `remember_me` is issued with `SameSite=Lax` (`GenerationBasedTokenRememberMeServices`, `setCookieCustomizer`): the
   browser itself withholds the login cookie from cross-site `POST`, `fetch` and iframe requests — a second layer behind
   the origin check. It does not cover same-site subdomains or top-level GET navigations, and it reaches a user with the
   next login or password change: the cookie is issued only at login, after registration and after a password change,
   for 365 days, and is not re-issued on auto-login
-- State-changing handlers must stay on non-safe methods: both checks ignore `GET`, `HEAD`, `OPTIONS` and `TRACE`
+- `WebHelper.backend` sends `Origin` on every non-safe request like a browser; tests of the rejection and of the
+  `Referer` fallback go through `WebHelper.rawBackend`. The policy, the log format, why the token was dropped and the
+  rollout are in `doc/csrf.md`
+- State-changing handlers must stay on non-safe methods: the check ignores `GET`, `HEAD`, `OPTIONS` and `TRACE`, and a
+  top-level GET navigation carries the login cookie even from another site
 
 ### Form Binding & Client Errors
 
@@ -329,5 +332,5 @@ Update this file if the changes you have done are worth updating here. The inten
 idea of the project, from where you can explore further, if needed. Implementation details do not belong here: the
 JS/CSS build pipeline is described in `doc/js-build.md`, the markup editor, the inline comment form and the image
 deletion of the edit form in `doc/markup-editor.md`, the diff on the edit-history page in `doc/history-diff.md`, the
-request-origin check that works alongside the CSRF token in `doc/csrf.md`, the ports and databases of parallel worktrees
+request-origin check that protects the site from CSRF in `doc/csrf.md`, the ports and databases of parallel worktrees
 in `doc/worktrees.md` — update those documents instead.

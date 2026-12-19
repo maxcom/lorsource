@@ -296,7 +296,6 @@
 <c:if test="${showDeletedButton && !showDeleted}">
   <hr>
   <form action="${url}" method=POST>
-    <lor:csrf/>
     <input type=hidden name=showDeleted value=true>
     <input type=submit value="Показать удаленные сообщения">
   </form>
@@ -305,7 +304,6 @@
 <c:if test="${showDeleted and showDeletedButton and hasNext}">
   <hr>
   <form action="${url}" method=POST>
-    <lor:csrf/>
     <input type=hidden name=showDeleted value=true>
     <input type=hidden name=offset value="${nextPage}">
     <input type=submit value="Показать еще удаленные">

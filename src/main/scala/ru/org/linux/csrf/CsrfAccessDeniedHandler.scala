@@ -18,10 +18,12 @@ package ru.org.linux.csrf
 import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.web.access.AccessDeniedHandler
-import org.springframework.security.web.csrf.CsrfException
 
 import ru.org.linux.auth.AccessViolationException
 
+/** Страница 403 (`errors/code403.jsp`) для запроса, который не прошла проверка источника ([[RequestOriginFilter]]), и
+  * для прочих `AccessDeniedException` цепочки фильтров.
+  */
 class CsrfAccessDeniedHandler extends AccessDeniedHandler:
   override def handle(
       request: HttpServletRequest,
@@ -30,8 +32,6 @@ class CsrfAccessDeniedHandler extends AccessDeniedHandler:
     if !response.isCommitted then
       val message =
         accessDeniedException match
-          case _: CsrfException =>
-            CsrfAccessDeniedHandler.CsrfMessage
           case _: RequestOriginDeniedException =>
             CsrfAccessDeniedHandler.RequestOriginMessage
           case _ =>
@@ -43,7 +43,6 @@ class CsrfAccessDeniedHandler extends AccessDeniedHandler:
   end handle
 
 object CsrfAccessDeniedHandler:
-  private val CsrfMessage = "Неправильный код защиты CSRF. Возможно сессия устарела"
   private val DeniedMessage = "Доступ запрещен"
 
   /** Текст страницы 403 для запроса, который пришёл не с сайта: страница дописывает точку */
@@ -53,6 +52,6 @@ object CsrfAccessDeniedHandler:
 
 /** Отказ запросу небезопасным методом, источник которого не подтверждён заголовками `Sec-Fetch-Site` и `Origin`
   * (`RequestOriginFilter`), а без них — `Referer` своего источника. Не бросается: фильтр передаёт его в
-  * `CsrfAccessDeniedHandler`, как это делает CsrfFilter с `CsrfException`.
+  * `CsrfAccessDeniedHandler` — так же оформляется страница 403 и для `AccessDeniedException` из цепочки фильтров.
   */
 final class RequestOriginDeniedException extends AccessDeniedException(CsrfAccessDeniedHandler.RequestOriginMessage)

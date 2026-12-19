@@ -22,7 +22,6 @@ import org.springframework.stereotype.Service
 import org.springframework.validation.Errors
 import org.springframework.web.bind.WebDataBinder
 import ru.org.linux.auth.*
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.edithistory.{EditHistoryObjectTypeEnum, EditHistoryRecord, EditHistoryService}
 import ru.org.linux.markup.{MarkupType, MessageTextService}
 import ru.org.linux.msgbase.{MessageText, MsgbaseDao}
@@ -115,10 +114,7 @@ class CommentCreateService(commentDao: CommentDao, topicDao: TopicDao, userServi
       errors.rejectValue("msg", null, "комментарий не задан")
       commentRequest.setMsg("")
     }
-    
-    if !commentRequest.isPreviewMode && !errors.hasErrors then
-      CSRFProtectionService.checkCSRF(request, errors)
-    
+
     if (!commentRequest.isPreviewMode && !errors.hasErrors && !editMode) {
       floodProtector.checkRateLimit(FloodProtector.AddComment, request.getRemoteAddr, postingUser.user, errors)
     }

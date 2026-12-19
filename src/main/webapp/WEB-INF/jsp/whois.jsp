@@ -117,12 +117,10 @@
         <a href="/people/${user.nick}/settings" class="btn btn-default">Настройки</a>
 
         <form action="logout" method="POST" style="display: inline-block">
-            <lor:csrf/>
             <button type="submit" class="btn btn-danger">Выйти</button>
         </form>
 
         <form action="logout_all_sessions" method="POST" style="display: inline-block">
-            <lor:csrf/>
             <button type="submit" class="btn btn-danger">Выйти со всех устройств</button>
         </form>
     </nav>
@@ -152,7 +150,6 @@
         <span>
         <c:if test="${user.photo != null}">
             <form name='f_remove_userpic' method='post' action='remove-userpic.jsp'>
-                <lor:csrf/>
                 <input type='hidden' name='id' value='${user.id}'>
                 <button type="submit" class="btn btn-danger btn-small">Удалить</button>
             </form>
@@ -201,7 +198,6 @@
         <c:if test="${template.moderatorSession}">
             &nbsp;
             <form method='post' action='usermod.jsp' style="display: inline-block">
-                <lor:csrf/>
                 <input type='hidden' name='id' value='${user.id}'>
                 <input type='hidden' name='action' value='remove_url'>
                 <button type='submit' class="btn btn-danger btn-small">Удалить URL</button>
@@ -217,7 +213,6 @@
         <c:if test="${template.moderatorSession}">
             &nbsp;
             <form method='post' action='usermod.jsp' style="display: inline-block">
-                <lor:csrf/>
                 <input type='hidden' name='id' value='${user.id}'>
                 <input type='hidden' name='action' value='remove_town'>
                 <button type='submit' class="btn btn-danger btn-small">Удалить город</button>
@@ -271,7 +266,6 @@
   <div>
     <c:if test="${template.moderatorSession and user.score<50 and not user.anonymous}">
       <form action="/usermod.jsp" method="POST" style="display: inline">
-        <lor:csrf/>
         <input type="hidden" name="id" value="${user.id}">
         <input type='hidden' name='action' value='score50'>
         <button type="submit" class="btn btn-small btn-default">Установить score=50</button>
@@ -284,7 +278,6 @@
             href="mailto:${fn:escapeXml(user.email)}">${fn:escapeXml(user.email)}</a> (виден только вам и модераторам)
 
       <form action="/lostpwd.jsp" method="POST" style="display: inline">
-        <lor:csrf/>
         <input type="hidden" name="email" value="${fn:escapeXml(user.email)}">
         <button type="submit" class="btn btn-small btn-default">Получить забытый пароль</button>
       </form>
@@ -305,7 +298,6 @@
 
     <c:if test="${template.administratorSession and not user.anonymous and not viewByOwner}">
       <form method="post" action="usermod.jsp" style="display: inline-block">
-        <lor:csrf/>
         <input type="hidden" name="id" value="${user.id}">
         <input type="hidden" name="action" value="set_email">
         <input type="email" name="email" required placeholder="user@example.org">
@@ -357,7 +349,6 @@
 <c:if test="${template.sessionAuthorized and !viewByOwner and not user.moderator}">
     <c:if test="${ignored}">
         <form name='i_unblock' method='post' action='<c:url value="/user-filter/ignore-user"/>'>
-            <lor:csrf/>
             <input type='hidden' name='id' value='${user.id}'>
             Вы игнорируете этого пользователя &nbsp;
             <button type='submit' class="btn btn-small btn-default" name='del'>не игнорировать</button>
@@ -366,7 +357,6 @@
 
     <c:if test="${not ignored}">
         <form name='i_block' method='post' action='<c:url value="/user-filter/ignore-user"/>'>
-            <lor:csrf/>
             <input type='hidden' name='nick' value='${user.nick}'>
             Вы не игнорируете этого пользователя &nbsp;
             <button type='submit' class="btn btn-small btn-default" name='add'>игнорировать</button>
@@ -380,7 +370,6 @@
     <div style="border: 1px dotted; padding: 1em;">
         <span>Заморозить, разморозить, изменить время заморозки.</span>
         <form method='post' action='usermod.jsp'>
-            <lor:csrf/>
             <input type='hidden' name='id' value='${user.id}'>
 
             <!-- reason -->
@@ -488,7 +477,6 @@
 
     <div style="border: 1px dotted; padding: 1em;">
         <form method='post' action='usermod.jsp'>
-            <lor:csrf/>
             <input type='hidden' name='id' value='${user.id}'>
             <c:if test="${user.blocked}">
                 <button type='submit' name='action' value="unblock">разблокировать</button>
@@ -515,7 +503,6 @@
 
 <c:if test="${not user.anonymous and not empty userInfoText}">
 <form name='f_remove_userinfo' method='post' action='usermod.jsp'>
-    <lor:csrf/>
     <input type='hidden' name='id' value='${user.id}'>
     <input type='hidden' name='action' value='remove_userinfo'>
     <button type='submit' class="btn btn-danger">Удалить текст</button>
@@ -527,7 +514,6 @@
     <c:if test="${user.corrector or user.score > UserService$.MODULE$.CorrectorScore()}">
 
 <form name='f_toggle_corrector' method='post' action='usermod.jsp'>
-    <lor:csrf/>
     <input type='hidden' name='id' value='${user.id}'>
     <input type='hidden' name='action' value='toggle_corrector'>
     <c:choose>

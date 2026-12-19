@@ -21,7 +21,6 @@ import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.StatusCode
 
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
@@ -115,7 +114,6 @@ class EditTopicControllerWebTest extends FunSuite with WebHelper with SpringTest
     basicRequest
       .body(params.toMap)
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("edit.jsp"))
       .send(backend)
@@ -133,8 +131,7 @@ class EditTopicControllerWebTest extends FunSuite with WebHelper with SpringTest
         "title" -> TestTitle,
         "msg" -> TestMsg,
         s"poll[${topic.variantIds.head}]" -> "переименованный злоумышленником вариант",
-        s"poll[${topic.variantIds(1)}]" -> VariantB,
-        "csrf" -> "csrf"
+        s"poll[${topic.variantIds(1)}]" -> VariantB
       )
 
       assertEquals(response.code, StatusCode.Forbidden, s"body: ${response.body.merge}")
@@ -160,8 +157,7 @@ class EditTopicControllerWebTest extends FunSuite with WebHelper with SpringTest
         "msg" -> TestMsg,
         s"poll[${topic.variantIds.head}]" -> VariantA,
         s"poll[${topic.variantIds(1)}]" -> VariantB,
-        "multiselect" -> "true",
-        "csrf" -> "csrf"
+        "multiselect" -> "true"
       )
 
       assertEquals(response.code, StatusCode.Forbidden, s"body: ${response.body.merge}")
@@ -188,8 +184,7 @@ class EditTopicControllerWebTest extends FunSuite with WebHelper with SpringTest
         "msgid" -> topic.id.toString,
         "title" -> TestTitle,
         "msg" -> TestMsg,
-        "tags" -> existingTag,
-        "csrf" -> "csrf")
+        "tags" -> existingTag)
 
       assertEquals(response.code, StatusCode.Found, s"body: ${response.body.merge}")
 

@@ -23,7 +23,6 @@ import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
 
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.section.Section
 import ru.org.linux.test.{DemoDb, WebHelper}
@@ -50,11 +49,9 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
           "group" -> TestGroup.toString,
           "topic" -> topicId.toString,
           "original" -> commentId.toString,
-          "msg" -> "not so blah blah blah",
-          "csrf" -> "csrf"
+          "msg" -> "not so blah blah blah"
         ))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .post(MainUrl.addPath("edit_comment"))
       .send(backend)
 
@@ -67,15 +64,8 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
 
   private def deleteCommentQuietly(auth: String, commentId: Int): Unit =
     basicRequest
-      .body(
-        Map(
-          "msgid" -> commentId.toString,
-          "reason" -> "test cleanup",
-          "bonus" -> "0",
-          "delete_replys" -> "false",
-          "csrf" -> "csrf"))
+      .body(Map("msgid" -> commentId.toString, "reason" -> "test cleanup", "bonus" -> "0", "delete_replys" -> "false"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("delete_comment.jsp"))
       .send(backend)
@@ -129,11 +119,9 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
           "lastEdit" -> Option(form.selectFirst("input[name=lastEdit]")).map(_.attr("value")).getOrElse(""),
           "title" -> title,
           "msg" -> msg,
-          "bonus" -> "0",
-          "csrf" -> "csrf"
+          "bonus" -> "0"
         ) ++ Option(tags).map("tags" -> _))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("edit.jsp"))
       .send(backend)
@@ -151,11 +139,9 @@ class EditHistoryWebTest extends FunSuite with WebHelper:
         Map(
           "section" -> Section.Forum.toString,
           "group" -> TestGroup.toString,
-          "csrf" -> "csrf",
           "title" -> TestTitle,
           "msg" -> TopicText) ++ Option(tags).map("tags" -> _))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("add.jsp"))
       .send(backend)

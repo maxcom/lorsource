@@ -31,7 +31,6 @@
 <fieldset>
   <legend>Добавить домен в блок</legend>
   <form method="post" action="/admin/email-domains/add">
-    <lor:csrf/>
     <label>Домен:
       <input type="text" name="domain" size="40" maxlength="255" required
              placeholder="example.com" pattern="[a-z0-9]([a-z0-9.-]*[a-z0-9])?">
@@ -71,7 +70,6 @@
             <td><lor:date date="${block.blockedAt}"/></td>
             <td>
               <form method="post" action="/admin/email-domains/delete" style="display:inline">
-                <lor:csrf/>
                 <input type="hidden" name="domain" value="${block.domain}">
                 <button type="submit" class="btn btn-danger btn-xs">удалить</button>
               </form>

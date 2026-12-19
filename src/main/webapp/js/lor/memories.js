@@ -42,14 +42,14 @@ function initStarPopovers() {
   });
 }
 
-function topic_memories_form_setup(memId, watch, msgid, csrf) {
+function topic_memories_form_setup(memId, watch, msgid) {
   function memories_add(event) {
     event.preventDefault();
 
     $.ajax({
       url: "/memories.jsp",
       method: "POST",
-      data: {msgid: msgid, add: "add", watch: event.data.watch, csrf: csrf}
+      data: {msgid: msgid, add: "add", watch: event.data.watch}
     }).done(function (t) {
       form_setup(t['id'], event.data.watch);
       if (event.data.watch) {
@@ -66,7 +66,7 @@ function topic_memories_form_setup(memId, watch, msgid, csrf) {
     $.ajax({
       url: "/memories.jsp",
       method: "POST",
-      data: {id: event.data.id, remove: "remove", csrf: csrf}
+      data: {id: event.data.id, remove: "remove"}
     }).done(function (t) {
       form_setup(0, event.data.watch);
       if (t >= 0) {
@@ -108,7 +108,7 @@ function topic_memories_form_setup(memId, watch, msgid, csrf) {
   });
 }
 
-function tag_memories_form_setup(tag, csrf_token) {
+function tag_memories_form_setup(tag) {
   $script.ready('plugins', function () {
     $(function () {
       const tagFavTippy = tippy(document.getElementById('tagFavNoth'), {
@@ -145,8 +145,6 @@ function tag_memories_form_setup(tag, csrf_token) {
         } else {
           data['del'] = 'del';
         }
-
-        data['csrf'] = csrf_token;
 
         $.ajax({
           url: "/user-filter/favorite-tag",
@@ -185,8 +183,6 @@ function tag_memories_form_setup(tag, csrf_token) {
         } else {
           data['del'] = 'del';
         }
-
-        data['csrf'] = csrf_token;
 
         $.ajax({
           url: "/user-filter/ignore-tag",

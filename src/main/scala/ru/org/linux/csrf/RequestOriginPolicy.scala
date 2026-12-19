@@ -50,7 +50,7 @@ object RequestOriginPolicy:
 
   private val SameOrigin = "same-origin"
 
-  /** Методы, которые по RFC 9110 не должны менять состояние; тот же набор, что не проверяет CsrfFilter */
+  /** Методы, которые по RFC 9110 не должны менять состояние */
   val SafeMethods: Set[String] = Set("GET", "HEAD", "OPTIONS", "TRACE")
 
   private val DefaultPorts = Map("http" -> 80, "https" -> 443)

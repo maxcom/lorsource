@@ -25,7 +25,6 @@ import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.{StatusCode, Uri}
 
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.section.Section
@@ -118,7 +117,6 @@ class TopicAuthorNotificationWebTest extends FunSuite with WebHelper with Spring
     basicRequest
       .body(params.toMap)
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath(path))
       .send(backend)
@@ -176,7 +174,7 @@ class TopicAuthorNotificationWebTest extends FunSuite with WebHelper with Spring
       commit: Boolean = false,
       lastEdit: Option[String] = None): Response[Either[String, String]] =
     val params =
-      Seq("msgid" -> topicId.toString, "title" -> title, "msg" -> msg, "csrf" -> "csrf") ++
+      Seq("msgid" -> topicId.toString, "title" -> title, "msg" -> msg) ++
         Option.when(commit)(Seq("commit" -> "Подтвердить", "bonus" -> Bonus.toString)).getOrElse(Seq.empty) ++
         lastEdit.map("lastEdit" -> _)
 
@@ -202,7 +200,7 @@ class TopicAuthorNotificationWebTest extends FunSuite with WebHelper with Spring
       assert(committedRow.hasClass("notifications-item"), "свои уведомления рендерятся новым шаблоном")
       assertActionRow(committedRow, ModeratorNick)
 
-      val uncommitted = post(moderatorAuth, "uncommit.jsp", "msgid" -> topicId.toString, "csrf" -> "csrf")
+      val uncommitted = post(moderatorAuth, "uncommit.jsp", "msgid" -> topicId.toString)
       assertEquals(uncommitted.code, StatusCode.Ok, s"отмена подтверждения: body: ${uncommitted.body.merge}")
 
       val uncommittedMessage = "Подтверждение топика отменено"
@@ -288,12 +286,7 @@ class TopicAuthorNotificationWebTest extends FunSuite with WebHelper with Spring
       val moderatorAuth = doLogin(ModeratorNick, TestPassword)
       val unreadBefore = unreadCount(authorAuth)
 
-      val moved = post(
-        moderatorAuth,
-        "mt.jsp",
-        "msgid" -> topicId.toString,
-        "moveto" -> ForumGroup.toString,
-        "csrf" -> "csrf")
+      val moved = post(moderatorAuth, "mt.jsp", "msgid" -> topicId.toString, "moveto" -> ForumGroup.toString)
       assertRedirected(moved, "перенос")
 
       assertEquals(unreadCount(authorAuth), unreadBefore + 1, "уведомление о переносе не пришло")
@@ -320,7 +313,7 @@ class TopicAuthorNotificationWebTest extends FunSuite with WebHelper with Spring
         notificationRow(notifications(authorAuth), title, DeleteReason).isDefined,
         "уведомление об удалении с причиной")
 
-      val restored = post(moderatorAuth, "undelete", "msgid" -> topicId.toString, "csrf" -> "csrf")
+      val restored = post(moderatorAuth, "undelete", "msgid" -> topicId.toString)
       assertEquals(restored.code, StatusCode.Ok, s"восстановление: body: ${restored.body.merge}")
 
       assertEquals(unreadCount(authorAuth), unreadBefore + 2, "уведомление о восстановлении не пришло")

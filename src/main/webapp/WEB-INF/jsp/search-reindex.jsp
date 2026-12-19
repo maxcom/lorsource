@@ -22,7 +22,6 @@
 <jsp:include page="/WEB-INF/jsp/header.jsp"/>
 <h1>Reindex</h1>
 <form action="/admin/search-reindex" method="POST">
-  <lor:csrf/>
   <select name="action">
     <option value="all">all</option>
     <option value="current">current</option>

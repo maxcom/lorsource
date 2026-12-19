@@ -60,7 +60,6 @@
 </c:if>
 
 <form:form modelAttribute="form" id="messageForm" method="POST" action="add.jsp" enctype="${imagepost?'multipart/form-data':'application/x-www-form-urlencoded'}" >
-  <lor:csrf/>
   <form:errors path="*" element="div" cssClass="error"/>
 
   <c:if test="${topicLimitInfo != null and not topicLimitInfo.exempt}">

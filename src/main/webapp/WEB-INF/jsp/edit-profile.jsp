@@ -55,7 +55,6 @@ $script.ready("plugins", function() {
 </nav>
 
 <form:form modelAttribute="form" method="POST" action="/people/${form.nick}/edit" id="editRegForm">
-    <lor:csrf/>
     <form:errors element="label" cssClass="error"/>
 
     <c:if test="${not canEditInfo}">

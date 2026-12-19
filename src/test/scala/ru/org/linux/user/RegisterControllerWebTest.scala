@@ -28,7 +28,6 @@ import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode}
 
 import ru.org.linux.auth.SecretTokenService
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.test.{DemoDb, SpringTestSupport, WebHelper}
@@ -91,9 +90,7 @@ class RegisterControllerWebTest extends FunSuite with WebHelper with SpringTestS
           "nick" -> nick,
           "passwd" -> TestPassword,
           "activation" -> code,
-          "csrf" -> "csrf",
           "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001"))
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("activate.jsp"))
       .send(backend)

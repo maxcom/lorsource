@@ -98,7 +98,7 @@ class RequestOriginPolicyTest extends FunSuite:
     for referer <- rejected do
       assert(!policy.allows(null, null, referer), label(referer))
 
-  test("safe methods — те, что не проверяет CsrfFilter"):
+  test("safe methods — GET, HEAD, OPTIONS, TRACE"):
     assertEquals(RequestOriginPolicy.SafeMethods, Set("GET", "HEAD", "OPTIONS", "TRACE"))
 
   test("origin записан как в заголовке Origin браузера"):

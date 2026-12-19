@@ -25,7 +25,6 @@
 <h1>Уведомить модераторов</h1>
 
 <form:form method="POST" action="/post-warning" class="form-horizontal" modelAttribute="request">
-<lor:csrf/>
   <c:if test="${warningTypes != null}">
     <div class="control-group">
       <label class="control-label" for="warning-select">

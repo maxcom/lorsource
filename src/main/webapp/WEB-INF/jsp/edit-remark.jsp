@@ -30,7 +30,6 @@
 <h1>Комментарий о пользователе ${nick}</h1>
 
 <form method=POST id="remarkForm" action="/people/${nick}/remark">
-<lor:csrf/>
 
 <textarea autofocus id="text" name="text" cols="60" rows="4" maxlength="255"><c:out value="${remark.text}" escapeXml="true"/></textarea>
 

@@ -30,8 +30,8 @@
     </param-value>
   </context-param>
 
-  <!-- Должен стоять первым, до springSecurityFilterChain: CsrfFilter читает параметры тела
-       запроса, и без установленной кодировки Tomcat парсит их как ISO-8859-1 (mojibake) -->
+  <!-- Должен стоять первым, до springSecurityFilterChain: параметры тела запроса читаются с кодировкой, установленной
+       этим фильтром, и без неё Tomcat парсит их как ISO-8859-1 (mojibake) -->
   <filter>
     <filter-name>characterEncodingFilter</filter-name>
     <filter-class>org.springframework.web.filter.CharacterEncodingFilter</filter-class>

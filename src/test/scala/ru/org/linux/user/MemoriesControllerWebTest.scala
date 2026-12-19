@@ -18,7 +18,6 @@ import munit.FunSuite
 import sttp.client4.*
 import sttp.model.StatusCode
 
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.test.{DemoDb, WebHelper}
 
@@ -38,9 +37,8 @@ class MemoriesControllerWebTest extends FunSuite with WebHelper:
 
   private def postAdd(auth: String, msgid: Int): Response[Either[String, String]] =
     basicRequest
-      .body(Map("add" -> "add", "msgid" -> msgid.toString, "watch" -> "false", "csrf" -> "csrf"))
+      .body(Map("add" -> "add", "msgid" -> msgid.toString, "watch" -> "false"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("memories.jsp"))
       .send(backend)

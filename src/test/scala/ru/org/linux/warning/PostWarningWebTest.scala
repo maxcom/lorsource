@@ -16,7 +16,6 @@
 package ru.org.linux.warning
 
 import munit.FunSuite
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
@@ -42,9 +41,8 @@ class PostWarningWebTest extends FunSuite with WebHelper:
 
   private def postWarningErrorHtml(auth: String, topicId: Int, commentId: Int): String =
     val response = basicRequest
-      .body(Map("topic" -> topicId.toString, "comment" -> commentId.toString, "csrf" -> "csrf"))
+      .body(Map("topic" -> topicId.toString, "comment" -> commentId.toString))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
       .post(MainUrl.addPath("post-warning"))
       .send(backend)
 

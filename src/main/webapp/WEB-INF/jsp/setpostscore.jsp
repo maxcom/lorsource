@@ -36,7 +36,6 @@
 Данная форма предназначена для администраторов сайта и пользователей,
 имеющих права подтверждения сообщений.
 <form method=POST action="setpostscore.jsp">
-  <lor:csrf/>
   <input type=hidden name=msgid value="${message.id}">
   <br>
   <label>

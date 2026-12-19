@@ -43,7 +43,6 @@ function change(dest,source)
 его помещения.
 </c:if>
 <form method=POST action="delete.jsp" class="form-horizontal">
-<lor:csrf/>
   <div class="control-group">
     <label class="control-label" for="reason-input">
       Причина удаления

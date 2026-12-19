@@ -19,7 +19,6 @@ import org.jsoup.Jsoup
 import sttp.client4.*
 import sttp.model.{StatusCode, Uri}
 
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.section.Section
 import ru.org.linux.test.{DemoDb, WebHelper}
@@ -62,12 +61,7 @@ class CommentFormBadRequestWebTest extends FunSuite with WebHelper:
     (response.code, response.body.merge)
 
   private def post(auth: String, uri: Uri, params: Map[String, String]): (StatusCode, String) =
-    val response = basicRequest
-      .body(params + ("csrf" -> "csrf"))
-      .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
-      .post(uri)
-      .send(backend)
+    val response = basicRequest.body(params).cookie(AuthCookie, auth).post(uri).send(backend)
 
     (response.code, response.body.merge)
 

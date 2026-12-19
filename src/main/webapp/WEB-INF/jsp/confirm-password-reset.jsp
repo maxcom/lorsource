@@ -33,7 +33,6 @@
 по этому отменить действие сброса пароля не возможно.</p>
 
 <form action="/usermod.jsp" method="POST">
-  <lor:csrf/>
   <input type="hidden" name="id" value="${user.id}">
   <input type='hidden' name='action' value='reset-password'>
   <div class="form-actions">

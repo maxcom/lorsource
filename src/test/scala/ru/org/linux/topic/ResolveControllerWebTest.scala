@@ -15,7 +15,6 @@
 package ru.org.linux.topic
 
 import munit.FunSuite
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
@@ -28,14 +27,13 @@ object ResolveControllerWebTest:
 class ResolveControllerWebTest extends FunSuite with WebHelper:
   import ResolveControllerWebTest.*
 
-  authorized().test("POST resolve.jsp with CSRF token redirects to the topic"): auth =>
+  authorized().test("POST resolve.jsp redirects to the topic"): auth =>
     val topicId = createTopic(auth, TestGroup, TestTitle).fold(v => fail(v), identity)
 
     try
       val response = basicRequest
-        .body(Map("msgid" -> topicId.toString, "resolve" -> "yes", "csrf" -> "csrf"))
+        .body(Map("msgid" -> topicId.toString, "resolve" -> "yes"))
         .cookie(AuthCookie, auth)
-        .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
         .followRedirects(false)
         .post(MainUrl.addPath("resolve.jsp"))
         .send(backend)
@@ -52,19 +50,3 @@ class ResolveControllerWebTest extends FunSuite with WebHelper:
     val response = basicRequest.followRedirects(false).get(MainUrl.addPath("resolve.jsp")).send(backend)
 
     assertEquals(response.code, StatusCode.MethodNotAllowed)
-
-  authorized().test("POST resolve.jsp without CSRF token is rejected"): auth =>
-    val topicId = createTopic(auth, TestGroup, TestTitle).fold(v => fail(v), identity)
-
-    try
-      val response = basicRequest
-        .body(Map("msgid" -> topicId.toString, "resolve" -> "yes"))
-        .cookie(AuthCookie, auth)
-        .followRedirects(false)
-        .post(MainUrl.addPath("resolve.jsp"))
-        .send(backend)
-
-      assertEquals(response.code, StatusCode.Forbidden)
-      assert(response.body.merge.contains("CSRF"), s"CSRF error message expected, got: ${response.body.merge}")
-    finally
-      deleteTopic(auth, topicId)

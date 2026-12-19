@@ -41,7 +41,6 @@
 <fieldset>
 <legend>Список игнорируемых пользователей</legend>
 <form action="<c:url value="/user-filter/ignore-user"/>" method="POST">
-  <lor:csrf/>
 
   <label>Ник: <input type="text" name="nick" size="20" maxlength="80"></label>
     <button type="submit" name="add" class="btn btn-default">Добавить</button>
@@ -52,7 +51,6 @@
     <c:forEach var="item" items="${ignoreList}">
       <li>
         <form action="<c:url value="/user-filter/ignore-user"/>" method="POST">
-          <lor:csrf/>
           <input type="hidden" name="id" value="${item.key}">
           <span style="white-space: nowrap">@<lor:user user="${item.value}" link="true"/> </span>
           <c:if test="${not empty ignoreRemarks[item.key]}">
@@ -75,7 +73,6 @@
 <fieldset>
 <legend>Список избранных тегов</legend>
 <form action="<c:url value="/user-filter/favorite-tag"/>" method="POST">
-  <lor:csrf/>
   <label>Тег: <input autocapitalize="off" data-tags-autocomplete="data-tags-autocomplete" type="text" name="tagName" id="newFavoriteTagName" size="20" maxlength="80" value="${fn:escapeXml(newFavoriteTagName)}"></label>
   <button type="submit" name="add" class="btn btn-default">Добавить</button>
   <c:if test="${favoriteTagAddError != null}"><div class="error">
@@ -90,7 +87,6 @@
     <c:forEach var="tagName" items="${favoriteTags}">
       <li>
         <form action="<c:url value="/user-filter/favorite-tag"/>" method="POST">
-          <lor:csrf/>
           <input type="hidden" name="tagName" value="${tagName}">
           <span style="white-space: nowrap">${tagName}</span>
           <button type="submit" name="del" class="btn btn-default btn-small">Удалить</button>
@@ -114,7 +110,6 @@
 
 <c:otherwise>
 <form action="<c:url value="/user-filter/ignore-tag"/>" method="POST">
-  <lor:csrf/>
   <label>Тег: <input type="text" name="tagName" autocapitalize="off" data-tags-autocomplete="data-tags-autocomplete" id="newIgnoreTagName" size="20" maxlength="80" value="${fn:escapeXml(newIgnoreTagName)}"></label>
   <button type="submit" name="add" class="btn btn-default">Добавить</button>
   <c:if test="${ignoreTagAddError != null}"><div class="error">
@@ -129,7 +124,6 @@
     <c:forEach var="tagName" items="${ignoreTags}">
       <li>
         <form action="<c:url value="/user-filter/ignore-tag"/>" method="POST">
-          <lor:csrf/>
           <input type="hidden" name="tagName" value="${tagName}">
           <span style="white-space: nowrap">${tagName}</span>
           <button type="submit" name="del" class="btn btn-default btn-small">Удалить</button>

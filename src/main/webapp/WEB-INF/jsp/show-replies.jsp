@@ -92,7 +92,6 @@
 
     <c:if test="${enableReset}">
       <form id="reset_form" action="/notifications" method="POST" style="display: inline;">
-        <lor:csrf/>
         <input type="hidden" name="topId" value="${topId}"/>
         <button type="submit">Сбросить</button>
       </form>

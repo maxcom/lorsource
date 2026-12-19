@@ -17,17 +17,21 @@ package ru.org.linux.csrf
 
 import munit.FunSuite
 import sttp.client4.*
-import sttp.model.StatusCode
+import sttp.model.{HeaderNames, StatusCode}
 
 import ru.org.linux.test.WebHelper
 
-/** Проверка источника запроса в реальной цепочке фильтров (springapp-security.xml). WebHelper.backend ставит Origin, как
-  * браузер, поэтому запросы здесь уходят через rawBackend — он не ставит ни Origin, ни Referer.
+import java.time.Instant
+
+/** Проверка источника запроса в реальной цепочке фильтров (springapp-security.xml) и стирание устаревшей cookie
+  * CSRF_TOKEN. WebHelper.backend ставит Origin, как браузер, поэтому запросы здесь уходят через rawBackend — он не
+  * ставит ни Origin, ни Referer.
   */
 class RequestOriginWebTest extends FunSuite with WebHelper:
   private val ForeignOrigin = "https://evil.example"
+  private val StaleCsrfCookie = "CSRF_TOKEN"
 
-  test("POST с верным токеном и без заголовков источника отвергается с 403"):
+  test("POST без заголовков источника отвергается с 403"):
     assertDenied(postLogout().send(rawBackend))
 
   test("чужой Origin отвергается с 403"):
@@ -83,34 +87,46 @@ class RequestOriginWebTest extends FunSuite with WebHelper:
 
     assertDenied(response)
 
-  test("неверный токен без заголовков источника: 403 с сообщением о CSRF — токен проверяется первым"):
-    val response = postLogout(token = "wrong-csrf-value").send(rawBackend)
-
-    assertEquals(response.code, StatusCode.Forbidden)
-
-    val body = response.body.merge
-
-    assert(body.contains("CSRF"), body)
-    assert(!body.contains(CsrfAccessDeniedHandler.RequestOriginMessage), body)
-
-  test("путь с ручной проверкой токена: без заголовков запрос не доходит до контроллера"):
-    // контроллер ответил бы формой с ошибкой токена или 303; фильтр стоит раньше него
+  test("add_comment.jsp: без заголовков источника запрос не доходит до контроллера"):
+    // контроллер ответил бы формой или 303; фильтр стоит раньше него
     val response = basicRequest
-      .body(Map("topic" -> "0", "msg" -> "текст", "csrf" -> "csrf"))
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
+      .body(Map("topic" -> "0", "msg" -> "текст"))
       .followRedirects(false)
       .post(MainUrl.addPath("add_comment.jsp"))
       .send(rawBackend)
 
     assertDenied(response)
 
-  /** POST /logout: CsrfFilter пропускает запрос с верным токеном, и до RequestOriginFilter доходит запрос, который без
-    * проверки источника выполнился бы.
-    */
-  private def postLogout(token: String = "csrf") =
+  test("устаревшая cookie CSRF_TOKEN стирается первым же ответом"):
+    // cookie токена выдавалась на 744 дня; сайт её больше не читает
+    val response = basicRequest.cookie(StaleCsrfCookie, "stale-token").get(MainUrl.addPath("login.jsp")).send(rawBackend)
+
+    assertEquals(response.code, StatusCode.Ok)
+
+    val csrfCookies = response.unsafeCookies.filter(_.name == StaleCsrfCookie)
+
+    assertEquals(
+      csrfCookies.size,
+      1,
+      s"ожидается одна Set-Cookie, стирающая $StaleCsrfCookie, получено: ${response.headers(HeaderNames.SetCookie)}")
+    assert(csrfCookies.head.value.isEmpty, s"стирающая cookie должна быть пустой: ${csrfCookies.head}")
+    // Jetty для maxAge=0 эмитит Expires=epoch (без Max-Age)
+    assert(
+      csrfCookies.head.maxAge.contains(0L) || csrfCookies.head.expires.contains(Instant.EPOCH),
+      s"cookie должна быть удалена: ${csrfCookies.head}")
+
+  test("cookie CSRF_TOKEN больше не выдаётся"):
+    val response = basicRequest.get(MainUrl.addPath("login.jsp")).send(rawBackend)
+
+    assertEquals(response.code, StatusCode.Ok)
+
+    assert(
+      !response.unsafeCookies.exists(_.name == StaleCsrfCookie),
+      s"$StaleCsrfCookie не должна выдаваться, получено: ${response.headers(HeaderNames.SetCookie)}")
+
+  /** POST /logout — запрос, который без проверки источника выполнился бы */
+  private def postLogout() =
     basicRequest
-      .body(Map("csrf" -> token))
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("logout"))
 
@@ -120,6 +136,6 @@ class RequestOriginWebTest extends FunSuite with WebHelper:
     val body = response.body.merge
 
     assert(body.contains(CsrfAccessDeniedHandler.RequestOriginMessage), body)
-    // стилизованная страница 403 (errors/code403.jsp), как у запроса с неверным токеном
+    // стилизованная страница 403 (errors/code403.jsp)
     assert(body.contains("combined.css"), body)
 end RequestOriginWebTest

@@ -33,7 +33,6 @@
 </div>
 
 <form method=POST action="undelete_comment">
-  <lor:csrf/>
 
   <input type=hidden name=msgid value="${comment.id}">
 

@@ -40,7 +40,6 @@
 Вы можете удалить свой комментарий в течение трех часов с момента
 его помещения, если на него еще нет ответов.
 <form method=POST action="delete_comment.jsp" class="form-horizontal">
-  <lor:csrf/>
   <div class="control-group">
     <label class="control-label" for="reason-input">
       Причина удаления

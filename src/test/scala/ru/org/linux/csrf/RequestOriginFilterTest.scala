@@ -26,20 +26,19 @@ import org.springframework.mock.web.{MockFilterChain, MockHttpServletRequest, Mo
 import ru.org.linux.auth.AccessViolationException
 import ru.org.linux.spring.SiteConfig
 
-/** Фильтр отвергает запросы небезопасным методом, которые не прошли проверку источника: 403 и строка в журнал о каждом
-  * отказе.
+/** Фильтр отвергает запросы небезопасным методом, которые не прошли проверку источника — 403 и строка в журнал о каждом
+  * отказе, — и стирает устаревшую cookie CSRF_TOKEN.
   */
 class RequestOriginFilterTest extends FunSuite:
   private val TrustedOrigin = "https://www.linux.org.ru"
-  private val Token = "5f1c0d8e-7f0e-4a3b-9c2d-000000000001"
-  private val OtherToken = "00000000-0000-0000-0000-000000000002"
+  private val StaleCsrfCookie = "CSRF_TOKEN"
   private val NoHeaders = "Sec-Fetch-Site=-, Origin=-, Referer=-, "
 
   private val filter = newFilter()
 
   test("безопасные методы фильтр не рассматривает"):
     for method <- RequestOriginPolicy.SafeMethods.toSeq do
-      val request = withCsrf(httpRequest(method, "/"))
+      val request = httpRequest(method, "/")
       val chain = MockFilterChain()
 
       filter.doFilter(request, new MockHttpServletResponse, chain)
@@ -47,26 +46,26 @@ class RequestOriginFilterTest extends FunSuite:
       assertEquals(chain.getRequest eq request, true, method)
 
   test("same-origin разрешён без Origin"):
-    val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
+    val request = httpRequest("POST", "/add_comment.jsp")
     request.addHeader("Sec-Fetch-Site", "same-origin")
 
     assertEquals(filter.denied(request), false)
 
   test("доверенный Origin разрешён без Sec-Fetch-Site"):
-    val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
+    val request = httpRequest("POST", "/add_comment.jsp")
     request.addHeader("Origin", TrustedOrigin)
 
     assertEquals(filter.denied(request), false)
 
   test("без Sec-Fetch-Site и Origin Referer своего источника разрешает запрос"):
     // Firefox до 70-й версии не посылает ни того, ни другого
-    val request = withCsrf(httpRequest("POST", "/reactions/ajax"))
+    val request = httpRequest("POST", "/reactions/ajax")
     request.addHeader("Referer", s"$TrustedOrigin/topic/1234")
 
     assertEquals(filter.denied(request), false)
 
   test("отклонённый запрос не уходит дальше по цепочке и получает 403"):
-    val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
+    val request = httpRequest("POST", "/add_comment.jsp")
     val response = new MockHttpServletResponse
     val chain = MockFilterChain()
 
@@ -78,24 +77,8 @@ class RequestOriginFilterTest extends FunSuite:
       request.getAttribute("exception").asInstanceOf[AccessViolationException].getMessage,
       CsrfAccessDeniedHandler.RequestOriginMessage)
 
-  test("отказ не зависит от токена"):
-    // путь с ручной проверкой токена CsrfFilter пропускает: без заголовков запрос получает 403 и без cookie CSRF_TOKEN,
-    // и с неверным токеном
-    val requests = Seq(
-      "без cookie" -> httpRequest("POST", "/add_comment.jsp"),
-      "с неверным токеном" -> withCsrf(httpRequest("POST", "/add_comment.jsp"), OtherToken))
-
-    for (name, request) <- requests do
-      val response = new MockHttpServletResponse
-      val chain = MockFilterChain()
-
-      filter.doFilter(request, response, chain)
-
-      assertEquals(response.getStatus, HttpServletResponse.SC_FORBIDDEN, name)
-      assertEquals(Option(chain.getRequest), None, name)
-
   test("чужой Referer не помогает — запрос получает 403"):
-    val request = withCsrf(httpRequest("POST", "/reactions/ajax"))
+    val request = httpRequest("POST", "/reactions/ajax")
     request.addHeader("Referer", "https://beta.linux.org.ru/topic/1234")
     val response = new MockHttpServletResponse
     val chain = MockFilterChain()
@@ -105,29 +88,21 @@ class RequestOriginFilterTest extends FunSuite:
     assertEquals(response.getStatus, HttpServletResponse.SC_FORBIDDEN)
     assertEquals(Option(chain.getRequest), None)
 
-  test("о каждом отказе пишется в журнал, csrf=- без cookie CSRF_TOKEN"):
-    val expected =
-      "Запрос отклонён проверкой источника: POST /add_comment.jsp, " + NoHeaders +
-        "csrf=valid, remember_me=no, ip=192.0.2.1, User-Agent=-"
-
-    assertEquals(filter.logLine(withCsrf(httpRequest("POST", "/add_comment.jsp"))), expected)
-
-    val noCookie = httpRequest("POST", "/add_comment.jsp")
-
+  test("о каждом отказе пишется в журнал"):
     assertEquals(
-      filter.logLine(noCookie),
+      filter.logLine(httpRequest("POST", "/add_comment.jsp")),
       "Запрос отклонён проверкой источника: POST /add_comment.jsp, " + NoHeaders +
-        "csrf=-, remember_me=no, ip=192.0.2.1, User-Agent=-"
+        "remember_me=no, ip=192.0.2.1, User-Agent=-"
     )
 
   test("разрешённый запрос уходит дальше по цепочке"):
-    val sameOrigin = withCsrf(httpRequest("POST", "/add_comment.jsp"))
+    val sameOrigin = httpRequest("POST", "/add_comment.jsp")
     sameOrigin.addHeader("Sec-Fetch-Site", "same-origin")
 
     val trusted = httpRequest("DELETE", "/x")
     trusted.addHeader("Origin", TrustedOrigin)
 
-    val byReferer = withCsrf(httpRequest("POST", "/reactions/ajax"))
+    val byReferer = httpRequest("POST", "/reactions/ajax")
     byReferer.addHeader("Referer", s"$TrustedOrigin/topic/1234")
 
     for request <- Seq(sameOrigin, trusted, byReferer) do
@@ -140,43 +115,43 @@ class RequestOriginFilterTest extends FunSuite:
       assert(response.getStatus != HttpServletResponse.SC_FORBIDDEN, request.getMethod)
 
   test("о запросе, прошедшем по Referer, пишется в журнал"):
-    val request = withCsrf(httpRequest("POST", "/reactions/ajax"))
+    val request = httpRequest("POST", "/reactions/ajax")
     request.addHeader("Referer", s"$TrustedOrigin/topic/1234?page=1#comment")
-    request.setCookies(new Cookie(CSRFProtectionService.CSRF_COOKIE, Token), new Cookie("remember_me", "value"))
+    request.setCookies(new Cookie("remember_me", "value"))
     request.addHeader("User-Agent", "Mozilla/5.0 (Android 8.1.0; Tablet; rv:68.0) Gecko/68.0 Firefox/68.0")
 
     assertEquals(
       filter.passedByReferer(request),
       Some(
         "Запрос прошёл по Referer: POST /reactions/ajax, Sec-Fetch-Site=-, Origin=-, " +
-          "Referer=https://www.linux.org.ru, csrf=valid, remember_me=yes, ip=192.0.2.1, " +
+          "Referer=https://www.linux.org.ru, remember_me=yes, ip=192.0.2.1, " +
           "User-Agent=Mozilla/5.0 (Android 8.1.0; Tablet; rv:68.0) Gecko/68.0 Firefox/68.0")
     )
 
   test("строка о проходе по Referer не пишется запросу, который прошёл проверку по-другому"):
     val own = s"$TrustedOrigin/topic/1234"
 
-    val withOrigin = withCsrf(httpRequest("POST", "/a"))
+    val withOrigin = httpRequest("POST", "/a")
     withOrigin.addHeader("Origin", TrustedOrigin)
 
-    val withSecFetchSite = withCsrf(httpRequest("POST", "/a"))
+    val withSecFetchSite = httpRequest("POST", "/a")
     withSecFetchSite.addHeader("Sec-Fetch-Site", "same-origin")
 
-    val safe = withCsrf(httpRequest("GET", "/a"))
+    val safe = httpRequest("GET", "/a")
     safe.addHeader("Referer", own)
 
-    val nullOrigin = withCsrf(httpRequest("POST", "/a"))
+    val nullOrigin = httpRequest("POST", "/a")
     nullOrigin.addHeader("Origin", "null")
     nullOrigin.addHeader("Referer", own)
 
-    val foreignReferer = withCsrf(httpRequest("POST", "/a"))
+    val foreignReferer = httpRequest("POST", "/a")
     foreignReferer.addHeader("Referer", "https://evil.example/")
 
     val cases = Seq(
       "с Origin" -> withOrigin,
       "с Sec-Fetch-Site" -> withSecFetchSite,
       "безопасный метод" -> safe,
-      "без Referer" -> withCsrf(httpRequest("POST", "/a")),
+      "без Referer" -> httpRequest("POST", "/a"),
       "с Origin: null" -> nullOrigin,
       "с чужим Referer" -> foreignReferer
     )
@@ -185,7 +160,7 @@ class RequestOriginFilterTest extends FunSuite:
       assertEquals(filter.passedByReferer(request), None, how)
 
   test("cross-site с чужим Origin попадает в журнал"):
-    val request = withCsrf(httpRequest("DELETE", "/x"))
+    val request = httpRequest("DELETE", "/x")
     request.addHeader("Sec-Fetch-Site", "cross-site")
     request.addHeader("Origin", "https://evil.example")
     request.addHeader("User-Agent", "Mozilla/5.0")
@@ -199,38 +174,50 @@ class RequestOriginFilterTest extends FunSuite:
 
   test("в строке журнала Referer — источник без пути и запроса, invalid — если источник не разобрался"):
     def lineWith(referer: String): String =
-      val request = withCsrf(httpRequest("POST", "/a"))
+      val request = httpRequest("POST", "/a")
       request.addHeader("Referer", referer)
       filter.logLine(request)
 
-    assert(lineWith("https://evil.example/path?x=1#y").contains("Referer=https://evil.example, csrf=valid"))
-    assert(lineWith(s"$TrustedOrigin/topic/1234").contains(s"Referer=$TrustedOrigin, csrf=valid"))
-    assert(lineWith("/topic/1234").contains("Referer=invalid, csrf=valid"))
+    assert(lineWith("https://evil.example/path?x=1#y").contains("Referer=https://evil.example, remember_me=no"))
+    assert(lineWith(s"$TrustedOrigin/topic/1234").contains(s"Referer=$TrustedOrigin, remember_me=no"))
+    assert(lineWith("/topic/1234").contains("Referer=invalid, remember_me=no"))
 
-  test("строка журнала различает верный и неверный токен и наличие remember_me"):
-    val valid = withCsrf(httpRequest("POST", "/a"))
-    valid.setCookies(new Cookie(CSRFProtectionService.CSRF_COOKIE, Token), new Cookie("remember_me", "value"))
-    assert(filter.logLine(valid).contains("csrf=valid, remember_me=yes"))
+  test("устаревшая cookie CSRF_TOKEN стирается в ответе"):
+    val request = httpRequest("GET", "/")
+    request.setCookies(new Cookie(StaleCsrfCookie, "stale-token"))
+    val response = new MockHttpServletResponse
 
-    val invalid = withCsrf(httpRequest("POST", "/b"), OtherToken)
-    assert(filter.logLine(invalid).contains("csrf=invalid"))
+    filter.doFilter(request, response, MockFilterChain())
 
-    val noParam = httpRequest("POST", "/c")
-    noParam.setCookies(new Cookie(CSRFProtectionService.CSRF_COOKIE, Token))
-    assert(filter.logLine(noParam).contains("csrf=invalid"))
+    val deleted = response.getCookie(StaleCsrfCookie)
 
-  test("multipart-тело фильтр не разбирает"):
-    val request = withCsrf(httpRequest("POST", "/add.jsp"), OtherToken)
-    request.setContentType("multipart/form-data; boundary=xyz")
+    assert(deleted != null, s"expected deletion Set-Cookie for $StaleCsrfCookie")
+    assertEquals(deleted.getMaxAge, 0)
+    assertEquals(deleted.getPath, "/")
 
-    assert(filter.logLine(request).contains("csrf=multipart"))
+  test("устаревшая cookie CSRF_TOKEN стирается и в ответе отклонённому запросу"):
+    val request = httpRequest("POST", "/add_comment.jsp")
+    request.setCookies(new Cookie(StaleCsrfCookie, "stale-token"))
+    val response = new MockHttpServletResponse
+
+    filter.doFilter(request, response, MockFilterChain())
+
+    assertEquals(response.getStatus, HttpServletResponse.SC_FORBIDDEN)
+    assert(response.getCookie(StaleCsrfCookie) != null, s"expected deletion Set-Cookie for $StaleCsrfCookie")
+
+  test("без устаревшей cookie CSRF_TOKEN ответ её не упоминает"):
+    val response = new MockHttpServletResponse
+
+    filter.doFilter(httpRequest("GET", "/"), response, MockFilterChain())
+
+    assertEquals(Option(response.getCookie(StaleCsrfCookie)), None)
 
   test("повторная диспетчеризация того же запроса не рассматривает его второй раз"):
     // страницу 403/500 контейнер рендерит повторным проходом цепочки (ERROR), асинхронный контроллер — ASYNC;
     // цепочка при этом проходится целиком, пропускается только сам фильтр
     val checked = AtomicInteger()
     val counting = newFilter(() => checked.incrementAndGet())
-    val request = withCsrf(httpRequest("POST", "/add_comment.jsp"))
+    val request = httpRequest("POST", "/add_comment.jsp")
 
     counting.doFilter(request, new MockHttpServletResponse, MockFilterChain())
     assertEquals(checked.get(), 1)
@@ -262,11 +249,6 @@ class RequestOriginFilterTest extends FunSuite:
     val request = MockHttpServletRequest(method, uri)
 
     request.setRemoteAddr("192.0.2.1")
-    request
-
-  private def withCsrf(request: MockHttpServletRequest, token: String = Token): MockHttpServletRequest =
-    request.setCookies(new Cookie(CSRFProtectionService.CSRF_COOKIE, Token))
-    request.setParameter(CSRFProtectionService.CSRF_INPUT_NAME, token)
     request
 
   private def config(secureUrl: String): Properties =

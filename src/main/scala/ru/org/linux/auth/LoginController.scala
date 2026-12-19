@@ -31,7 +31,6 @@ import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.auth.LoginController.delayResponse
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.email.EmailService
 import ru.org.linux.realtime.RealtimeEventHub
 import ru.org.linux.spring.SiteConfig
@@ -151,7 +150,6 @@ class LoginController(
 
     clearCookie(response, "remember_me")
     clearCookie(response, "JSESSIONID")
-    clearCookie(response, CSRFProtectionService.CSRF_COOKIE)
 
     userId.foreach(RealtimeEventHub.closeUserSessions(realtimeHubWS, _))
 

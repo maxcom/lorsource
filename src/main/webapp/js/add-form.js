@@ -17,16 +17,6 @@ const UNSAVED_WARNING = "Вы что-то напечатали в форме. В
 const SWITCH_REPLY_WARNING = "Вы уже вводите комментарий. При ответе на другое сообщение набранный текст будет потерян. Переключиться?";
 const PREVIEW_REQUEST_ERROR = "Не удалось выполнить запрос, попробуйте повторить еще раз.";
 
-function getCsrf() {
-  const cookies = Object.fromEntries(
-    document.cookie.split('; ').map(c => {
-      const [key, ...val] = c.split('=');
-      return [key, val.join('=')];
-    })
-  );
-  return (cookies["CSRF_TOKEN"] || '').replace(/(^")|("$)/g, "");
-}
-
 window.setupFormWithSpinner = function(options) {
   const startSpinner = ($form) => {
     const spinner = $("<i class='icon-spin spinner' style='margin-left: 0.5em'>");
@@ -535,10 +525,6 @@ function setupPreviewTabs(formElement) {
     const formData = new URLSearchParams();
     formData.append('text', text);
     formData.append('markup', formatMode);
-    const csrf = getCsrf();
-    if (csrf) {
-      formData.append('csrf', csrf);
-    }
 
     fetch('/markup/preview', {
       method: 'POST',
@@ -898,8 +884,6 @@ $script.ready('jquery', function() {
     const INLINE_FORM_CLASS = 'comment-form-inline';
     const INLINE_FORM_VISIBLE_CLASS = 'comment-form-inline-visible';
 
-    const csrf = getCsrf();
-
     let captchaLoaded = false;
     let captchaRendered = false;
 
@@ -993,12 +977,6 @@ $script.ready('jquery', function() {
     const resetCaptcha = () => {
       if (captchaRendered && typeof hcaptcha !== 'undefined') {
         hcaptcha.reset?.();
-      }
-    };
-
-    const updateCsrf = () => {
-      if (csrf) {
-        $("input[name='csrf']", commentForm).val(csrf);
       }
     };
 
@@ -1380,7 +1358,6 @@ $script.ready('jquery', function() {
           return;
         }
 
-        updateCsrf();
         updateAuthorReadonlyNote(authorReadonly);
 
         if (type === REPLY_TYPE) {
@@ -1415,7 +1392,6 @@ $script.ready('jquery', function() {
       });
     } else {
       loadCaptcha();
-      updateCsrf();
       if (!commentForm[0].dataset.previewTabsInitialized) {
         initPreviewTabs(commentForm[0]);
         commentForm[0].dataset.previewTabsInitialized = 'true';

@@ -16,7 +16,6 @@ package ru.org.linux.comment
 
 import munit.FunSuite
 import org.jsoup.Jsoup
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.section.Section
 import ru.org.linux.test.WebHelper
@@ -41,10 +40,8 @@ class CommentWebTest extends FunSuite with WebHelper:
         "section" -> Section.Forum.toString,
         "group" -> TestGroup.toString,
         "topic" -> topicId.toString,
-        "msg" -> "blah blah blah",
-        "csrf" -> "csrf"))
+        "msg" -> "blah blah blah"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("add_comment.jsp"))
       .send(backend)
@@ -64,10 +61,8 @@ class CommentWebTest extends FunSuite with WebHelper:
         "group" -> TestGroup.toString,
         "topic" -> topicId.toString,
         "original" -> commentId.toString,
-        "msg" -> "not so blah blah blah",
-        "csrf" -> "csrf"))
+        "msg" -> "not so blah blah blah"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .post(MainUrl.addPath("edit_comment"))
       .send(backend)
 

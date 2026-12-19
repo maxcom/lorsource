@@ -33,7 +33,6 @@
 <p><strong>Внимание!</strong> простого способа востановить комментарии после удаления нет.</p>
 
 <form method='post' action='usermod.jsp'>
-  <lor:csrf/>
   <input type='hidden' name='id' value='${user.id}'>
   <c:if test="${not user.blocked}">
     <div class="control-group">

@@ -27,7 +27,6 @@
 
 <c:if test="${not template.sessionAuthorized}">
   <form method=POST action="/activate.jsp" id="activateForm" class="form-horizontal">
-    <lor:csrf/>
 
     <c:if test="${not empty error}">
       <div class="error">${error}</div>
@@ -75,7 +74,6 @@
 
 <c:if test="${template.sessionAuthorized}">
   <form method=POST action="/activate.jsp" id="activateForm">
-    <lor:csrf/>
 
     <c:if test="${not empty error}">
       <div class="error">${error}</div>

@@ -25,7 +25,6 @@ import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.StatusCode
 
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
@@ -126,13 +125,11 @@ class EditHistoryPollWebTest extends FunSuite with WebHelper with SpringTestSupp
           "lastEdit" -> Option(form.selectFirst("input[name=lastEdit]")).map(_.attr("value")).getOrElse(""),
           "title" -> TestTitle,
           "msg" -> TestMsg,
-          "bonus" -> "0",
-          "csrf" -> "csrf"
+          "bonus" -> "0"
         ) ++ labels.map((id, label) => s"poll[$id]" -> label) ++
           newVariants.zipWithIndex.map((label, index) => s"newPoll[$index]" -> label) ++
           Option.when(multiselect)("multiselect" -> "true"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("edit.jsp"))
       .send(backend)

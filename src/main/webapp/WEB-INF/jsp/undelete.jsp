@@ -30,7 +30,6 @@
 </div>
 
 <form method=POST action="undelete">
-  <lor:csrf/>
   <input type=hidden name=msgid value="${message.id}">
   <button type=submit name=undel class="btn btn-primary">Восстановить</button>
 </form>

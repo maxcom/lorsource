@@ -28,7 +28,6 @@
 </p>
 
 <form:form modelAttribute="form" method="POST" action="deregister.jsp" id="registerForm">
-    <lor:csrf/>
     <form:errors element="div" cssClass="error"/>
 
   <div class="control-group">

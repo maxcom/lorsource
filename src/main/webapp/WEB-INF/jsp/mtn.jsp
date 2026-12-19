@@ -27,7 +27,6 @@
 <h1>Перенос топика</h1>
 
 <form method="post" action="/mt.jsp" style="margin-top: 1em">
-<lor:csrf/>
 <input type=hidden name="msgid" value="${message.id}">
 <div class="control-group">
   <label>

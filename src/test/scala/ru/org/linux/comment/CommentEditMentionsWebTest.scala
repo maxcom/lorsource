@@ -20,7 +20,6 @@ import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.StatusCode
 
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.section.Section
@@ -88,10 +87,8 @@ class CommentEditMentionsWebTest extends FunSuite with WebHelper:
           "group" -> TestGroup.toString,
           "topic" -> topicId.toString,
           "original" -> commentId.toString,
-          "msg" -> text,
-          "csrf" -> "csrf"))
+          "msg" -> text))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .post(MainUrl.addPath("edit_comment"))
       .send(backend)
 

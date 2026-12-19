@@ -38,7 +38,6 @@
 </c:if>
 
 <form:form modelAttribute="add" method="POST" action="${form_action_url}" id="commentForm">
-  <lor:csrf/>
   <c:if test="${!template.sessionAuthorized}">
     <div class="control-group">
       <label for="nick">Имя</label>

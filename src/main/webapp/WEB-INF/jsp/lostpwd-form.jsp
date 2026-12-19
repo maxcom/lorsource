@@ -27,7 +27,6 @@
 
 <H1>Сбросить забытый пароль</H1>
 <form:form modelAttribute="form" method="POST" action="/lostpwd.jsp" class="form-horizontal">
-<lor:csrf/>
   <form:errors element="div" cssClass="error"/>
 
   <div class="control-group">

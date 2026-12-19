@@ -81,7 +81,6 @@
 
     <c:if test="${enableReset}">
       <form id="reset_form" action="/notifications" method="POST" style="display: inline;">
-        <lor:csrf/>
         <input type="hidden" name="topId" value="${topId}"/>
         <button class="btn btn-small btn-default" style="margin-left: 1em" type="submit">Сбросить все</button>
       </form>
@@ -92,7 +91,6 @@
 <div class="notifications">
 <c:forEach var="topic" items="${topicsList}">
 <form action="/notifications-click" method="POST">
-  <lor:csrf/>
   <input type="hidden" name="lastId" value="${topic.lastId}"/>
   <input type="hidden" name="firstId" value="${topic.event.id}"/>
   <button type="submit" class="event-unread-${topic.event.unread} notifications-item" data-unread-delta="${topic.unreadDelta}">

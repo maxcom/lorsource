@@ -36,7 +36,6 @@
   <c:if test="${requireCaptcha}">
     <lor:captcha forced="true"/>
   </c:if>
-  <lor:csrf/>
 
   <div class="form-actions">
     <button type=submit class="btn btn-primary">Вход</button>

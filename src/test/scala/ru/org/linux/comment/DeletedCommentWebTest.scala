@@ -17,7 +17,6 @@ package ru.org.linux.comment
 import munit.{FunSuite, Location}
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.scalikejdbc.Transaction.given
@@ -124,8 +123,7 @@ class DeletedCommentWebTest extends FunSuite with WebHelper with SpringTestSuppo
     withDeletedComment: (topicId, _, _, _) =>
       val response = basicRequest
         .cookie(AuthCookie, doLogin("edo", "passwd"))
-        .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
-        .body(Map("deleted" -> "1", "csrf" -> "csrf"))
+        .body(Map("deleted" -> "1"))
         .post(topicUrl(topicId).addParam("deleted", "1"))
         .send(backend)
 

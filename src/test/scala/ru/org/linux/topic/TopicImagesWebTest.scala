@@ -19,7 +19,6 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.Section
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
@@ -67,10 +66,8 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
           part("section", Section.Gallery.toString),
           part("group", GalleryGroup.toString),
           part("title", TestTitle),
-          part("msg", TestMsg),
-          part("csrf", "csrf")) ++ parts)
+          part("msg", TestMsg)) ++ parts)
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("add.jsp"))
       .send(backend)
@@ -78,10 +75,9 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
   private def postEdit(auth: String, topicId: Int, parts: Part[BasicBodyPart]*): Response[Either[String, String]] =
     basicRequest
       .multipartBody(
-        Seq[Part[BasicBodyPart]](part("msgid", topicId.toString), part("title", TestTitle), part("csrf", "csrf")) ++
+        Seq[Part[BasicBodyPart]](part("msgid", topicId.toString), part("title", TestTitle)) ++
           parts)
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("edit.jsp"))
       .send(backend)
@@ -313,9 +309,8 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
       val moderator = doLogin("maxcom", "passwd")
 
       val setPostscore = basicRequest
-        .body(Map("msgid" -> topicId.toString, "postscore" -> PostScoreNoComments.toString, "csrf" -> "csrf"))
+        .body(Map("msgid" -> topicId.toString, "postscore" -> PostScoreNoComments.toString))
         .cookie(AuthCookie, moderator)
-        .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
         .post(MainUrl.addPath("setpostscore.jsp"))
         .send(backend)
       assertEquals(setPostscore.code, StatusCode.Ok, s"body: ${setPostscore.body.merge}")

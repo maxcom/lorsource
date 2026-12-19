@@ -19,7 +19,6 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
@@ -143,11 +142,9 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
           ("town", town),
           ("info", info),
           ("infoMarkup", "lorcode"),
-          ("csrf", "csrf"),
           ("oldpass", JB_PASS)))
       .post(MainUrl.addPath("people", "JB", "edit"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .send(backend)
 
@@ -191,13 +188,11 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
           ("town", town),
           ("info", info),
           ("infoMarkup", "lorcode"),
-          ("csrf", "csrf"),
           ("oldpass", "passwd"),
           ("password", "newpassword10"),
           ("password2", "newpassword10")))
       .post(MainUrl.addPath("people", "maxcom", "edit"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .send(backend)
 
@@ -224,13 +219,11 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
           ("town", town),
           ("info", info),
           ("infoMarkup", "lorcode"),
-          ("csrf", "csrf"),
 ("oldpass", "newpassword10"),
            ("password", "longpassword1"),
            ("password2", "longpassword1")))
       .post(MainUrl.addPath("people", "maxcom", "edit"))
       .cookie(AuthCookie, newAuth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .send(backend)
 
@@ -281,11 +274,9 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
           ("email", email),
           ("town", town),
           ("info", info),
-          ("infoMarkup", "lorcode"),
-          ("csrf", "csrf")))
+          ("infoMarkup", "lorcode")))
       .post(MainUrl.addPath("people", "JB", "edit"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .send(backend)
 
@@ -308,11 +299,9 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
           ("town", XSS_TOWN),
           ("info", MAXCOM_INFO),
           ("infoMarkup", "lorcode"),
-          ("csrf", "csrf"),
           ("oldpass", MAXCOM_PASS)))
       .post(MainUrl.addPath("people", "maxcom", "edit"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .send(backend)
 
@@ -359,11 +348,9 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
           ("town", MAXCOM_TOWN),
           ("info", MAXCOM_INFO),
           ("infoMarkup", "lorcode"),
-          ("csrf", "csrf"),
           ("oldpass", MAXCOM_PASS)))
       .post(MainUrl.addPath("people", "maxcom", "edit"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .send(backend)
 

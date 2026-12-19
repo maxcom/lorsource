@@ -16,7 +16,6 @@ package ru.org.linux.tag
 
 import munit.FunSuite
 import org.jsoup.Jsoup
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
@@ -98,9 +97,8 @@ class TagControllerWebTest extends FunSuite with WebHelper:
 
   authorized("maxcom").test("tags change submit rejects unvalidated oldTagName"): auth =>
     val response = basicRequest
-      .body(Map("oldTagName" -> TagScriptPayload, "tagName" -> "метка", "csrf" -> "csrf"))
+      .body(Map("oldTagName" -> TagScriptPayload, "tagName" -> "метка"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("tags", "change"))
       .send(backend)
@@ -110,9 +108,8 @@ class TagControllerWebTest extends FunSuite with WebHelper:
 
   authorized("maxcom").test("tags change submit rejects missing oldTagName"): auth =>
     val response = basicRequest
-      .body(Map("tagName" -> "метка", "csrf" -> "csrf"))
+      .body(Map("tagName" -> "метка"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE -> "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("tags", "change"))
       .send(backend)

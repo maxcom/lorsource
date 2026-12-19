@@ -15,34 +15,28 @@
 package ru.org.linux.csrf
 
 import jakarta.servlet.FilterChain
-import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
-import org.springframework.util.StringUtils
+import jakarta.servlet.http.{Cookie, HttpServletRequest, HttpServletResponse}
 import org.springframework.web.filter.OncePerRequestFilter
 import org.springframework.web.util.WebUtils
 
 import ru.org.linux.spring.SiteConfig
 
-/** Проверка источника запроса небезопасным методом по заголовкам, которые ставит сам браузер (doc/csrf.md). Работает
-  * вместе с проверкой CSRF-токена, а не вместо неё: фильтр стоит в цепочке сразу после CsrfFilter, поэтому запрос с
-  * неверным токеном до него не доходит.
+/** Проверка источника запроса небезопасным методом по заголовкам, которые ставит сам браузер (doc/csrf.md) — защита от
+  * CSRF. Запрос, который не прошла [[RequestOriginPolicy]], получает 403 через [[CsrfAccessDeniedHandler]]; о каждом
+  * отказе пишется строка в журнал. Проверка включена всегда: настройки, которая её отключала, нет.
   *
-  * Запрос, который не прошла [[RequestOriginPolicy]], получает 403 через [[CsrfAccessDeniedHandler]]; о каждом отказе
-  * пишется строка в журнал. Проверка включена всегда — настройки, которая её отключала, нет.
-  *
-  * О запросе, прошедшем только по `Referer` (браузер без `Sec-Fetch-Site` и `Origin`), пишется строка INFO: по ним
+  * О запросе, прошедшем только по `Referer` (браузер без `Sec-Fetch-Site` и `Origin`), пишется строка INFO: по ней
   * видно, какому браузеру ещё нужен резерв ([[passedByReferer]]).
   *
-  * Шесть путей с ручной проверкой (`SpringSecurityConfiguration.ManuallyCheckedCsrfPaths`) CsrfFilter пропускает, и до
-  * фильтра доходит запрос с любым токеном. Для строки журнала фильтр сверяет токен сам, если тело не multipart; на
-  * решение токен не влияет.
+  * Cookie `CSRF_TOKEN` — токен, который сайт выдавал до перехода на проверку заголовков, — больше не читается и
+  * стирается первым же ответом запросу, который её принёс ([[clearStaleCsrfCookie]]).
   */
 class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAccessDeniedHandler)
     extends OncePerRequestFilter:
   private val policy = RequestOriginPolicy(RequestOriginPolicy.trustedOrigins(siteConfig.getSecureURI))
 
   private val RememberMeCookie = "remember_me"
-  private val MultipartToken = "multipart"
-  private val NoCookieToken = "-"
+  private val StaleCsrfCookie = "CSRF_TOKEN"
   private val NoHeader = "-"
   private val InvalidReferer = "invalid"
   private val Rejected = "Запрос отклонён проверкой источника"
@@ -52,6 +46,8 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
       request: HttpServletRequest,
       response: HttpServletResponse,
       filterChain: FilterChain): Unit =
+    clearStaleCsrfCookie(request, response)
+
     if denied(request) then
       logger.warn(logLine(request))
 
@@ -72,7 +68,7 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
       )
 
   /** Строка журнала для отклонённого запроса ([[denied]]) */
-  def logLine(request: HttpServletRequest): String = line(request, Rejected, csrfTokenState(request))
+  def logLine(request: HttpServletRequest): String = line(request, Rejected)
 
   /** Строка журнала для запроса небезопасным методом, который прошла только `Referer`: ни `Sec-Fetch-Site`, ни
     * `Origin`, источник в `Referer` — доверенный. None — запрос прошла проверку по другим заголовкам, безопасным
@@ -85,28 +81,22 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
         request.getHeader(RequestOriginPolicy.OriginHeader) == null && !denied(request)
 
     if onlyReferer then
-      Some(line(request, PassedByReferer, csrfTokenState(request)))
+      Some(line(request, PassedByReferer))
     else
       None
 
-  /** None — cookie CSRF_TOKEN нет; multipart — тело не разбирается, токен остаётся неизвестным */
-  private def csrfTokenState(request: HttpServletRequest): Option[String] =
-    val cookie = Option(WebUtils.getCookie(request, CSRFProtectionService.CSRF_COOKIE))
-      .map(_.getValue)
-      .filter(_.nonEmpty)
+  /** Cookie CSRF_TOKEN выдавалась на 744 дня, и сама она из браузера не исчезнет: сайт её больше не читает, а она
+    * продолжала бы уходить с каждым запросом ещё до двух лет. Для удаления хватает имени и пути — остальные атрибуты в
+    * идентичность cookie не входят.
+    */
+  private def clearStaleCsrfCookie(request: HttpServletRequest, response: HttpServletResponse): Unit =
+    if WebUtils.getCookie(request, StaleCsrfCookie) != null then
+      val cookie = new Cookie(StaleCsrfCookie, null)
+      cookie.setPath("/")
+      cookie.setMaxAge(0)
+      response.addCookie(cookie)
 
-    cookie.map: cookieValue =>
-      if StringUtils.startsWithIgnoreCase(request.getContentType, "multipart/") then
-        MultipartToken
-      else
-        val token = Option(request.getParameter(CSRFProtectionService.CSRF_INPUT_NAME)).filter(_.nonEmpty)
-
-        if token.exists(CSRFProtectionService.tokenMatches(cookieValue, _)) then
-          "valid"
-        else
-          "invalid"
-
-  private def line(request: HttpServletRequest, verdict: String, token: Option[String]): String =
+  private def line(request: HttpServletRequest, verdict: String): String =
     val secFetchSite = value(request.getHeader(RequestOriginPolicy.SecFetchSiteHeader))
     val origin = value(request.getHeader(RequestOriginPolicy.OriginHeader))
     val referer = refererValue(request)
@@ -121,7 +111,6 @@ class RequestOriginFilter(siteConfig: SiteConfig, accessDeniedHandler: CsrfAcces
     s"$verdict: ${request.getMethod} ${request.getRequestURI}, " +
       s"${RequestOriginPolicy.SecFetchSiteHeader}=$secFetchSite, " +
       s"${RequestOriginPolicy.OriginHeader}=$origin, ${RequestOriginPolicy.RefererHeader}=$referer, " +
-      s"csrf=${token.getOrElse(NoCookieToken)}, " +
       s"$RememberMeCookie=$rememberMe, ip=${request.getRemoteAddr}, User-Agent=$userAgent"
 
   /** `-` — заголовка нет; `invalid` — есть, но источник из него не получился */

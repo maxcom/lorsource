@@ -15,7 +15,6 @@
 package ru.org.linux.auth
 
 import munit.FunSuite
-import ru.org.linux.csrf.CSRFProtectionService
 import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
@@ -23,11 +22,9 @@ import sttp.model.StatusCode
 import java.time.Instant
 
 class LogoutWebTest extends FunSuite with WebHelper:
-  authorized().test("logout clears CSRF_TOKEN, JSESSIONID and remember_me cookies"): auth =>
+  authorized().test("logout clears JSESSIONID and remember_me cookies"): auth =>
     val response = basicRequest
-      .body(Map("csrf" -> "csrf"))
       .cookie(AuthCookie, auth)
-      .cookie(CSRFProtectionService.CSRF_COOKIE, "csrf")
       .followRedirects(false)
       .post(MainUrl.addPath("logout"))
       .send(backend)
@@ -37,19 +34,10 @@ class LogoutWebTest extends FunSuite with WebHelper:
     // Порядок Set-Cookie в sttp не совпадает с порядком на проводе (HttpHeaders.map()),
     // поэтому проверяем существование deletion-куки, а не позицию в списке.
     // Jetty для maxAge=0 эмитит Expires=epoch (без Max-Age)
-    for name <- Seq(AuthCookie, "JSESSIONID", CSRFProtectionService.CSRF_COOKIE) do
+    for name <- Seq(AuthCookie, "JSESSIONID") do
       val deletion = response
         .unsafeCookies
         .find { c =>
           c.name == name && c.value.isEmpty && (c.maxAge.contains(0L) || c.expires.contains(Instant.EPOCH))
         }
       assert(deletion.isDefined, s"expected deletion Set-Cookie for $name, got: ${response.unsafeCookies}")
-
-  test("fresh CSRF_TOKEN cookie is issued when absent"):
-    val response = basicRequest.followRedirects(false).get(MainUrl.addPath("login.jsp")).send(backend)
-
-    assertEquals(response.code, StatusCode.Ok)
-
-    val csrfCookie = response.unsafeCookies.find(_.name == CSRFProtectionService.CSRF_COOKIE)
-    assert(csrfCookie.isDefined, "expected a new CSRF_TOKEN cookie")
-    assert(csrfCookie.get.maxAge.exists(_ > 0), "new CSRF_TOKEN cookie must be persistent")

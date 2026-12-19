@@ -20,10 +20,10 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 import munit.FunSuite
 
-/** Фильтр подключён к цепочке springapp-security.xml. Запросы web-тестов идут как из браузера (WebHelper ставит
-  * Origin), поэтому по остальным тестам отсутствие фильтра незаметно: проверку источника они прошли бы и без него.
-  * Отказ без заголовков проверяет RequestOriginWebTest, а место в цепочке — эта проверка по самому файлу конфигурации:
-  * сразу после CsrfFilter фильтр оставляет запрос с неверным токеном за проверкой токена и её сообщением.
+/** Фильтр подключён к цепочке springapp-security.xml, а токен в ней выключен. Запросы web-тестов идут как из браузера
+  * (WebHelper ставит Origin), поэтому по остальным тестам отсутствие фильтра незаметно: проверку источника они прошли
+  * бы и без него. Отказ без заголовков проверяет RequestOriginWebTest, а цепочку — эта проверка по самому файлу
+  * конфигурации: RequestOriginFilter стоит на месте CsrfFilter, до аутентификации и контроллеров.
   */
 class RequestOriginWiringTest extends FunSuite:
   private val SecurityNamespace = "http://www.springframework.org/schema/security"
@@ -37,18 +37,26 @@ class RequestOriginWiringTest extends FunSuite:
 
     factory.newDocumentBuilder().parse(File("src/main/webapp/WEB-INF/springapp-security.xml"))
 
-  test("RequestOriginFilter стоит в основной цепочке сразу после CsrfFilter"):
-    // основная цепочка — единственная, где включён <csrf>; статика обходится цепочками security="none"
-    val http = elements(document.getElementsByTagNameNS(SecurityNamespace, "http")).filter: chain =>
-      chain.getElementsByTagNameNS(SecurityNamespace, "csrf").getLength > 0
+  test("RequestOriginFilter стоит в основной цепочке на месте CsrfFilter"):
+    // основная цепочка — единственная без pattern: статика обходится цепочками security="none"
+    val main = elements(document.getElementsByTagNameNS(SecurityNamespace, "http")).filter: chain =>
+      !chain.hasAttribute("pattern") && !chain.hasAttribute("request-matcher-ref")
 
-    assertEquals(http.size, 1, "цепочка с <csrf>")
+    assertEquals(main.size, 1, "основная цепочка")
 
-    val placement = elements(http.head.getElementsByTagNameNS(SecurityNamespace, "custom-filter"))
+    val placement = elements(main.head.getElementsByTagNameNS(SecurityNamespace, "custom-filter"))
       .filter(_.getAttribute("ref") == "requestOriginFilter")
       .map(chain => (chain.getAttribute("position"), chain.getAttribute("after")))
 
     assertEquals(placement, List(("", "CSRF_FILTER")))
+
+  test("токен выключен явно: <csrf> без disabled включил бы CsrfFilter с хранилищем в HttpSession"):
+    val csrf = elements(document.getElementsByTagNameNS(SecurityNamespace, "csrf"))
+
+    assertEquals(csrf.map(_.getAttribute("disabled")), List("true"))
+    // настройки токена — репозиторий, обработчик, матчер — больше не нужны
+    for element <- csrf do
+      assertEquals(element.getAttributes.getLength, 1, "у <csrf> остаётся только атрибут disabled")
 
   test("requestOriginFilter — фильтр проверки источника запроса"):
     val classes = elements(document.getElementsByTagNameNS(BeansNamespace, "bean"))
