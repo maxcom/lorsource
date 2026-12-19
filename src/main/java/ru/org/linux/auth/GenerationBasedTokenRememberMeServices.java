@@ -34,6 +34,12 @@ public class GenerationBasedTokenRememberMeServices extends TokenBasedRememberMe
     super(key, userDetailsService);
 
     this.userDao = userDao;
+
+    // SameSite=Lax: браузер не присылает cookie с межсайтовыми POST, fetch и iframe — второй слой защиты
+    // от CSRF после проверки источника запроса (doc/csrf.md). Ставит только выдающая cookie ветка
+    // AbstractRememberMeServices.setCookie; стирающая (cancelCookie) остаётся без атрибута — он не входит
+    // в идентичность cookie, удаление работает и так
+    setCookieCustomizer(cookie -> cookie.setAttribute("SameSite", "Lax"));
   }
 
   @Override

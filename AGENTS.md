@@ -269,6 +269,11 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
   Jetty runs with the default, so `WebHelper.backend` sends `Origin` on every non-safe request like a browser; tests
   of the rejection and of the `Referer` fallback go through `WebHelper.rawBackend`. The policy, the log format and the
   rollout are in `doc/csrf.md`
+- `remember_me` is issued with `SameSite=Lax` (`GenerationBasedTokenRememberMeServices`, `setCookieCustomizer`): the
+  browser itself withholds the login cookie from cross-site `POST`, `fetch` and iframe requests — a second layer behind
+  the origin check. It does not cover same-site subdomains or top-level GET navigations, and it reaches a user with the
+  next login or password change: the cookie is issued only at login, after registration and after a password change,
+  for 365 days, and is not re-issued on auto-login
 - State-changing handlers must stay on non-safe methods: both checks ignore `GET`, `HEAD`, `OPTIONS` and `TRACE`
 
 ### Form Binding & Client Errors

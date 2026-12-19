@@ -18,6 +18,7 @@ import munit.FunSuite
 import jakarta.servlet.http.Cookie
 import org.mockito.Mockito.{mock, when}
 import org.springframework.mock.web.{MockHttpServletRequest, MockHttpServletResponse}
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.userdetails.{User, UserDetailsService}
 import ru.org.linux.user.UserDao
@@ -87,5 +88,20 @@ class GenerationBasedTokenRememberMeServicesTest extends FunSuite:
 
     assert(auth == null)
     assertCancelled(response)
+
+  test("cookie remember_me выдаётся с SameSite=Lax"):
+    // в приложении alwaysRemember включён в springapp-security.xml; здесь услугу запрашивает параметр формы
+    val request = new MockHttpServletRequest
+    request.setParameter("remember-me", "true")
+
+    val response = new MockHttpServletResponse
+
+    services.loginSuccess(request, response, new UsernamePasswordAuthenticationToken(Username, PasswordHash))
+
+    val cookie = response.getCookie("remember_me")
+
+    assert(cookie != null, "expected remember_me cookie to be set")
+    assert(cookie.getMaxAge > 0, "expected persistent remember_me cookie")
+    assertEquals(Option(cookie.getAttribute("SameSite")), Some("Lax"))
 
 end GenerationBasedTokenRememberMeServicesTest
