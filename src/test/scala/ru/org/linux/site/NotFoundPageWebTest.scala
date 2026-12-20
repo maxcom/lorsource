@@ -46,6 +46,14 @@ class NotFoundPageWebTest extends FunSuite with WebHelper:
     val doc = Jsoup.parse(response.body.merge, MainUrl.toString())
     assert(doc.select("h1").text().contains("404"), s"unexpected body: ${doc.select("h1").text()}")
 
+  test("несуществующая страница справки отдаёт 404"):
+    val response = basicRequest.get(uri"${MainUrl}help/xnotexist.md").send(backend)
+
+    assertEquals(response.code, StatusCode.NotFound, "status code")
+
+    val doc = Jsoup.parse(response.body.merge, MainUrl.toString())
+    assert(doc.select("h1").text().contains("404"), s"unexpected body: ${doc.select("h1").text()}")
+
   test("профиль пользователя без сообщений отдаёт 404"):
     val response = basicRequest.get(uri"${MainUrl}people/$UserWithoutTopics/").send(backend)
 

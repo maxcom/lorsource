@@ -48,7 +48,7 @@ class HelpController(renderService: MarkdownFormatter) extends StrictLogging {
 
   @ExceptionHandler(Array(classOf[HelpPageNotFoundException]))
   @ResponseStatus(HttpStatus.NOT_FOUND)
-  def handleNotFoundException = new ModelAndView("code404")
+  def handleNotFoundException = new ModelAndView("errors/code404")
 }
 
 class HelpPageNotFoundException extends RuntimeException
