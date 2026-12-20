@@ -19,9 +19,9 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.view.RedirectView
-import ru.org.linux.auth.AccessViolationException
 import ru.org.linux.auth.AuthUtil.AuthorizedOnly
 import ru.org.linux.group.GroupService
+import ru.org.linux.rights.ResolveChecker
 import ru.org.linux.scalikejdbc.SpringDB
 
 @Controller
@@ -32,13 +32,7 @@ class ResolveController(messageDao: TopicDao, groupService: GroupService, spring
     val message = messageDao.getById(msgid)
     val group = groupService.getGroup(message.groupId)
 
-    if (!group.resolvable) {
-      throw new AccessViolationException("В данной группе нельзя помечать темы как решенные")
-    }
-
-    if (!currentUser.moderator && currentUser.user.id != message.authorUserId) {
-      throw new AccessViolationException("У Вас нет прав на решение данной темы")
-    }
+    ResolveChecker.check(group, message)(using currentUser).checkOrThrow()
 
     springDB.localTx:
       messageDao.resolveMessage(message.id, "yes" == resolved)

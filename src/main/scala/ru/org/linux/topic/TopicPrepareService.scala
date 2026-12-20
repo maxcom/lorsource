@@ -23,7 +23,7 @@ import ru.org.linux.markup.MessageTextService
 import ru.org.linux.msgbase.{DeleteInfoDao, MessageText, MsgbaseDao, UserAgentDao}
 import ru.org.linux.poll.{Poll, PollPrepareService, PreparedPoll}
 import ru.org.linux.reaction.ReactionService
-import ru.org.linux.rights.{AddCommentChecker, EditTopicChecker, PostScoreChecker, VoteChecker}
+import ru.org.linux.rights.{AddCommentChecker, EditTopicChecker, PostScoreChecker, ResolveChecker, VoteChecker}
 import ru.org.linux.section.SectionService
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.tag.TagRef
@@ -216,8 +216,7 @@ class TopicPrepareService(sectionService: SectionService, groupService: GroupSer
     val tagsEditable = EditTopicChecker.checkTagsEdit(topic).permitted
 
     val (resolvable, deletable, undeletable) = session.opt.map  { implicit currentUser =>
-      val resolvable = (currentUser.moderator || (topic.author.id == currentUser.user.id)) &&
-        topic.group.resolvable
+      val resolvable = ResolveChecker.check(topic.group, topic.message).permitted
 
       val deletable = groupPermissionService.isDeletable(topic.message)
       val undeletable = groupPermissionService.isUndeletable(topic.message)
