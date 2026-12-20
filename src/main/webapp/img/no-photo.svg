@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright 1998-2026 Linux.org.ru
+  ~    Licensed under the Apache License, Version 2.0 (the "License");
+  ~    you may not use this file except in compliance with the License.
+  ~    You may obtain a copy of the License at
+  ~
+  ~        http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~    Unless required by applicable law or agreed to in writing, software
+  ~    distributed under the License is distributed on an "AS IS" BASIS,
+  ~    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~    See the License for the specific language governing permissions and
+  ~    limitations under the License.
+  ~
+  ~ Заглушка аватара пользователя без фотографии (UserService.NoPhotoUserpic): бюст пингвина Tux — голова и плечи,
+  ~ срез чуть ниже плеч, как у прежней заглушки Gravatar («mystery man»). Формы крупные, без тонких линий: аватар
+  ~ показывается от 50 px в мобильной теме до 150 px.
+  ~
+  ~ Производная работа от Tux, маскота Linux (Larry Ewing, 1996; векторный вариант — Simon Budig и Garrett LeSage,
+  ~ https://commons.wikimedia.org/wiki/File:Tux.svg). Правообладатель разрешает использование, изменение и
+  ~ распространение при условии указания авторства:
+  ~   Attribution: Larry Ewing (lewing@isc.tamu.edu) and The GIMP
+  ~   These drawings are copyrighted by Larry Ewing and Simon Budig, redistribution is free but has to include this
+  ~   README/Copyright notice.
+  -->
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 150 150">
+  <rect width="150" height="150" fill="#dcdcdc"/>
+  <!-- голова и плечи; нижний край срезает фигуру чуть ниже плеч -->
+  <path fill="#9e9e9e" d="M4 150C5 128 24 106 43 95C39 88 37 75 37 60C37 30 54 18 75 18C96 18 113 30 113 60C113 75 111 88 107 95C126 106 145 128 146 150Z"/>
+  <!-- живот; верх скрыт под клювом -->
+  <path fill="#dcdcdc" d="M75 90C60 90 50 101 45 118C40 133 35 142 34 150L116 150C115 142 110 133 105 118C100 101 90 90 75 90Z"/>
+  <!-- глаза -->
+  <ellipse fill="#dcdcdc" cx="62" cy="57" rx="12" ry="16.5"/>
+  <ellipse fill="#dcdcdc" cx="88" cy="57" rx="12" ry="16.5"/>
+  <!-- клюв -->
+  <path fill="#9e9e9e" d="M60 80C60 73 67 70 75 70C83 70 90 73 90 80C90 86 83 92 75 92C67 92 60 86 60 80Z"/>
+  <!-- зрачки -->
+  <ellipse fill="#9e9e9e" cx="62.5" cy="58" rx="5" ry="7"/>
+  <ellipse fill="#9e9e9e" cx="87.5" cy="58" rx="5" ry="7"/>
+</svg>

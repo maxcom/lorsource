@@ -49,6 +49,11 @@ object UserService {
 
   val DisabledUserpic: Userpic = Userpic("/img/p.gif", 1, 1)
 
+  /** Аватар пользователя без фотографии там, где место под аватар нужно занять (страница топика, профиль), когда
+    * зритель не выбрал автосгенерированный стиль: бюст Tux. Изображение одно для всех, поэтому его отдаёт сайт.
+    */
+  val NoPhotoUserpic: Userpic = Userpic("/img/no-photo.svg", 150, 150)
+
   val AnonymousUserId = 2
 
   /** Специальный пользователь «Deleted», которому принадлежат сообщения удалённых аккаунтов. */
@@ -132,6 +137,18 @@ class UserService(siteConfig: SiteConfig, userDao: UserDao, ignoreListDao: Ignor
     s"https://secure.gravatar.com/avatar/$emailHash?s=$size&r=g&d=$nonExist&f=y"
   }
 
+  /** Аватар пользователя без фотографии. В режиме «mm» (зритель со стилем «empty») изображение от email не зависит, и
+    * сайт отдаёт своё: хеш email — устойчивый идентификатор пользователя, и в Gravatar он уходит только там, где без
+    * него картинку не построить (identicon и retro сеются из хеша).
+    */
+  private def noPhotoUserpic(email: String, avatarMode: String): Userpic = {
+    if (avatarMode == "mm") {
+      UserService.NoPhotoUserpic
+    } else {
+      Userpic(gravatar(email, avatarMode, 150), 150, 150)
+    }
+  }
+
   def getUserpic(user: User, avatarStyle: String, misteryMan: Boolean): Userpic = {
     val avatarMode = if (misteryMan && ("empty" == avatarStyle)) {
       "mm"
@@ -140,7 +157,7 @@ class UserService(siteConfig: SiteConfig, userDao: UserDao, ignoreListDao: Ignor
     }
 
     val userpic = if (user.anonymous && misteryMan) {
-      Some(Userpic(gravatar("anonymous@linux.org.ru", avatarMode, 150), 150, 150))
+      Some(noPhotoUserpic("anonymous@linux.org.ru", avatarMode))
     } else if (user.photo != null && user.photo.nonEmpty) {
       Try {
         val info = new ImageInfo(s"${siteConfig.getUploadPath}/photos/${user.photo}").scale(150)
@@ -164,7 +181,7 @@ class UserService(siteConfig: SiteConfig, userDao: UserDao, ignoreListDao: Ignor
       if (avatarMode == "empty" || !user.hasEmail) {
         UserService.DisabledUserpic
       } else {
-        Userpic(gravatar(user.email, avatarMode, 150), 150, 150)
+        noPhotoUserpic(user.email, avatarMode)
       }
     }
   }
