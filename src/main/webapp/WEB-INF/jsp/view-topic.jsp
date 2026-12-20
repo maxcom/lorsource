@@ -295,7 +295,7 @@
 </c:if>
     <c:forEach var="comment" items="${commentsPrepared}">
       <c:if test="${dateJumps.contains(comment.id)}">
-        <div class="datejump">${DateFormats.formatDateLong(timezone, comment.postdate)}</div>
+        <div class="datejump"><time data-format="long-date" datetime="${DateFormats.formatIso8601(comment.postdate)}">${DateFormats.formatDateLong(timezone, comment.postdate)}</time></div>
       </c:if>
 
       <lor:comment commentsAllowed="${messageMenu.commentsAllowed}" topic="${message}" showMenu="true"

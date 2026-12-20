@@ -39,6 +39,8 @@ function fixTimezone(serverTz) {
               $(this).text(moment(date).format("DD.MM.yy HH:mm:ss Z"));
             } else if (format === 'date') {
               $(this).text(moment(date).format("DD.MM.yy"));
+            } else if (format === 'long-date') {
+              $(this).text(moment(date).locale('ru').format("LL"));
             } else if (format === 'compact-interval') {
               if (diff < 1000 * 60 * 60) {
                 $(this).text(Math.max(1, min) + "\xA0мин");
