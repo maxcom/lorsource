@@ -244,7 +244,7 @@ function initMarkupToolbar(nav, textarea, formatMode) {
   });
 
   // перемещение между кнопками стрелками (role="toolbar"); стрелки с модификаторами не трогаем —
-  // Ctrl+стрелки на сайте заняты навигацией по страницам
+  // оставляем их браузеру
   toolbar.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
 

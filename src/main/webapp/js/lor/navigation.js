@@ -13,25 +13,6 @@
  *    limitations under the License.
  */
 
-function initNextPrevKeys() {
-  $script.ready('plugins', function () {
-    function jump(link) {
-      if (link && link.href) {
-        document.location = link.href;
-      }
-    }
-
-    if (typeof jQuery.hotkeys !== 'undefined') {
-      $(document).on('keydown', {combi: 'Ctrl+left', disableInInput: true}, function () {
-        jump(document.getElementById('PrevLink'))
-      });
-      $(document).on('keydown', {combi: 'Ctrl+right', disableInInput: true}, function () {
-        jump(document.getElementById('NextLink'))
-      });
-    }
-  });
-}
-
 function replace_state() {
   if (typeof (history.replaceState) !== 'function') return;
 

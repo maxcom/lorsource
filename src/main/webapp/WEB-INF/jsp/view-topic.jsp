@@ -75,7 +75,6 @@
 <link rel="canonical" href="${configuration.secureUrlWithoutSlash}${message.getLinkPage(page)}">
 
 <script type="text/javascript">
-  $script.ready('lorjs', function() { initNextPrevKeys(); });
   <c:if test="${not message.expired and messageMenu.commentsAllowed}">
     $script(['/js/markup-editor.js?<lor:assetVersion/>', '/js/add-form.js?<lor:assetVersion/>'], 'markup-editor');
   </c:if>

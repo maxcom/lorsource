@@ -732,7 +732,6 @@
             <configuration>
               <encoding>UTF-8</encoding>
               <includes>
-                <include>jquery.hotkeys.js</include>
                 <include>pattern.js</include>
 
               </includes>
@@ -761,8 +760,6 @@
                 <copy file="${basedir}/src/main/webapp/js/script.min.js"
                       todir="${project.build.directory}/${project.build.finalName}/js/"/>
                 <copy file="${basedir}/src/main/webapp/js/highlight.min.js"
-                      todir="${project.build.directory}/${project.build.finalName}/js/"/>
-                <copy file="${basedir}/src/main/webapp/js/jquery.hotkeys.js"
                       todir="${project.build.directory}/${project.build.finalName}/js/"/>
                 <copy file="${basedir}/src/main/webapp/js/pattern.js"
                       todir="${project.build.directory}/${project.build.finalName}/js/"/>
@@ -1041,7 +1038,6 @@
               <target>
                 <concat destfile="${project.build.directory}/${project.build.finalName}/js/plugins.js" fixlastline="true">
                   <filelist dir="${project.build.directory}/${project.build.finalName}/js">
-                    <file name="jquery.hotkeys.js"/>
                     <file name="META-INF/resources/webjars/jquery-validation/${jquery.validation.version}/dist/jquery.validate.min.js"/>
                     <file name="META-INF/resources/webjars/jquery-validation/${jquery.validation.version}/dist/localization/messages_ru.min.js"/>
                     <file name="pattern.js"/>
