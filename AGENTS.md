@@ -330,6 +330,18 @@ deploy/                             # production configs: Tomcat, systemd unit, 
 * **Wait for Approval:** Do not push changes without explicit user confirmation.
 * Update the copyright year in all modified files to 2026.
 
+### Commit Message
+
+A commit message describes the change; what the routine checks reported is not part of it:
+
+* **Test totals:** how many tests a suite passed as a whole — unit, integration, web or JS, from `mvn verify` or
+  from what a targeted run prints on the way — belongs only in a commit that changes the test infrastructure. Any
+  other commit mentions only the tests of the change itself: the ones it adds or changes.
+* **scalafmt:** a remark that files of the project do not follow the scalafmt format belongs only in a commit that
+  changes `.scalafmt.conf` or the formatting infrastructure.
+* **`mvn verify`:** do not state that the code was checked with it, nor that it was not. A check beyond the standard
+  build — for example a test in a real browser — is worth a line: what was checked and with what result.
+
 ## To LLM
 
 Update this file if the changes you have done are worth updating here. The intent of this file is to give you a rough
