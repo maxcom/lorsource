@@ -79,7 +79,7 @@
   $script('/js/highlight.min.js?<lor:assetVersion/>', 'hljs');
   $script.ready(['jquery', 'hljs'], function() {
     $(function() {
-      hljs.initHighlighting();
+      hljs.highlightAll();
     });
   });
 

@@ -550,7 +550,7 @@ function setupPreviewTabs(formElement) {
         previewContent.querySelectorAll('a').forEach(a => a.setAttribute('target', '_blank'));
         $script.ready('hljs', function() {
           previewContent.querySelectorAll('pre code').forEach(block => {
-            hljs.highlightBlock(block);
+            hljs.highlightElement(block);
           });
         });
       }
