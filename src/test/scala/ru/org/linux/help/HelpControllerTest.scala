@@ -49,8 +49,13 @@ class HelpControllerTest extends FunSuite with SpringTestSupport:
   test("welcome page is registered"):
     mockMvc.perform(get("/help/welcome.md")).andExpect(status.is(200))
 
+  /** Имя вьюшки проверяется явно: MockMvc не рендерит JSP, и по статусу 404 не видно, что вьюшки нет. С несуществующей
+    * вьюшкой (code404 вместо errors/code404) страницу 404 на сервере выдаёт контейнер через error-page для 404, а не
+    * обработчик, и снаружи ошибка не видна.
+    */
   test("404"):
-    mockMvc.perform(get("/help/wrong.md")).andExpect(status.is(404))
+    mockMvc.perform(get("/help/wrong.md")).andExpect(status.is(404)).andExpect(view().name("errors/code404"))
+end HelpControllerTest
 
 @Configuration @EnableWebMvc
 class HelpControllerTestConfig:

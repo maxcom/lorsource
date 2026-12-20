@@ -244,6 +244,11 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
   (`DemoDb.PlainUser`), not a fixed nick: a kept account may be blocked in the next slice, and logging in as a blocked
   user leaves the session unauthorized
 - Integration tests require the database; OpenSearch tests use Testcontainers (Docker required)
+- A wrong view name in a 404 handler is invisible to both kinds of tests: MockMvc does not render JSPs (it only records
+  the `forward`), and on the server a forward to a missing JSP is not an exception — the container serves the
+  `error-code 404` error page of `web.xml` (`/errors/404`) with status 404 (Tomcat's `JspServlet` calls `sendError(404)`
+  for a missing file). `HelpControllerTest` passed on `status().is(404)` for years while `HelpController` returned the
+  nonexistent view `code404`. Assert the view name in the unit test (`view().name(...)`)
 - JS (`src/test/js`): `node:test` + `node:assert/strict`, no dependencies; cover `markup-editor.js`, `add-form.js`
   (loading order, inline form, image deletion), the websocket connection of `realtime.js` — on mobile it lives only
   while the page is visible, on desktop also in a background tab — and the edit-history diff (`history-diff.js`).
