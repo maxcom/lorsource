@@ -14,33 +14,35 @@
  */
 package ru.org.linux.test
 
+import java.io.File
+
+import scala.jdk.CollectionConverters.*
+
 import munit.{BaseFunSuite, FunFixtures}
 import org.jsoup.Jsoup
+import scalikejdbc.*
+import sttp.capabilities.Effect
+import sttp.client4.*
+import sttp.client4.httpclient.HttpClientSyncBackend
+import sttp.model.{HeaderNames, Part, StatusCode, Uri}
+import sttp.shared.Identity
+
 import ru.org.linux.csrf.RequestOriginPolicy
 import ru.org.linux.scalikejdbc.Transaction
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.section.Section
 import ru.org.linux.util.LorURI
-import scalikejdbc.*
-import sttp.capabilities.Effect
-import sttp.client4.*
-import sttp.client4.httpclient.HttpClientSyncBackend
-import sttp.model.{HeaderNames, StatusCode, Uri}
-import sttp.shared.Identity
 
-import java.io.File
-import scala.jdk.CollectionConverters.*
-import sttp.client4.BasicBodyPart
-import sttp.model.Part
-
-trait WebHelper extends FunFixtures { self: BaseFunSuite =>
+trait WebHelper extends FunFixtures:
+  self: BaseFunSuite =>
   val AuthCookie = "remember_me"
 
   /** MainUrl приложения: DemoDb.appProperty читает те же config.properties.dist и config.properties, что и webapp под
     * тестовым Jetty. В worktree порт в них свой (doc/worktrees.md).
     */
   private val mainUrl: String =
-    Option(DemoDb.appProperty("MainUrl")).getOrElse(throw new AssertionError("MainUrl is not set in config.properties.dist"))
+    Option(DemoDb.appProperty("MainUrl")).getOrElse(
+      throw new AssertionError("MainUrl is not set in config.properties.dist"))
 
   /** Адрес тестового Jetty. */
   val MainUrl: Uri = Uri.unsafeParse(mainUrl)
@@ -49,7 +51,11 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
   // на котором слушает Jetty. Расхождение с MainUrl означало бы, что тесты ходят не туда: говорим об этом сразу, а не
   // отказом соединения в каждом веб-тесте
   private def checkJettyPort(jettyPort: String): Unit =
-    val defaultPort = if MainUrl.scheme.contains("https") then 443 else 80
+    val defaultPort =
+      if MainUrl.scheme.contains("https") then
+        443
+      else
+        80
 
     require(
       jettyPort.toIntOption.contains(MainUrl.port.getOrElse(defaultPort)),
@@ -59,8 +65,8 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
 
   Option(System.getProperty("lor.http.port")).foreach(checkJettyPort)
 
-  /** Ник для входа по умолчанию — обычный пользователь, найденный в тестовой базе (DemoDb.PlainUser): фиксированный
-    * ник из demo.db может оказаться заблокированным в новом срезе, и вход по нему не авторизует сессию.
+  /** Ник для входа по умолчанию — обычный пользователь, найденный в тестовой базе (DemoDb.PlainUser): фиксированный ник
+    * из demo.db может оказаться заблокированным в новом срезе, и вход по нему не авторизует сессию.
     */
   def TestUser: String = DemoDb.PlainUser
   val TestPassword = "passwd"
@@ -73,26 +79,28 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
     */
   val rawBackend: SyncBackend = HttpClientSyncBackend()
 
-  /** Источник сайта в том виде, в каком браузер ставит его в Origin: источник MainUrl, совпадает с источником SecureUrl */
+  /** Источник сайта в том виде, в каком браузер ставит его в Origin: источник MainUrl, совпадает с источником SecureUrl
+    */
   val SiteOrigin: String = RequestOriginPolicy.origin(LorURI.parse(mainUrl))
 
   /** Как браузер: запрос небезопасным методом уходит с Origin сайта. Проверка источника запроса (RequestOriginFilter,
     * включена всегда) иначе отвергает его — как и любой клиент без этого заголовка. Origin или Sec-Fetch-Site, заданные
     * тестом, не заменяются.
     */
-  val backend: SyncBackend = new SyncBackend:
-    override def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Identity[Response[T]] =
-      val carriesOrigin =
-        RequestOriginPolicy.SafeMethods.contains(request.method.method) ||
-          request.header(RequestOriginPolicy.OriginHeader).isDefined ||
-          request.header(RequestOriginPolicy.SecFetchSiteHeader).isDefined
+  val backend: SyncBackend =
+    new SyncBackend:
+      override def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Identity[Response[T]] =
+        val carriesOrigin =
+          RequestOriginPolicy.SafeMethods.contains(request.method.method) ||
+            request.header(RequestOriginPolicy.OriginHeader).isDefined ||
+            request.header(RequestOriginPolicy.SecFetchSiteHeader).isDefined
 
-      if carriesOrigin then
-        rawBackend.send(request)
-      else
-        rawBackend.send(request.header(RequestOriginPolicy.OriginHeader, SiteOrigin))
+        if carriesOrigin then
+          rawBackend.send(request)
+        else
+          rawBackend.send(request.header(RequestOriginPolicy.OriginHeader, SiteOrigin))
 
-    override def close(): Unit = rawBackend.close()
+      override def close(): Unit = rawBackend.close()
 
   /** POST /login_process — как форма входа; rememberMe — флажок «Запомнить меня на этом устройстве», по умолчанию снят.
     * Ответ — 302 и cookie remember_me: с флажком — постоянная, на 365 дней, без него — сессионная, без Max-Age
@@ -106,46 +114,41 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
       .followRedirects(false)
       .post(MainUrl.addPath("login_process"))
 
-  def doLogin(user: String = TestUser, password: String = TestPassword, rememberMe: Boolean = false): String = {
+  def doLogin(user: String = TestUser, password: String = TestPassword, rememberMe: Boolean = false): String =
     val response = loginRequest(user, password, rememberMe).send(backend)
 
     assertEquals(response.code, StatusCode.Found)
 
     response.unsafeCookies.find(_.name == AuthCookie).map(_.value).orNull
-  }
 
-  def createTopic(auth: String, groupId: Int, title: String): Either[String, Int] = {
+  def createTopic(auth: String, groupId: Int, title: String): Either[String, Int] =
     val response = basicRequest
-      .body(Map(
-        "section" -> Section.Forum.toString,
-        "group" -> groupId.toString,
-        "title" -> title))
+      .body(Map("section" -> Section.Forum.toString, "group" -> groupId.toString, "title" -> title))
       .cookie(AuthCookie, auth)
       .followRedirects(false)
       .post(MainUrl.addPath("add.jsp"))
       .send(backend)
 
-    if (response.code == StatusCode.SeeOther && response.header(HeaderNames.Location).isDefined) {
+    if response.code == StatusCode.SeeOther && response.header(HeaderNames.Location).isDefined then
       val parsed = Uri.parse(response.header(HeaderNames.Location).get)
 
       parsed.map(u => u.pathSegments.segments.last.v.toInt)
-    } else {
+    else
       val doc = Jsoup.parse(response.body.merge, response.request.uri.toString())
 
       Left(doc.select(".error").text())
-    }
-  }
 
-  /** Создаёт галерейный топик с изображениями и возвращает его id; один и тот же файл можно передать
-    * несколько раз.
+  /** Создаёт галерейный топик с изображениями и возвращает его id; один и тот же файл можно передать несколько раз.
     */
-  def createGalleryTopic(auth: String, title: String, images: File*): Int = {
+  def createGalleryTopic(auth: String, title: String, images: File*): Int =
     val response = basicRequest
-      .multipartBody(Seq[Part[BasicBodyPart]](
+      .multipartBody(
+        Seq[Part[BasicBodyPart]](
           multipart("section", Section.Gallery.toString),
           multipart("group", GalleryGroup.toString),
           multipart("title", title),
-          multipart("msg", "текст галерейного топика")) ++ images.map(multipartFile("images", _)))
+          multipart("msg", "текст галерейного топика")
+        ) ++ images.map(multipartFile("images", _)))
       .cookie(AuthCookie, auth)
       .followRedirects(false)
       .post(MainUrl.addPath("add.jsp"))
@@ -157,40 +160,43 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
 
     assert(doc.select(".error").asScala.isEmpty, s"ошибки создания галерейного топика: ${doc.select(".error").text()}")
 
-    doc.select("a[href]").asScala
+    doc
+      .select("a[href]")
+      .asScala
       .find(_.text().contains("Перейти к сообщению"))
       .map(_.attr("href").split("/").last.toInt)
       .getOrElse(fail("ссылка на созданный топик не найдена"))
-  }
+  end createGalleryTopic
 
   /** Сохраняет черновик топика в форуме и возвращает его id */
-  def createDraft(auth: String, groupId: Int, title: String, text: String): Either[String, Int] = {
+  def createDraft(auth: String, groupId: Int, title: String, text: String): Either[String, Int] =
     val response = basicRequest
-      .body(Map(
-        "section" -> Section.Forum.toString,
-        "group" -> groupId.toString,
-        "title" -> title,
-        "msg" -> text,
-        "draft" -> "Сохранить в черновики"))
+      .body(
+        Map(
+          "section" -> Section.Forum.toString,
+          "group" -> groupId.toString,
+          "title" -> title,
+          "msg" -> text,
+          "draft" -> "Сохранить в черновики"))
       .cookie(AuthCookie, auth)
       .followRedirects(false)
       .post(MainUrl.addPath("add.jsp"))
       .send(backend)
 
-    if ((response.code == StatusCode.SeeOther || response.code == StatusCode.Found) &&
-        response.header(HeaderNames.Location).isDefined) {
+    if (response.code == StatusCode.SeeOther || response.code == StatusCode.Found) &&
+      response.header(HeaderNames.Location).isDefined
+    then
       Uri.parse(response.header(HeaderNames.Location).get).map(u => u.pathSegments.segments.last.v.toInt)
-    } else {
+    else
       val doc = Jsoup.parse(response.body.merge, response.request.uri.toString())
 
       Left(doc.select(".error").text())
-    }
-  }
+  end createDraft
 
-  /** Страница топика любого раздела. view-message.jsp перенаправляет на канонический адрес топика; редирект
-    * проходится вручную, иначе теряется cookie авторизации.
+  /** Страница топика любого раздела. view-message.jsp перенаправляет на канонический адрес топика; редирект проходится
+    * вручную, иначе теряется cookie авторизации.
     */
-  def topicPage(auth: String, topicId: Int): String = {
+  def topicPage(auth: String, topicId: Int): String =
     val redirect = basicRequest
       .get(uri"${MainUrl}view-message.jsp?msgid=$topicId")
       .cookie(AuthCookie, auth)
@@ -207,45 +213,36 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
     assertEquals(response.code, StatusCode.Ok, "status code")
 
     response.body.merge
-  }
 
-  def deleteComment(auth: String, commentId: Int, reason: String = "test cleanup"): Unit = {
+  def deleteComment(auth: String, commentId: Int, reason: String = "test cleanup"): Unit =
     val response = basicRequest
-      .body(Map(
-        "msgid" -> commentId.toString,
-        "reason" -> reason,
-        "bonus" -> "0",
-        "delete_replys" -> "false"))
+      .body(Map("msgid" -> commentId.toString, "reason" -> reason, "bonus" -> "0", "delete_replys" -> "false"))
       .cookie(AuthCookie, auth)
       .followRedirects(false)
       .post(MainUrl.addPath("delete_comment.jsp"))
       .send(backend)
 
     assert(response.code == StatusCode.Ok, s"Delete comment $commentId failed: ${response.code}")
-  }
 
-  def deleteTopic(auth: String, topicId: Int, reason: String = "test cleanup"): Unit = {
+  def deleteTopic(auth: String, topicId: Int, reason: String = "test cleanup"): Unit =
     val response = basicRequest
-      .body(Map(
-        "msgid" -> topicId.toString,
-        "reason" -> reason,
-        "bonus" -> "0"))
+      .body(Map("msgid" -> topicId.toString, "reason" -> reason, "bonus" -> "0"))
       .cookie(AuthCookie, auth)
       .followRedirects(false)
       .post(MainUrl.addPath("delete.jsp"))
       .send(backend)
 
     assert(response.code == StatusCode.Ok, s"Delete topic $topicId failed: ${response.code}")
-  }
 
   /** Добавляет комментарий в топик и возвращает его id; 0 — если сервер не перенаправил на новый комментарий */
-  def postComment(auth: String, groupId: Int, topicId: Int, text: String): Int = {
+  def postComment(auth: String, groupId: Int, topicId: Int, text: String): Int =
     val response = basicRequest
-      .body(Map(
-        "section" -> Section.Forum.toString,
-        "group" -> groupId.toString,
-        "topic" -> topicId.toString,
-        "msg" -> text))
+      .body(
+        Map(
+          "section" -> Section.Forum.toString,
+          "group" -> groupId.toString,
+          "topic" -> topicId.toString,
+          "msg" -> text))
       .cookie(AuthCookie, auth)
       .followRedirects(false)
       .post(MainUrl.addPath("add_comment.jsp"))
@@ -264,11 +261,11 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
       .flatMap(_.params.get("cid"))
       .map(_.toInt)
       .getOrElse(0)
-  }
+  end postComment
 
-  /** Переводит запись об удалении топика на его автора: топик, удалённый модератором, сутки считается в дневном
-    * лимите топиков автора (TopicDao.countRecentTopics), а хватит пяти таких — и createTopic перестанет работать
-    * во всех тестах. Если топик не удаляли, записи нет, и запрос ничего не меняет.
+  /** Переводит запись об удалении топика на его автора: топик, удалённый модератором, сутки считается в дневном лимите
+    * топиков автора (TopicDao.countRecentTopics), а хватит пяти таких — и createTopic перестанет работать во всех
+    * тестах. Если топик не удаляли, записи нет, и запрос ничего не меняет.
     *
     * Вызывать внутри транзакции: `springDB.localTx(markDeletedByAuthor(topicId))`.
     */
@@ -276,8 +273,6 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
     sql"""UPDATE del_info SET delby = (SELECT userid FROM topics WHERE id = $topicId)
           WHERE msgid = $topicId""".update.apply()
 
-  def authorized(user: String = TestUser, password: String = TestPassword): FunFixture[String] = FunFixture[String](
-    setup = { _ => doLogin(user, password) },
-    teardown = { _ => },
-  )
-}
+  def authorized(user: String = TestUser, password: String = TestPassword): FunFixture[String] =
+    FunFixture[String](setup = _ => doLogin(user, password), teardown = _ => ())
+end WebHelper
