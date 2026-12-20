@@ -81,22 +81,14 @@ class RegisterControllerWebTest extends FunSuite with WebHelper with SpringTestS
     val nick = s"welcome${System.nanoTime().toString.takeRight(10)}"
     val email = "welcome-test@example.com"
 
-    val code = activationCode(nick, email, registerUser(nick, email))
-
-    val response = basicRequest
-      .body(
-        Map(
-          "action" -> "new",
-          "nick" -> nick,
-          "passwd" -> TestPassword,
-          "activation" -> code,
-          "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001"))
-      .followRedirects(false)
-      .post(MainUrl.addPath("activate.jsp"))
-      .send(backend)
+    val response = activate(nick, activationCode(nick, email, registerUser(nick, email)), rememberMe = false)
 
     assertEquals(response.code, StatusCode.Found, s"status code: ${response.body.merge}")
     assertEquals(response.header(HeaderNames.Location), Some(WelcomePath), "redirect after activation")
+
+    // флажок «Запомнить меня на этом устройстве» снят — cookie сессионная, браузер сотрёт её в конце сеанса
+    val setCookie = rememberMeSetCookie(response)
+    assert(!setCookie.contains("Max-Age") && !setCookie.contains("Expires"), s"сессионная cookie: $setCookie")
 
     val auth = response.unsafeCookies.find(_.name == AuthCookie).map(_.value).orNull
 
@@ -104,6 +96,72 @@ class RegisterControllerWebTest extends FunSuite with WebHelper with SpringTestS
 
     assertEquals(page.code, StatusCode.Ok, "welcome page status code")
     assert(page.body.merge.contains("Добро пожаловать на Linux.org.ru!"), "welcome page heading")
+
+  test("активация с «Запомнить меня на этом устройстве» выдаёт постоянную cookie на 365 дней"):
+    val nick = s"remember${System.nanoTime().toString.takeRight(10)}"
+    val email = "remember-test@example.com"
+
+    val response = activate(nick, activationCode(nick, email, registerUser(nick, email)), rememberMe = true)
+
+    assertEquals(response.code, StatusCode.Found, s"status code: ${response.body.merge}")
+
+    val setCookie = rememberMeSetCookie(response)
+    assert(setCookie.contains("Max-Age=31536000"), setCookie)
+
+  test("при ошибке капчи форма активации возвращает флажок в том же состоянии"):
+    val nick = s"checked${System.nanoTime().toString.takeRight(10)}"
+    val email = "checked-test@example.com"
+
+    // без кода капчи проверка отклоняется до запроса к hCaptcha
+    val response = activate(
+      nick,
+      activationCode(nick, email, registerUser(nick, email)),
+      rememberMe = true,
+      captcha = false)
+
+    assertRememberMeKept(response)
+
+  test("при неверном коде активации форма возвращает флажок в том же состоянии"):
+    val nick = s"wrongcode${System.nanoTime().toString.takeRight(10)}"
+    val email = "wrongcode-test@example.com"
+
+    registerUser(nick, email)
+
+    val response = activate(nick, "0" * 40, rememberMe = true)
+
+    assertEquals(Jsoup.parse(response.body.merge).select(".error").text(), "Неправильный код активации")
+    assertRememberMeKept(response)
+
+  /** Форма показывается снова, и выставленный флажок «Запомнить меня на этом устройстве» остаётся выставленным */
+  private def assertRememberMeKept(response: Response[Either[String, String]]): Unit =
+    assertEquals(response.code, StatusCode.Ok, "форма показывается снова")
+
+    val doc = Jsoup.parse(response.body.merge, response.request.uri.toString)
+    val checkbox = doc.select("input[type=checkbox][name=rememberMe]")
+
+    assertEquals(checkbox.size, 1)
+    assert(checkbox.first.hasAttr("checked"), "выставленный флажок должен остаться выставленным")
+
+  /** POST /activate.jsp — форма активации новой учётной записи; rememberMe — флажок «Запомнить меня на этом
+    * устройстве», captcha = false — запрос без кода капчи.
+    */
+  private def activate(nick: String, code: String, rememberMe: Boolean, captcha: Boolean = true) =
+    basicRequest
+      .body(
+        Map("action" -> "new", "nick" -> nick, "passwd" -> TestPassword, "activation" -> code) ++
+          Option.when(captcha)("h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001") ++
+          Option.when(rememberMe)("rememberMe" -> "true"))
+      .followRedirects(false)
+      .post(MainUrl.addPath("activate.jsp"))
+      .send(backend)
+
+  /** Заголовок Set-Cookie с remember_me — сырой: атрибуты cookie пишет контейнер */
+  private def rememberMeSetCookie(response: Response[?]): String =
+    val setCookies = response.headers(HeaderNames.SetCookie)
+    val rememberMe = setCookies.filter(_.startsWith(s"$AuthCookie="))
+
+    assertEquals(rememberMe.size, 1, s"ожидается одна Set-Cookie для $AuthCookie, получено: $setCookies")
+    rememberMe.head
 
   test("welcome page opens for an anonymous visitor and links back to the main page"):
     val response = basicRequest.get(MainUrl.addPath("help", "welcome.md")).send(backend)

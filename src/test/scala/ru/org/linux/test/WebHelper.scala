@@ -94,17 +94,20 @@ trait WebHelper extends FunFixtures { self: BaseFunSuite =>
 
     override def close(): Unit = rawBackend.close()
 
-  /** POST /login_process — как форма входа. Ответ — 302 и cookie remember_me: в springapp-security.xml включён
-    * alwaysRemember.
+  /** POST /login_process — как форма входа; rememberMe — флажок «Запомнить меня на этом устройстве», по умолчанию снят.
+    * Ответ — 302 и cookie remember_me: с флажком — постоянная, на 365 дней, без него — сессионная, без Max-Age
+    * (GenerationBasedTokenRememberMeServices).
     */
-  def loginRequest(user: String, password: String) =
+  def loginRequest(user: String, password: String, rememberMe: Boolean = false) =
     basicRequest
-      .body(Map("nick" -> user, "passwd" -> password, "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001"))
+      .body(
+        Map("nick" -> user, "passwd" -> password, "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001") ++
+          Option.when(rememberMe)("rememberMe" -> "true"))
       .followRedirects(false)
       .post(MainUrl.addPath("login_process"))
 
-  def doLogin(user: String = TestUser, password: String = TestPassword): String = {
-    val response = loginRequest(user, password).send(backend)
+  def doLogin(user: String = TestUser, password: String = TestPassword, rememberMe: Boolean = false): String = {
+    val response = loginRequest(user, password, rememberMe).send(backend)
 
     assertEquals(response.code, StatusCode.Found)
 

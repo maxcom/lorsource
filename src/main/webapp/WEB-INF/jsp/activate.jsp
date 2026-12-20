@@ -59,6 +59,12 @@
 
     <div class="control-group">
       <div class="controls">
+        <lor:remember-me checked="${rememberMe}"/>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="controls">
         <lor:captcha forced="true"/>
       </div>
     </div>

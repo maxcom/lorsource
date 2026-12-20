@@ -118,6 +118,13 @@ textarea[readonly] {
   line-height: 1.4;
 }
 
+/* флажок «Запомнить меня на этом устройстве» (remember-me.tag): блок не шире полей формы — 20rem в .form-horizontal
+   и size=40 в форме входа дают около 21rem; без ограничения подпись на десктопе тянется одной строкой через всю
+   колонку */
+.remember-me {
+  max-width: 21rem;
+}
+
 .warning-block {
   display: block;
   margin-bottom: .5em;

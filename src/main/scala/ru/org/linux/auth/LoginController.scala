@@ -101,7 +101,7 @@ class LoginController(
                   loginErrorView(form, bindingResult, requireCaptcha = true)
                 else
                   SecurityContextHolder.getContext.setAuthentication(auth)
-                  rememberMeServices.loginSuccess(request, response, auth)
+                  rememberMeServices.loginSuccess(request, response, auth, form.rememberMe)
 
                   val user = userDetails.getUser
                   val ip = request.getRemoteAddr

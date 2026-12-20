@@ -32,6 +32,7 @@
   <form:hidden path="redirectUrl"/>
   <label>Имя/email:<br><form:input path="nick" size="40" autofocus="autofocus" autocapitalize="off"/></label>
   <label>Пароль:<br><form:password path="passwd" size="40"/></label>
+  <lor:remember-me checked="${loginForm.rememberMe}"/>
 
   <c:if test="${requireCaptcha}">
     <lor:captcha forced="true"/>

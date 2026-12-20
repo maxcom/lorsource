@@ -21,7 +21,6 @@ import jakarta.servlet.http.HttpServletResponse
 import org.springframework.security.authentication.AuthenticationManager
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.security.web.authentication.RememberMeServices
 import org.springframework.stereotype.Controller
 import org.springframework.validation.Errors
 import org.springframework.validation.annotation.Validated
@@ -43,7 +42,7 @@ import ru.org.linux.rights.{EditProfileChecker, IpBlockChecker}
 
 @Controller @RequestMapping(Array("/people/{nick}/edit"))
 class EditProfileController(
-                             rememberMeServices: RememberMeServices,
+                             rememberMeServices: GenerationBasedTokenRememberMeServices,
                              authenticationManager: AuthenticationManager,
                              userDetailsService: UserDetailsServiceImpl,
                              userDao: UserDao,
@@ -238,7 +237,9 @@ class EditProfileController(
 
       SecurityContextHolder.getContext.setAuthentication(auth)
 
-      rememberMeServices.loginSuccess(request, response, auth)
+      // Вид входа (сессионный или постоянный) хранится в cookie — перевыпускаем тот же: сайт без сессий, и другой
+      // cookie у аутентификации нет
+      rememberMeServices.loginSuccess(request, response, auth, !rememberMeServices.isSessionLogin(request))
     catch
       case ex: Exception =>
         logger.error("В этом месте не должно быть исключительных ситуаций. ", ex)

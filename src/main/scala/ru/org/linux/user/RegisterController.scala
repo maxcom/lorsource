@@ -23,7 +23,6 @@ import org.springframework.security.authentication.{AuthenticationManager, BadCr
   UsernamePasswordAuthenticationToken}
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.core.userdetails.UsernameNotFoundException
-import org.springframework.security.web.authentication.RememberMeServices
 import org.springframework.stereotype.Controller
 import org.springframework.validation.BeanPropertyBindingResult
 import org.springframework.validation.Errors
@@ -43,7 +42,7 @@ import scala.jdk.CollectionConverters.*
 @Controller
 class RegisterController(
     captcha: CaptchaService,
-    rememberMeServices: RememberMeServices,
+    rememberMeServices: GenerationBasedTokenRememberMeServices,
     @Qualifier("authenticationManager")
     authenticationManager: AuthenticationManager,
     userDetailsService: UserDetailsServiceImpl,
@@ -159,13 +158,17 @@ class RegisterController(
       @RequestParam
       nick: String,
       @RequestParam
-      passwd: String): ModelAndView =
+      passwd: String,
+      @RequestParam(value = "rememberMe", required = false, defaultValue = "false")
+      rememberMe: Boolean): ModelAndView =
     val captchaErrors = new BeanPropertyBindingResult(null, "activate")
 
     captcha.checkCaptcha(request, captchaErrors)
 
     if captchaErrors.hasErrors then
-      val params = activationFormParams(nick, activation) + ("error" -> captchaErrorMessage(captchaErrors))
+      val params =
+        activationFormParams(nick, activation) + ("rememberMe" -> rememberMe) +
+          ("error" -> captchaErrorMessage(captchaErrors))
 
       new ModelAndView("activate", params.asJava)
     else
@@ -196,23 +199,29 @@ class RegisterController(
             val updatedAuth = authenticationManager.authenticate(token)
 
             SecurityContextHolder.getContext.setAuthentication(updatedAuth)
-            rememberMeServices.loginSuccess(request, response, updatedAuth)
+            rememberMeServices.loginSuccess(request, response, updatedAuth, rememberMe)
             AuthUtil.updateLastLogin(updatedAuth, userService, request.getRemoteAddr)
 
             new ModelAndView(new RedirectView("/help/welcome.md"))
           else
             logger.warn(s"Wrong activation code for ${userDetails.getUser.nick}")
 
-            val params = activationFormParams(nick, activation) + ("error" -> "Неправильный код активации")
+            val params =
+              activationFormParams(nick, activation) + ("rememberMe" -> rememberMe) +
+                ("error" -> "Неправильный код активации")
             new ModelAndView("activate", params.asJava)
         else
           new ModelAndView(new RedirectView("/"))
       catch
         case _: UsernameNotFoundException =>
-          val params = activationFormParams(nick, activation) + ("error" -> "Пользователь не найден")
+          val params =
+            activationFormParams(nick, activation) + ("rememberMe" -> rememberMe) +
+              ("error" -> "Пользователь не найден")
           new ModelAndView("activate", params.asJava)
         case _: BadCredentialsException =>
-          val params = activationFormParams(nick, activation) + ("error" -> "Неправильный логин или пароль")
+          val params =
+            activationFormParams(nick, activation) + ("rememberMe" -> rememberMe) +
+              ("error" -> "Неправильный логин или пароль")
           new ModelAndView("activate", params.asJava)
 
   @RequestMapping(

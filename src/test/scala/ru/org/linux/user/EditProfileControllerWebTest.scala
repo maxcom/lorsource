@@ -385,5 +385,57 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
       // getUser перечитывает из БД и обновляет idToUserCache — иначе другие тесты увидят JB с низким score
       userService.getUser("JB")
 
+  test("смена пароля сохраняет сессионный вход: вход без «Запомнить меня на этом устройстве»"):
+    assertPasswordChangeKeepsLoginKind(rememberMe = false)
+
+  test("смена пароля сохраняет постоянный вход: вход с «Запомнить меня на этом устройстве»"):
+    assertPasswordChangeKeepsLoginKind(rememberMe = true)
+
+  /** Max-Age входящей cookie серверу не виден; вид входа несёт токен — подписанный флаг session
+    * (GenerationBasedTokenRememberMeServices).
+    */
+  private def assertPasswordChangeKeepsLoginKind(rememberMe: Boolean): Unit =
+    val response = changePassword(doLogin("maxcom", MAXCOM_PASS, rememberMe), MAXCOM_PASS, "newpassword10")
+
+    assertEquals(StatusCode.Found, response.code, s"redirect status: ${response.body.merge.take(200)}")
+
+    val setCookies = response.headers(HeaderNames.SetCookie)
+    val setCookie = setCookies.filter(_.startsWith(s"$AuthCookie="))
+
+    assertEquals(setCookie.size, 1, s"ожидается одна Set-Cookie для $AuthCookie, получено: $setCookies")
+
+    if rememberMe then
+      assert(setCookie.head.contains("Max-Age=31536000"), setCookie.head)
+    else
+      assert(
+        !setCookie.head.contains("Max-Age") && !setCookie.head.contains("Expires"),
+        s"сессионная cookie должна остаться сессионной: ${setCookie.head}")
+
+    // перевыпущенная cookie подписана новым паролем и авторизует
+    val editPage = fetchPage(getAuthCookie(response), "people", "maxcom", "edit")
+
+    assertEquals("/people/maxcom/edit", editPage.getElementById("editRegForm").attr("action"), "форма правки доступна")
+
+  private def changePassword(
+      auth: String,
+      oldPassword: String,
+      newPassword: String): Response[Either[String, String]] =
+    basicRequest
+      .body(
+        Map(
+          ("name", MAXCOM_NAME),
+          ("url", MAXCOM_URL),
+          ("email", MAXCOM_EMAIL),
+          ("town", MAXCOM_TOWN),
+          ("info", MAXCOM_INFO),
+          ("infoMarkup", "lorcode"),
+          ("oldpass", oldPassword),
+          ("password", newPassword),
+          ("password2", newPassword)))
+      .post(MainUrl.addPath("people", "maxcom", "edit"))
+      .cookie(AuthCookie, auth)
+      .followRedirects(false)
+      .send(backend)
+
   private def getAuthCookie(cr: Response[?]): String =
     cr.unsafeCookies.find(_.name == AuthCookie).map(_.value).orNull

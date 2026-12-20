@@ -270,7 +270,11 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
   browser itself withholds the login cookie from cross-site `POST`, `fetch` and iframe requests — a second layer behind
   the origin check. It does not cover same-site subdomains or top-level GET navigations, and it reaches a user with the
   next login or password change: the cookie is issued only at login, after registration and after a password change,
-  for 365 days, and is not re-issued on auto-login
+  and is not re-issued on auto-login. Its lifetime is chosen by the «Запомнить меня на этом устройстве» checkbox of the
+  login and activation forms (`remember-me.tag`, off by default): checked — 365 days; unchecked — a session cookie
+  without `Max-Age`, its token a signed `session` flag and a 14-day lifetime. The flag is what a password change reads
+  to re-issue the same kind (`isSessionLogin`): the `Max-Age` of an incoming cookie is invisible to the server. Cookies
+  issued before the checkbox existed are persistent
 - `WebHelper.backend` sends `Origin` on every non-safe request like a browser; tests of the rejection and of the
   `Referer` fallback go through `WebHelper.rawBackend`. The policy, the log format, why the token was dropped and the
   rollout are in `doc/csrf.md`

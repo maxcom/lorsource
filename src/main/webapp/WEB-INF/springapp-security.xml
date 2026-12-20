@@ -77,8 +77,14 @@ http://www.springframework.org/schema/security/spring-security.xsd">
         <beans:constructor-arg name="key" value="${Secret}"/>
         <beans:constructor-arg name="userDetailsService" ref="userDetailsServiceImpl"/>
         <beans:property name="cookieName" value="remember_me"/>
-        <!-- 365 days -->
+        <!-- 365 days — постоянная cookie; сессионную cookie (в токене — две недели) выдаёт
+             GenerationBasedTokenRememberMeServices.loginSuccess(.., rememberMe=false) -->
         <beans:property name="tokenValiditySeconds" value="31536000"/>
+        <!-- Сайт без сессий, remember_me — единственный носитель аутентификации: cookie выдаётся при каждом входе.
+             Вид входа (сессионный или постоянный) выбирает флажок «Запомнить меня на этом устройстве» — его передаёт
+             контроллер в GenerationBasedTokenRememberMeServices.loginSuccess, а не параметр формы: снятый флажок
+             браузер не присылает, и параметр не отличил бы его от смены пароля, где формы с флажком нет и вид входа
+             читается из cookie -->
         <beans:property name="alwaysRemember" value="true" />
     </beans:bean>
 

@@ -22,5 +22,7 @@ class LoginForm(
     @BeanProperty
     var passwd: String,
     @BeanProperty
-    var redirectUrl: String):
-  def this() = this("", "", "")
+    var redirectUrl: String,
+    @BeanProperty
+    var rememberMe: Boolean):
+  def this() = this("", "", "", false)
