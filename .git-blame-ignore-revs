@@ -1,0 +1,5 @@
+# Коммиты, которые git blame должен пропускать (git config blame.ignoreRevsFile .git-blame-ignore-revs)
+# Массовые механические изменения, скрывающие настоящих авторов строк.
+
+# scalafmt: приведение всех Scala-исходников к формату .scalafmt.conf
+bd9f788d6d0d3a6cc0385fef772d5f1009376e28
