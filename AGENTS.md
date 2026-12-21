@@ -39,7 +39,11 @@ Scala compiles **before** Java (`scala-compile-first` execution at `process-reso
 cross-language references work in both directions.
 
 Scalafmt is not part of the Maven build: run the `scalafmt` CLI yourself (`scalafmt` formats everything,
-`scalafmt --check` only verifies); the formatter version is pinned in `.scalafmt.conf`.
+`scalafmt --check` only verifies); the formatter version is pinned in `.scalafmt.conf`. A commit that reformats
+the whole tree is listed in the root `.git-blame-ignore-revs` — with the full 40-char hash, the file is also read
+by GitHub — and such commits should only contain mechanical formatting, with any semantic fixes done separately.
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` activates the file for blame; the setting is not versioned,
+every checkout sets it itself.
 
 ### Running Tests
 
