@@ -14,65 +14,58 @@
  */
 package ru.org.linux.auth
 
+import scala.jdk.CollectionConverters.SeqHasAsJava
+
 import org.springframework.dao.DataAccessException
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.authority.SimpleGrantedAuthority
-import org.springframework.security.core.userdetails.UserDetails
-import org.springframework.security.core.userdetails.UserDetailsService
-import org.springframework.security.core.userdetails.UserDetailsPasswordService
-import org.springframework.security.core.userdetails.UsernameNotFoundException
+import org.springframework.security.core.userdetails.{UserDetails, UserDetailsPasswordService, UserDetailsService,
+  UsernameNotFoundException}
 import org.springframework.stereotype.Component
+
 import ru.org.linux.user.*
 
-import scala.jdk.CollectionConverters.SeqHasAsJava
-
-object UserDetailsServiceImpl {
-  private def retrieveUserAuthorities(user: User) = {
+object UserDetailsServiceImpl:
+  private def retrieveUserAuthorities(user: User) =
     val results = Vector.newBuilder[GrantedAuthority]
 
-    if (user.activated) {
+    if user.activated then
       results.addOne(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))
 
-      if (user.canCorrect) {
+      if user.canCorrect then
         results.addOne(new SimpleGrantedAuthority("ROLE_CORRECTOR"))
-      }
 
-      if (user.isModerator) {
+      if user.isModerator then
         results.addOne(new SimpleGrantedAuthority("ROLE_MODERATOR"))
-      }
 
-      if (user.isAdministrator) {
+      if user.isAdministrator then
         results.addOne(new SimpleGrantedAuthority("ROLE_ADMIN"))
-      }
-    }
 
     results.result()
-  }
-}
 
 @Component
-class UserDetailsServiceImpl(userService: UserService) extends UserDetailsService with UserDetailsPasswordService {
+class UserDetailsServiceImpl(userService: UserService) extends UserDetailsService with UserDetailsPasswordService:
   @throws[UsernameNotFoundException]
   @throws[DataAccessException]
-  override def loadUserByUsername(username: String): UserDetailsImpl = {
-    val user: User = if (username.contains("@")) {
-      userService.getByEmail(username, searchBlocked = true).getOrElse(throw new UsernameNotFoundException(username))
-    } else {
-      try {
-        userService.getUser(username)
-      } catch {
-        case _: UserNotFoundException =>
-          throw new UsernameNotFoundException(username)
-      }
-    }
+  override def loadUserByUsername(username: String): UserDetailsImpl =
+    val user: User =
+      if username.contains("@") then
+        userService.getByEmail(username, searchBlocked = true).getOrElse(throw new UsernameNotFoundException(username))
+      else
+        try
+          userService.getUser(username)
+        catch
+          case _: UserNotFoundException =>
+            throw new UsernameNotFoundException(username)
 
     new UserDetailsImpl(user, UserDetailsServiceImpl.retrieveUserAuthorities(user).asJava, userService.getProfile(user))
-  }
 
-  override def updatePassword(user: UserDetails, newPassword: String): UserDetails = {
+  override def updatePassword(user: UserDetails, newPassword: String): UserDetails =
     val userDetails = user.asInstanceOf[UserDetailsImpl]
     userService.updateEncodedPassword(userDetails.getUser, newPassword)
     val refreshed = userService.getUser(userDetails.getUser.nick)
-    new UserDetailsImpl(refreshed, UserDetailsServiceImpl.retrieveUserAuthorities(refreshed).asJava, userService.getProfile(refreshed))
-  }
-}
+    new UserDetailsImpl(
+      refreshed,
+      UserDetailsServiceImpl.retrieveUserAuthorities(refreshed).asJava,
+      userService.getProfile(refreshed))
+end UserDetailsServiceImpl

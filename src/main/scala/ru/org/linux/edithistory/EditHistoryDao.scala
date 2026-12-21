@@ -14,17 +14,18 @@
  */
 package ru.org.linux.edithistory
 
+import java.sql.PreparedStatement
+import java.time.Instant
+
 import io.circe.parser.*
 import io.circe.syntax.*
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.poll.Poll
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.tag.{TagName, TagService}
-import scalikejdbc.*
-
-import java.sql.PreparedStatement
-import java.time.Instant
 
 case class EditHistoryRecord(
     id: Int = 0,
@@ -40,8 +41,8 @@ case class EditHistoryRecord(
     oldminor: Option[Boolean] = None,
     oldPoll: Option[Poll] = None,
     oldaddimages: Option[Seq[Int]] = None,
-    /** Легаси-поле `edit_info.oldimage`. Сохраняется как есть,
-      * без слияния с `oldaddimages`, чтобы `EditHistoryService` мог различать.
+    /** Легаси-поле `edit_info.oldimage`. Сохраняется как есть, без слияния с `oldaddimages`, чтобы `EditHistoryService`
+      * мог различать.
       */
     legacyMainImage: Option[Int] = None)
 
@@ -49,9 +50,7 @@ case class EditHistoryRecord(
 class EditHistoryDao(springDB: SpringDB):
 
   private def parseEditHistoryRecord(rs: WrappedResultSet): EditHistoryRecord =
-    val oldaddimages = rs
-      .arrayOpt("oldaddimages")
-      .map(_.getArray.asInstanceOf[Array[Integer]].toSeq.map(_.toInt))
+    val oldaddimages = rs.arrayOpt("oldaddimages").map(_.getArray.asInstanceOf[Array[Integer]].toSeq.map(_.toInt))
 
     EditHistoryRecord(
       id = rs.int("id"),
@@ -73,6 +72,7 @@ class EditHistoryDao(springDB: SpringDB):
       oldaddimages = oldaddimages,
       legacyMainImage = rs.intOpt("oldimage")
     )
+  end parseEditHistoryRecord
 
   /** Получить информации о редактировании топика/комментария.
     *
@@ -121,3 +121,4 @@ class EditHistoryDao(springDB: SpringDB):
           ${record.oldtags.map(TagService.tagsToString)}, ${record.oldlinktext}, ${record.oldurl},
           ${record.objectType.toString}::edit_event_type, ${record.oldminor},
           $oldPollStr, $oldaddimagesBinder)""".update.apply()
+end EditHistoryDao

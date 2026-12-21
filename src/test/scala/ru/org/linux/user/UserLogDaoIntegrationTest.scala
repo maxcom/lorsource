@@ -14,15 +14,16 @@
  */
 package ru.org.linux.user
 
+import java.time.{OffsetDateTime, ZoneOffset}
+
 import munit.FunSuite
 import org.mockito.Mockito.{mock, when}
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
-import ru.org.linux.scalikejdbc.SpringDB
-import ru.org.linux.test.TransactionalTestSupport
 import scalikejdbc.*
 
-import java.time.{OffsetDateTime, ZoneOffset}
+import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.test.TransactionalTestSupport
 
 object UserLogDaoIntegrationTest:
   private val TestId = 1
@@ -150,3 +151,4 @@ class UserLogDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
     // должна вернуться дата ~2 года назад, а не ~5
     assert(latest.isAfter(OffsetDateTime.now(ZoneOffset.UTC).minusYears(3)))
     assert(latest.isBefore(OffsetDateTime.now(ZoneOffset.UTC).minusYears(1)))
+end UserLogDaoIntegrationTest

@@ -14,23 +14,43 @@
  */
 package ru.org.linux.comment
 
-import ru.org.linux.reaction.{ReactionDao, Reactions}
-
 import java.sql.{ResultSet, Timestamp}
 import java.time.Instant
 
-import org.jspecify.annotations.Nullable
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 
-case class Comment(@BeanProperty id: Int, @BeanProperty title: String, @BeanProperty userid: Int,
-                   @BeanProperty replyTo: Int, @BeanProperty topicId: Int, @BooleanBeanProperty deleted: Boolean,
-                   @BeanProperty postdate: Timestamp, userAgentId: Int, @Nullable @BeanProperty postIP: String,
-                   editorId: Int, @Nullable editDate: Timestamp, editCount: Int, reactions: Reactions) {
-  def isIgnored(ignoreList: Set[Int]): Boolean = ignoreList.contains(userid)
-}
+import org.jspecify.annotations.Nullable
 
-object Comment {
-  def apply(rs: ResultSet): Comment = {
+import ru.org.linux.reaction.{ReactionDao, Reactions}
+
+case class Comment(
+    @BeanProperty
+    id: Int,
+    @BeanProperty
+    title: String,
+    @BeanProperty
+    userid: Int,
+    @BeanProperty
+    replyTo: Int,
+    @BeanProperty
+    topicId: Int,
+    @BooleanBeanProperty
+    deleted: Boolean,
+    @BeanProperty
+    postdate: Timestamp,
+    userAgentId: Int,
+    @Nullable @BeanProperty
+    postIP: String,
+    editorId: Int,
+    @Nullable
+    editDate: Timestamp,
+    editCount: Int,
+    reactions: Reactions):
+  def isIgnored(ignoreList: Set[Int]): Boolean = ignoreList.contains(userid)
+end Comment
+
+object Comment:
+  def apply(rs: ResultSet): Comment =
     Comment(
       id = rs.getInt("msgid"),
       title = rs.getString("title"),
@@ -44,10 +64,10 @@ object Comment {
       editCount = rs.getInt("edit_count"),
       editorId = rs.getInt("editor_id"),
       editDate = rs.getTimestamp("edit_date"),
-      reactions = ReactionDao.parse(rs.getString("reactions")))
-  }
+      reactions = ReactionDao.parse(rs.getString("reactions"))
+    )
 
-  def buildNew(replyto: Option[Int], topic: Int, msgid: Int, userid: Int, postIP: String): Comment = {
+  def buildNew(replyto: Option[Int], topic: Int, msgid: Int, userid: Int, postIP: String): Comment =
     Comment(
       id = msgid,
       title = "",
@@ -61,6 +81,6 @@ object Comment {
       userid = userid,
       userAgentId = 0,
       postIP = postIP,
-      reactions = Reactions.empty)
-  }
-}
+      reactions = Reactions.empty
+    )
+end Comment

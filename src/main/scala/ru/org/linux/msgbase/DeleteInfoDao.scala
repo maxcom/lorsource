@@ -15,11 +15,12 @@
 package ru.org.linux.msgbase
 
 import org.springframework.stereotype.Repository
-import ru.org.linux.site.DeleteInfo
-import ru.org.linux.user.User
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
-import scalikejdbc.*
+import ru.org.linux.site.DeleteInfo
+import ru.org.linux.user.User
 
 @Repository
 class DeleteInfoDao(springDB: SpringDB):

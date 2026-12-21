@@ -18,12 +18,13 @@ import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.auth.{AuthorizedSession, IpBlockInfo, NonAuthorizedSession}
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
 import ru.org.linux.tracker.TrackerFilterEnum
 import ru.org.linux.user.{Profile, UserDao, UserService}
-import scalikejdbc.*
 
 @ContextConfiguration(classes = Array(classOf[GroupListDaoIntegrationTestConfiguration]))
 class GroupListDaoIntegrationTest extends FunSuite with TransactionalTestSupport:

@@ -15,12 +15,11 @@
 package ru.org.linux.util.bbcode
 
 import munit.FunSuite
+
 import ru.org.linux.util.bbcode.Parser.DEFAULT_PARSER
 
-class CodeTagTest extends FunSuite {
-  private def parse(text: String): String = {
-    DEFAULT_PARSER.parseRoot(DEFAULT_PARSER.createRootNode, text).renderXHtml
-  }
+class CodeTagTest extends FunSuite:
+  private def parse(text: String): String = DEFAULT_PARSER.parseRoot(DEFAULT_PARSER.createRootNode, text).renderXHtml
 
   test("preserve lorcode") {
     assertEquals(
@@ -32,23 +31,19 @@ class CodeTagTest extends FunSuite {
   test("preserve lorcode in case of extra braces") {
     assertEquals(
       parse("[code][i]][/code]"),
-      """<div class="code"><pre class="no-highlight"><code>[i]]</code></pre></div>"""
-    )
+      """<div class="code"><pre class="no-highlight"><code>[i]]</code></pre></div>""")
     assertEquals(
       parse("[code][[i][/code]"),
-      """<div class="code"><pre class="no-highlight"><code>[[i]</code></pre></div>"""
-    )
+      """<div class="code"><pre class="no-highlight"><code>[[i]</code></pre></div>""")
     assertEquals(
       parse("[code]Apple ][[/code]"),
-      """<div class="code"><pre class="no-highlight"><code>Apple ][</code></pre></div>"""
-    )
+      """<div class="code"><pre class="no-highlight"><code>Apple ][</code></pre></div>""")
   }
 
   test("remove leading \\n") {
     assertEquals(
       parse("[code]\nsimple code[/code]"),
-      """<div class="code"><pre class="no-highlight"><code>simple code</code></pre></div>"""
-    )
+      """<div class="code"><pre class="no-highlight"><code>simple code</code></pre></div>""")
   }
 
   test("remove leading \\n before lorcode tags") {
@@ -72,14 +67,12 @@ class CodeTagTest extends FunSuite {
   test("write css class for known lang") {
     assertEquals(
       parse("[code=cxx]#include <stdio.h>[/code]"),
-      """<div class="code"><pre class="language-cpp"><code>#include &lt;stdio.h&gt;</code></pre></div>"""
-    )
+      """<div class="code"><pre class="language-cpp"><code>#include &lt;stdio.h&gt;</code></pre></div>""")
   }
 
   test("do not write css class for unknown lang") {
     assertEquals(
       parse("[code=foo]#include <stdio.h>[/code]"),
-      """<div class="code"><pre class="no-highlight"><code>#include &lt;stdio.h&gt;</code></pre></div>"""
-    )
+      """<div class="code"><pre class="no-highlight"><code>#include &lt;stdio.h&gt;</code></pre></div>""")
   }
-}
+end CodeTagTest

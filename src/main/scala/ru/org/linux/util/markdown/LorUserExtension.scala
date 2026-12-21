@@ -18,38 +18,37 @@ package ru.org.linux.util.markdown
 import java.util
 import java.util.regex.Pattern
 
+import scala.jdk.CollectionConverters.*
+
 import com.vladsch.flexmark.html.HtmlRenderer
 import com.vladsch.flexmark.html.renderer.{LinkType, NodeRenderer, NodeRenderingHandler}
-import com.vladsch.flexmark.parser.{InlineParser, InlineParserExtension, InlineParserExtensionFactory, LightInlineParser, Parser}
+import com.vladsch.flexmark.parser.{InlineParser, InlineParserExtension, InlineParserExtensionFactory,
+  LightInlineParser, Parser}
 import com.vladsch.flexmark.util.ast.{DoNotDecorate, Node}
 import com.vladsch.flexmark.util.data.MutableDataHolder
 import com.vladsch.flexmark.util.sequence.BasedSequence
+
 import ru.org.linux.user.UserService
 import ru.org.linux.util.formatter.ToHtmlFormatter
 
-import scala.jdk.CollectionConverters.*
-
 class LorUserExtension(userService: UserService, toHtmlFormatter: ToHtmlFormatter)
-    extends Parser.ParserExtension with HtmlRenderer.HtmlRendererExtension {
+    extends Parser.ParserExtension
+    with HtmlRenderer.HtmlRendererExtension:
   override def parserOptions(options: MutableDataHolder): Unit = {}
 
-  override def extend(parserBuilder: Parser.Builder): Unit = {
+  override def extend(parserBuilder: Parser.Builder): Unit =
     parserBuilder.customInlineParserExtensionFactory(new LorUserParserExtension.Factory)
-  }
 
   override def rendererOptions(options: MutableDataHolder): Unit = {}
 
-  override def extend(rendererBuilder: HtmlRenderer.Builder, rendererType: String): Unit = {
-    if (rendererBuilder.isRendererType("HTML")) {
+  override def extend(rendererBuilder: HtmlRenderer.Builder, rendererType: String): Unit =
+    if rendererBuilder.isRendererType("HTML") then
       rendererBuilder.nodeRendererFactory(_ => new LorUserRenderer(userService, toHtmlFormatter))
-    }
-  }
-}
 
-object LorUserParserExtension {
+object LorUserParserExtension:
   val LorUser: Pattern = Pattern.compile("^(@)([a-z][a-z_\\d-]{0,80})", Pattern.CASE_INSENSITIVE)
 
-  class Factory extends InlineParserExtensionFactory {
+  class Factory extends InlineParserExtensionFactory:
     override def getAfterDependents: util.Set[Class[?]] = null
 
     override def getCharacters: String = "@"
@@ -59,91 +58,81 @@ object LorUserParserExtension {
     override def apply(inlineParser: LightInlineParser): LorUserParserExtension = new LorUserParserExtension()
 
     override def affectsGlobalScope = false
-  }
-}
 
 class LorUser(openingMarker: BasedSequence, text: BasedSequence)
-  extends Node(Node.spanningChars(openingMarker, text)) with DoNotDecorate {
+    extends Node(Node.spanningChars(openingMarker, text))
+    with DoNotDecorate:
 
-  override def getSegments: Array[BasedSequence] = { //return EMPTY_SEGMENTS;
+  override def getSegments: Array[BasedSequence] = // return EMPTY_SEGMENTS;
     Array[BasedSequence](openingMarker, text)
-  }
 
-  override def getAstExtra(out: java.lang.StringBuilder): Unit = {
+  override def getAstExtra(out: java.lang.StringBuilder): Unit =
     Node.delimitedSegmentSpanChars(out, openingMarker, text, BasedSequence.NULL, "text")
-  }
-}
 
-class LorUserParserExtension extends InlineParserExtension {
-  override def finalizeDocument(inlineParser: InlineParser): Unit = {
-  }
+class LorUserParserExtension extends InlineParserExtension:
+  override def finalizeDocument(inlineParser: InlineParser): Unit = {}
 
-  override def finalizeBlock(inlineParser: InlineParser): Unit = {
-  }
+  override def finalizeBlock(inlineParser: InlineParser): Unit = {}
 
-  override def parse(inlineParser: LightInlineParser): Boolean = {
+  override def parse(inlineParser: LightInlineParser): Boolean =
     val index = inlineParser.getIndex
 
-    val possible = index == 0 || {
-      val c = inlineParser.getInput.charAt(index - 1)
-      c == ' ' || c == '(' || c == '\t' || c == '\n' || c == '\r'
-    }
+    val possible =
+      index == 0 || {
+        val c = inlineParser.getInput.charAt(index - 1)
+        c == ' ' || c == '(' || c == '\t' || c == '\n' || c == '\r'
+      }
 
-    if (possible) {
+    if possible then
       val matches = inlineParser.matchWithGroups(LorUserParserExtension.LorUser)
 
-      if (matches != null) {
+      if matches != null then
         inlineParser.flushTextNode
         val openMarker = matches(1)
         val text = matches(2)
         val gitHubIssue = new LorUser(openMarker, text)
         inlineParser.getBlock.appendChild(gitHubIssue)
         true
-      } else {
+      else
         false
-      }
-    } else {
+    else
       false
-    }
-  }
-}
+  end parse
+end LorUserParserExtension
 
-class LorUserRenderer(userService: UserService, toHtmlFormatter: ToHtmlFormatter) extends NodeRenderer {
-  override def getNodeRenderingHandlers: util.Set[NodeRenderingHandler[? <: Node]] = {
-    Set(new NodeRenderingHandler[LorUser](classOf[LorUser], (node, ctx, html) => {
-      val nick = node.getChars.subSequence(1).toString
+class LorUserRenderer(userService: UserService, toHtmlFormatter: ToHtmlFormatter) extends NodeRenderer:
+  override def getNodeRenderingHandlers: util.Set[NodeRenderingHandler[? <: Node]] =
+    Set(
+      new NodeRenderingHandler[LorUser](
+        classOf[LorUser],
+        (node, ctx, html) =>
+          val nick = node.getChars.subSequence(1).toString
 
-      val maybeUser = userService.findUserCached(nick)
+          val maybeUser = userService.findUserCached(nick)
 
-      maybeUser match {
-        case Some(user) =>
-          val resolvedLink = ctx.resolveLink(LinkType.LINK, toHtmlFormatter.memberURL(user), null)
+          maybeUser match
+            case Some(user) =>
+              val resolvedLink = ctx.resolveLink(LinkType.LINK, toHtmlFormatter.memberURL(user), null)
 
-          html
-            .withAttr()
-            .attr("style", "white-space: nowrap")
-            .tag("span")
+              html.withAttr().attr("style", "white-space: nowrap").tag("span")
 
-          if (user.blocked) {
-            html.tag("s")
-          }
+              if user.blocked then
+                html.tag("s")
 
-          html
-            .attr("href", resolvedLink.getUrl)
-            .withAttr(resolvedLink)
-            .attr("class", "mention")
-            .tag("a", false, false, () => html.text("@" + nick))
+              html
+                .attr("href", resolvedLink.getUrl)
+                .withAttr(resolvedLink)
+                .attr("class", "mention")
+                .tag("a", false, false, () => html.text("@" + nick))
 
-          if (user.blocked) {
-            html.closeTag("s")
-          }
+              if user.blocked then
+                html.closeTag("s")
 
-          html.closeTag("span")
-        case _ =>
-          html.tag("s")
-          html.text(node.getChars.toString)
-          html.closeTag("s")
-      }
-    })).asJava.asInstanceOf[java.util.Set[NodeRenderingHandler[?]]]
-  }
-}
+              html.closeTag("span")
+            case _ =>
+              html.tag("s")
+              html.text(node.getChars.toString)
+              html.closeTag("s")
+          end match
+      )).asJava.asInstanceOf[java.util.Set[NodeRenderingHandler[?]]]
+end LorUserRenderer

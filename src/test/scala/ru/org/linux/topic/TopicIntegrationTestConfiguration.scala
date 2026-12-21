@@ -15,11 +15,16 @@
 
 package ru.org.linux.topic
 
+import java.io.FileInputStream
+import java.util.Properties
+
 import org.apache.pekko.actor.typed.ActorRef
 import org.mockito.Mockito
 import org.opensearch.client.opensearch.{OpenSearchAsyncClient, OpenSearchClient}
 import org.springframework.context.annotation.*
 import org.springframework.stereotype.Controller
+import sttp.client4.*
+
 import ru.org.linux.auth.BlackListUpdater
 import ru.org.linux.comment.{CommentPrepareService, CommentReadService}
 import ru.org.linux.edithistory.EditHistoryService
@@ -33,20 +38,14 @@ import ru.org.linux.search.{MoreLikeThisService, SearchQueueListener, SearchQueu
 import ru.org.linux.section.SectionService
 import ru.org.linux.user.{IgnoreListDao, MemoriesDao}
 import ru.org.linux.warning.WarningService
-import sttp.client4.*
 
-import java.io.FileInputStream
-import java.util.Properties
-
-@Configuration
-@ImportResource(Array("classpath:database.xml"))
+@Configuration @ImportResource(Array("classpath:database.xml"))
 @ComponentScan(
   basePackages = Array("ru.org.linux"),
   excludeFilters = Array(
     new ComponentScan.Filter(
       `type` = FilterType.ANNOTATION,
-      classes = Array(classOf[Controller], classOf[Configuration])
-    ),
+      classes = Array(classOf[Controller], classOf[Configuration])),
     new ComponentScan.Filter(
       `type` = FilterType.ASSIGNABLE_TYPE,
       classes = Array(
@@ -62,25 +61,24 @@ import java.util.Properties
     )
   )
 )
-class TopicIntegrationTestConfiguration {
+class TopicIntegrationTestConfiguration:
   @Bean
   def topicController(
-                       sectionService: SectionService,
-                       messageDao: TopicDao,
-                       prepareService: CommentPrepareService,
-                       topicPrepareService: TopicPrepareService,
-                       commentService: CommentReadService,
-                       ignoreListDao: IgnoreListDao,
-                       editHistoryService: EditHistoryService,
-                       memoriesDao: MemoriesDao,
-                       permissionService: TopicPermissionService,
-                       viewDeletedCommentChecker: ViewDeletedCommentChecker,
-                       moreLikeThisService: MoreLikeThisService,
-                       topicTagService: TopicTagService,
-                       msgbaseDao: MsgbaseDao,
-                       textService: MessageTextService,
-                       warningService: WarningService
-  ): TopicController = {
+      sectionService: SectionService,
+      messageDao: TopicDao,
+      prepareService: CommentPrepareService,
+      topicPrepareService: TopicPrepareService,
+      commentService: CommentReadService,
+      ignoreListDao: IgnoreListDao,
+      editHistoryService: EditHistoryService,
+      memoriesDao: MemoriesDao,
+      permissionService: TopicPermissionService,
+      viewDeletedCommentChecker: ViewDeletedCommentChecker,
+      moreLikeThisService: MoreLikeThisService,
+      topicTagService: TopicTagService,
+      msgbaseDao: MsgbaseDao,
+      textService: MessageTextService,
+      warningService: WarningService): TopicController =
     new TopicController(
       sectionService,
       messageDao,
@@ -98,47 +96,31 @@ class TopicIntegrationTestConfiguration {
       textService,
       warningService
     )
-  }
 
   @Bean
-  def properties: Properties = {
+  def properties: Properties =
     val props = new Properties()
     props.load(new FileInputStream("src/main/webapp/WEB-INF/config.properties.dist"))
     props
-  }
 
   @Bean
-  def moreLikeThisService: MoreLikeThisService = {
-    Mockito.mock(classOf[MoreLikeThisService])
-  }
+  def moreLikeThisService: MoreLikeThisService = Mockito.mock(classOf[MoreLikeThisService])
 
   @Bean
-  def searchQueueSender: SearchQueueSender = {
-    Mockito.mock(classOf[SearchQueueSender])
-  }
+  def searchQueueSender: SearchQueueSender = Mockito.mock(classOf[SearchQueueSender])
 
   @Bean
-  def directBackend: SyncBackend = {
-    Mockito.mock(classOf[SyncBackend])
-  }
+  def directBackend: SyncBackend = Mockito.mock(classOf[SyncBackend])
 
   @Bean
-  def proxyBackend: SyncBackend = {
-    Mockito.mock(classOf[SyncBackend])
-  }
+  def proxyBackend: SyncBackend = Mockito.mock(classOf[SyncBackend])
 
   @Bean
-  def openSearchClient: OpenSearchClient = {
-    Mockito.mock(classOf[OpenSearchClient])
-  }
+  def openSearchClient: OpenSearchClient = Mockito.mock(classOf[OpenSearchClient])
 
   @Bean
-  def asyncOpenSearchClient: OpenSearchAsyncClient = {
-    Mockito.mock(classOf[OpenSearchAsyncClient])
-  }
+  def asyncOpenSearchClient: OpenSearchAsyncClient = Mockito.mock(classOf[OpenSearchAsyncClient])
 
   @Bean(Array("realtimeHubWS"))
-  def realtimeHub: ActorRef[RealtimeEventHub.Protocol] = {
-    Mockito.mock(classOf[ActorRef[RealtimeEventHub.Protocol]])
-  }
-}
+  def realtimeHub: ActorRef[RealtimeEventHub.Protocol] = Mockito.mock(classOf[ActorRef[RealtimeEventHub.Protocol]])
+end TopicIntegrationTestConfiguration

@@ -20,12 +20,13 @@ import org.mockito.Mockito.*
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.comment.Comment
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
 import ru.org.linux.topic.Topic
 import ru.org.linux.user.User
-import scalikejdbc.*
 
 @ContextConfiguration(classes = Array(classOf[ReactionDaoIntegrationTestConfiguration]))
 class ReactionDaoIntegrationTest extends FunSuite with TransactionalTestSupport:

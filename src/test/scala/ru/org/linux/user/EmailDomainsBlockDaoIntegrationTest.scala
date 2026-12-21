@@ -18,9 +18,10 @@ import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
-import scalikejdbc.*
 
 object EmailDomainsBlockDaoIntegrationTest:
   private val ManualDomain = "manual-example-test.example"

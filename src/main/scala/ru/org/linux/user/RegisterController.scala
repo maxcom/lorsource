@@ -14,9 +14,13 @@
  */
 package ru.org.linux.user
 
+import scala.annotation.unused
+import scala.jdk.CollectionConverters.*
+
 import com.typesafe.scalalogging.StrictLogging
 import io.circe.Json
 import io.circe.syntax.EncoderOps
+import jakarta.mail.internet.InternetAddress
 import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.security.authentication.{AuthenticationManager, BadCredentialsException,
@@ -24,20 +28,17 @@ import org.springframework.security.authentication.{AuthenticationManager, BadCr
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.stereotype.Controller
-import org.springframework.validation.BeanPropertyBindingResult
-import org.springframework.validation.Errors
+import org.springframework.validation.{BeanPropertyBindingResult, Errors}
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.WebDataBinder
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
-import ru.org.linux.auth.AuthUtil.AuthorizedOnly
+
 import ru.org.linux.auth.*
+import ru.org.linux.auth.AuthUtil.AuthorizedOnly
 import ru.org.linux.email.EmailService
 import ru.org.linux.util.{ExceptionBindingErrorProcessor, LorHttpUtils, StringUtil}
-import jakarta.mail.internet.InternetAddress
-import scala.annotation.unused
-import scala.jdk.CollectionConverters.*
 
 @Controller
 class RegisterController(
@@ -129,6 +130,7 @@ class RegisterController(
       else
         val params = Map("permit" -> permit)
         new ModelAndView("register", params.asJava)
+      end if
 
   private def activationFormParams(nick: String, activation: String) =
     val nickSanitized = Option(nick).filter(StringUtil.checkLoginName).orNull
@@ -167,7 +169,8 @@ class RegisterController(
 
     if captchaErrors.hasErrors then
       val params =
-        activationFormParams(nick, activation) + ("rememberMe" -> rememberMe) +
+        activationFormParams(nick, activation) +
+          ("rememberMe" -> rememberMe) +
           ("error" -> captchaErrorMessage(captchaErrors))
 
       new ModelAndView("activate", params.asJava)
@@ -207,22 +210,29 @@ class RegisterController(
             logger.warn(s"Wrong activation code for ${userDetails.getUser.nick}")
 
             val params =
-              activationFormParams(nick, activation) + ("rememberMe" -> rememberMe) +
+              activationFormParams(nick, activation) +
+                ("rememberMe" -> rememberMe) +
                 ("error" -> "Неправильный код активации")
             new ModelAndView("activate", params.asJava)
+          end if
         else
           new ModelAndView(new RedirectView("/"))
+        end if
       catch
         case _: UsernameNotFoundException =>
           val params =
-            activationFormParams(nick, activation) + ("rememberMe" -> rememberMe) +
+            activationFormParams(nick, activation) +
+              ("rememberMe" -> rememberMe) +
               ("error" -> "Пользователь не найден")
           new ModelAndView("activate", params.asJava)
         case _: BadCredentialsException =>
           val params =
-            activationFormParams(nick, activation) + ("rememberMe" -> rememberMe) +
+            activationFormParams(nick, activation) +
+              ("rememberMe" -> rememberMe) +
               ("error" -> "Неправильный логин или пароль")
           new ModelAndView("activate", params.asJava)
+    end if
+  end activateNew
 
   @RequestMapping(
     value = Array("/activate", "/activate.jsp"),
@@ -284,3 +294,4 @@ class RegisterController(
   def requestValidator(binder: WebDataBinder): Unit =
     binder.setValidator(registerRequestValidator)
     binder.setBindingErrorProcessor(new ExceptionBindingErrorProcessor)
+end RegisterController

@@ -14,8 +14,9 @@
  */
 package ru.org.linux.user
 
-import org.jspecify.annotations.Nullable
 import scala.beans.BeanProperty
+
+import org.jspecify.annotations.Nullable
 
 class UserBanedException(
     @BeanProperty @Nullable

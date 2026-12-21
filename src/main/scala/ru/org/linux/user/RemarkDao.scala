@@ -16,8 +16,9 @@
 package ru.org.linux.user
 
 import org.springframework.stereotype.Repository
-import ru.org.linux.scalikejdbc.SpringDB
 import scalikejdbc.*
+
+import ru.org.linux.scalikejdbc.SpringDB
 
 @Repository
 class RemarkDao(springDB: SpringDB):
@@ -75,3 +76,4 @@ class RemarkDao(springDB: SpringDB):
           .map(rs => Remark(rs.underlying))
           .list
           .apply()
+end RemarkDao

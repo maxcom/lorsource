@@ -14,11 +14,11 @@
  */
 package ru.org.linux.site
 
-import jakarta.servlet.ServletContext
-
 import java.io.{File, IOException}
 import java.time.{Duration, Instant, ZoneOffset}
 import java.time.format.DateTimeFormatter
+
+import jakarta.servlet.ServletContext
 
 /** Штамп версии статических файлов: время изменения самого свежего из [[AssetVersion.Files]].
   *
@@ -91,3 +91,4 @@ object AssetVersion:
         0L
 
   private def format(millis: Long): String = StampFormat.format(Instant.ofEpochMilli(millis))
+end AssetVersion

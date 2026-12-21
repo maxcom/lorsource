@@ -15,25 +15,34 @@
 
 package ru.org.linux.user
 
-import ru.org.linux.markup.MarkupType
-
 import java.sql.{ResultSet, Timestamp}
-import org.jspecify.annotations.Nullable
+
 import scala.beans.BeanProperty
 
-case class UserInfo(
-  @BeanProperty url: String,
-  @BeanProperty town: String,
-  @BeanProperty lastLogin: Timestamp,
-  @Nullable @BeanProperty registrationDate: Timestamp,
-  @Nullable @BeanProperty freezingReason: String,
-  @BeanProperty frozenBy: Int,
-  @Nullable @BeanProperty text: String,
-  @BeanProperty markup: MarkupType
-)
+import org.jspecify.annotations.Nullable
 
-object UserInfo {
-  def apply(rs: ResultSet): UserInfo = {
+import ru.org.linux.markup.MarkupType
+
+case class UserInfo(
+    @BeanProperty
+    url: String,
+    @BeanProperty
+    town: String,
+    @BeanProperty
+    lastLogin: Timestamp,
+    @Nullable @BeanProperty
+    registrationDate: Timestamp,
+    @Nullable @BeanProperty
+    freezingReason: String,
+    @BeanProperty
+    frozenBy: Int,
+    @Nullable @BeanProperty
+    text: String,
+    @BeanProperty
+    markup: MarkupType)
+
+object UserInfo:
+  def apply(rs: ResultSet): UserInfo =
     new UserInfo(
       url = rs.getString("url"),
       town = rs.getString("town"),
@@ -44,5 +53,3 @@ object UserInfo {
       text = rs.getString("userinfo"),
       markup = MarkupType.of(rs.getString("userinfo_markup"))
     )
-  }
-}

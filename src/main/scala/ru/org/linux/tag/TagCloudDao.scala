@@ -14,12 +14,13 @@
  */
 package ru.org.linux.tag
 
-import org.springframework.stereotype.Repository
-import ru.org.linux.scalikejdbc.SpringDB
-import scalikejdbc.*
-
 import scala.jdk.CollectionConverters.*
 import scala.math.log
+
+import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
+import ru.org.linux.scalikejdbc.SpringDB
 
 @Repository
 class TagCloudDao(springDB: SpringDB):
@@ -52,6 +53,8 @@ class TagCloudDao(springDB: SpringDB):
         tag.setWeight(math.round(10 * (tag.getCounter - minc) / (maxc - minc)).toInt)
 
       tags.sortBy(_.getValue).asJava
+    end if
+  end getTags
 
 end TagCloudDao
 

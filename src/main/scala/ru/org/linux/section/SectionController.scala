@@ -14,45 +14,43 @@
  */
 package ru.org.linux.section
 
+import scala.jdk.CollectionConverters.*
+
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{ExceptionHandler, RequestMapping, RequestParam, ResponseStatus}
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.section.Section.Forum
 import ru.org.linux.section.SectionController.NonTech
 
-import scala.jdk.CollectionConverters.*
-
 @Controller
-class SectionController(sectionService: SectionService, groupService: GroupService) {
+class SectionController(sectionService: SectionService, groupService: GroupService):
   @RequestMapping(path = Array("/forum", "/forum/"))
-  def forum(): ModelAndView = {
+  def forum(): ModelAndView =
     val section = sectionService.getSection(Forum)
 
     val allGroups = groupService.getGroups(section)
 
     val (other, tech) = allGroups.partition(g => NonTech.contains(g.id))
 
-    new ModelAndView("forum", Map[String, Any](
-      "section" -> section,
-      "tech" -> tech.asJava,
-      "other" -> other.asJava
-    ).asJava)
-  }
+    new ModelAndView(
+      "forum",
+      Map[String, Any]("section" -> section, "tech" -> tech.asJava, "other" -> other.asJava).asJava)
 
   @RequestMapping(value = Array("/view-section.jsp"))
-  def oldLink(@RequestParam("section") sectionid: Int) = new RedirectView(Section.getSectionLink(sectionid))
+  def oldLink(
+      @RequestParam("section")
+      sectionid: Int) = new RedirectView(Section.getSectionLink(sectionid))
 
-  @ExceptionHandler(Array(classOf[SectionNotFoundException]))
-  @ResponseStatus(HttpStatus.NOT_FOUND)
+  @ExceptionHandler(Array(classOf[SectionNotFoundException])) @ResponseStatus(HttpStatus.NOT_FOUND)
   def handleNotFoundException = new ModelAndView("errors/code404")
-}
+end SectionController
 
-object SectionController {
+object SectionController:
   val NonTech: Set[Int] = Set(8404, Group.LinuxOrgRu, 9326, 19405)
 
   def groupsSorted(groups: Seq[Group]): Seq[Group] =
     groups.sortBy(g => (SectionController.NonTech.contains(g.id), g.id))
-}

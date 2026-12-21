@@ -14,17 +14,18 @@
  */
 package ru.org.linux.topic
 
+import java.io.File
+
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+import scalikejdbc.*
+
 import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import ru.org.linux.user.SimpleIntegrationTestConfiguration
-import scalikejdbc.*
-
-import java.io.File
 
 /** Предупреждение о правилах на странице топика, удалённого модератором (TopicController: showModerationNote). Его
   * видит только автор и только в постмодерируемом разделе: в премодерируемом удаление — это отказ в публикации, а не
@@ -116,3 +117,4 @@ class DeletedTopicModerationNoteWebTest extends FunSuite with WebHelper with Spr
       springDB.localTx:
         markDeletedByAuthor(rejectedId)
         markDeletedByAuthor(publishedId)
+end DeletedTopicModerationNoteWebTest

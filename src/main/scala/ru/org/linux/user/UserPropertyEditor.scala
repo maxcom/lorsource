@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2024 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -16,50 +16,38 @@ package ru.org.linux.user
 
 import java.beans.PropertyEditorSupport
 
-class UserPropertyEditor(userService: UserService) extends PropertyEditorSupport {
+class UserPropertyEditor(userService: UserService) extends PropertyEditorSupport:
   @throws[IllegalArgumentException]
-  override def setAsText(s: String): Unit = {
-    if (s.isEmpty) {
+  override def setAsText(s: String): Unit =
+    if s.isEmpty then
       setValue(null)
-    } else {
-      try {
+    else
+      try
         setValue(userService.getUser(s))
-      } catch {
+      catch
         case e: UserNotFoundException =>
           throw new IllegalArgumentException(e)
-      }
-    }
-  }
 
-  override def getAsText: String = {
-    if (getValue == null) {
+  override def getAsText: String =
+    if getValue == null then
       ""
-    } else {
+    else
       getValue.asInstanceOf[User].nick
-    }
-  }
-}
 
-class UserIdPropertyEditor (userService: UserService) extends PropertyEditorSupport {
+class UserIdPropertyEditor(userService: UserService) extends PropertyEditorSupport:
   @throws[IllegalArgumentException]
-  override def setAsText(s: String): Unit = {
-    if (s.isEmpty) {
+  override def setAsText(s: String): Unit =
+    if s.isEmpty then
       setValue(null)
-    } else {
-      try {
+    else
+      try
         setValue(userService.getUserCached(s.toInt))
-      } catch {
+      catch
         case e: UserNotFoundException =>
           throw new IllegalArgumentException(e)
-      }
-    }
-  }
 
-  override def getAsText: String = {
-    if (getValue == null) {
+  override def getAsText: String =
+    if getValue == null then
       ""
-    } else {
+    else
       getValue.asInstanceOf[User].id.toString
-    }
-  }
-}

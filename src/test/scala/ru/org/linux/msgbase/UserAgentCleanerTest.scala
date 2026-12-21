@@ -17,6 +17,7 @@ package ru.org.linux.msgbase
 import munit.FunSuite
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{mock, never, times, verify, when}
+
 import ru.org.linux.spring.SiteConfig
 
 /** Юнит-тесты для [[UserAgentCleaner]] на моках DAO и SiteConfig. */
@@ -79,3 +80,4 @@ class UserAgentCleanerTest extends FunSuite:
     intercept[RuntimeException] {
       cleaner.cleanUserAgents()
     }
+end UserAgentCleanerTest

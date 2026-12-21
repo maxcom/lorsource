@@ -16,10 +16,13 @@
 package ru.org.linux.user
 
 import java.sql.Timestamp
+
 import scala.beans.BeanProperty
 
 case class BanInfo(
-  @BeanProperty date: Timestamp,
-  @BeanProperty reason: String,
-  @BeanProperty moderator: Int
-)
+    @BeanProperty
+    date: Timestamp,
+    @BeanProperty
+    reason: String,
+    @BeanProperty
+    moderator: Int)

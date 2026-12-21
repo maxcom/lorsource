@@ -14,15 +14,15 @@
  */
 package ru.org.linux.search
 
+import java.util.concurrent.{ConcurrentMap, TimeUnit}
+import java.util.concurrent.atomic.AtomicLong
+
 import com.github.benmanes.caffeine.cache.Caffeine
 import org.jspecify.annotations.Nullable
 import org.springframework.stereotype.Component
+
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.User
-
-import java.util.concurrent.ConcurrentMap
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
 
 /** Ограничение частоты запросов к поиску (защита от исчерпания ресурсов через /search.jsp — каждый запрос выполняет
   * тяжёлый запрос к OpenSearch с агрегациями и подсветкой).
@@ -60,6 +60,7 @@ class SearchRateLimiter(siteConfig: SiteConfig):
 
       if count > limit then
         throw SearchRateLimitException()
+end SearchRateLimiter
 
 object SearchRateLimiter:
   /** Лимит запросов в минуту с одного IP для анонимных пользователей. */

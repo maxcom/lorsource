@@ -15,9 +15,9 @@
 
 package ru.org.linux.auth
 
-import munit.FunSuite
-
 import java.time.OffsetDateTime
+
+import munit.FunSuite
 
 class IpBlockServiceTest extends FunSuite:
   test("getBlockInfo reads from dao only once per ip"):
@@ -72,6 +72,7 @@ class IpBlockServiceTest extends FunSuite:
     service.getBlockInfo("10.0.0.2")
 
     assertEquals(dao.getBlockInfoCount, 3)
+end IpBlockServiceTest
 
 /** Заглушка dao со счётчиками вызовов; БД не используется. */
 private class RecordingIpBlockDao extends IpBlockDao(null):

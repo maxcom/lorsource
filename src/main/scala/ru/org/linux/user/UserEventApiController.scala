@@ -14,45 +14,52 @@
  */
 package ru.org.linux.user
 
-import org.apache.pekko.actor.typed.ActorRef
 import io.circe.Json
 import io.circe.syntax.*
 import jakarta.servlet.http.HttpServletResponse
+import org.apache.pekko.actor.typed.ActorRef
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{RequestMapping, RequestMethod, RequestParam, ResponseBody}
+
 import ru.org.linux.auth.AuthUtil.{AuthorizedOnly, MaybeAuthorized}
 import ru.org.linux.realtime.RealtimeEventHub
 
 @Controller
-class UserEventApiController(userEventService: UserEventService,
-                             @Qualifier("realtimeHubWS") realtimeHubWS: ActorRef[RealtimeEventHub.Protocol]) {
-  @ResponseBody
-  @RequestMapping(value = Array("/notifications-count"), method = Array(RequestMethod.GET))
-  def getEventsCount(response: HttpServletResponse): Json = AuthorizedOnly { currentUser =>
-    response.setHeader("Cache-control", "no-cache")
-    currentUser.user.unreadEvents.asJson
-  }
-
-  @RequestMapping(value = Array("/notifications-reset"), method = Array(RequestMethod.POST))
-  @ResponseBody
-  def resetNotifications(@RequestParam topId: Int): Json = AuthorizedOnly { currentUser =>
-    userEventService.resetUnreadEvents(currentUser.user, topId)
-    RealtimeEventHub.notifyEvents(realtimeHubWS, Set(currentUser.user.id))
-
-    "ok".asJson
-  }
-
-  @ResponseBody
-  @RequestMapping(value = Array("/yandex-tableau"), method = Array(RequestMethod.GET),
-    produces = Array("application/json"))
-  def getYandexWidget(response: HttpServletResponse): Json = MaybeAuthorized { session =>
-    session.opt match {
-      case None =>
-        Map.empty[String, Int].asJson
-      case Some(currentUser) =>
-        response.setHeader("Cache-control", "no-cache")
-        Map("notifications" -> currentUser.user.unreadEvents).asJson
+class UserEventApiController(
+    userEventService: UserEventService,
+    @Qualifier("realtimeHubWS")
+    realtimeHubWS: ActorRef[RealtimeEventHub.Protocol]):
+  @ResponseBody @RequestMapping(value = Array("/notifications-count"), method = Array(RequestMethod.GET))
+  def getEventsCount(response: HttpServletResponse): Json =
+    AuthorizedOnly { currentUser =>
+      response.setHeader("Cache-control", "no-cache")
+      currentUser.user.unreadEvents.asJson
     }
-  }
-}
+
+  @RequestMapping(value = Array("/notifications-reset"), method = Array(RequestMethod.POST)) @ResponseBody
+  def resetNotifications(
+      @RequestParam
+      topId: Int): Json =
+    AuthorizedOnly { currentUser =>
+      userEventService.resetUnreadEvents(currentUser.user, topId)
+      RealtimeEventHub.notifyEvents(realtimeHubWS, Set(currentUser.user.id))
+
+      "ok".asJson
+    }
+
+  @ResponseBody
+  @RequestMapping(
+    value = Array("/yandex-tableau"),
+    method = Array(RequestMethod.GET),
+    produces = Array("application/json"))
+  def getYandexWidget(response: HttpServletResponse): Json =
+    MaybeAuthorized { session =>
+      session.opt match
+        case None =>
+          Map.empty[String, Int].asJson
+        case Some(currentUser) =>
+          response.setHeader("Cache-control", "no-cache")
+          Map("notifications" -> currentUser.user.unreadEvents).asJson
+    }
+end UserEventApiController

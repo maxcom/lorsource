@@ -17,9 +17,10 @@ package ru.org.linux.user
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
-import scalikejdbc.*
 
 object UserTagDaoIntegrationTest
 
@@ -46,7 +47,9 @@ class UserTagDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
   private def createUser(userName: String): Int =
     springDB.run:
       val userid = sql"select nextval('s_uid') as userid".map(rs => rs.int("userid")).single.apply().get
-      sql"INSERT INTO users (id, name, nick, score, max_score) VALUES ($userid, $userName, $userName, 0, 0)".update.apply()
+      sql"INSERT INTO users (id, name, nick, score, max_score) VALUES ($userid, $userName, $userName, 0, 0)"
+        .update
+        .apply()
       userid
 
   private def createTag(tagName: String): Int =

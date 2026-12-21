@@ -14,9 +14,9 @@
  */
 package ru.org.linux.topic
 
-import munit.FunSuite
-
 import java.time.{OffsetDateTime, ZoneId, ZoneOffset}
+
+import munit.FunSuite
 
 class TopicDaoTest extends FunSuite:
   private val Moscow = ZoneId.of("Europe/Moscow")
@@ -51,3 +51,4 @@ class TopicDaoTest extends FunSuite:
           (year, month + 1)
 
       assertEquals(TopicDao.monthInterval(year, month, zone)._2, TopicDao.monthInterval(nextYear, nextMonth, zone)._1)
+end TopicDaoTest

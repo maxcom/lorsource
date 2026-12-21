@@ -15,6 +15,7 @@
 package ru.org.linux.util.bbcode
 
 import munit.FunSuite
+
 import ru.org.linux.util.bbcode.Parser.DEFAULT_PARSER
 
 class UrlWithParamTagTest extends FunSuite:
@@ -65,6 +66,6 @@ class UrlWithParamTagTest extends FunSuite:
   test("javascript scheme with empty link text is not rendered as link") {
     assertEquals(
       parse("[url=javascript:alert(1)] [/url]"),
-      """<p><s title="javascript:alert(1)">javascript:alert(1)</s></p>"""
-    )
+      """<p><s title="javascript:alert(1)">javascript:alert(1)</s></p>""")
   }
+end UrlWithParamTagTest

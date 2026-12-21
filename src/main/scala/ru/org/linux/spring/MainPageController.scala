@@ -15,27 +15,29 @@
 
 package ru.org.linux.spring
 
+import java.time.ZoneId
+
+import scala.jdk.CollectionConverters.SeqHasAsJava
+
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{RequestAttribute, RequestMapping}
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.rights.AddTopicChecker
 import ru.org.linux.section.{Section, SectionService}
 import ru.org.linux.topic.*
 import ru.org.linux.user.MemoriesDao
 
-import java.time.ZoneId
-import scala.jdk.CollectionConverters.SeqHasAsJava
-
 @Controller
 class MainPageController(
-                          prepareService: TopicPrepareService,
-                          topicListService: TopicListService,
-                          topicDao: TopicDao,
-                          memoriesDao: MemoriesDao,
-                          addTopicChecker: AddTopicChecker,
-                          sectionService: SectionService,
-                          topicService: TopicService):
+    prepareService: TopicPrepareService,
+    topicListService: TopicListService,
+    topicDao: TopicDao,
+    memoriesDao: MemoriesDao,
+    addTopicChecker: AddTopicChecker,
+    sectionService: SectionService,
+    topicService: TopicService):
   @RequestMapping(path = Array("/", "/index.jsp"))
   def mainPage(
       @RequestAttribute(name = "timezone")
@@ -94,3 +96,4 @@ class MainPageController(
 
       mv
     }
+end MainPageController

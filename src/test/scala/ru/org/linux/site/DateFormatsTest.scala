@@ -14,10 +14,10 @@
  */
 package ru.org.linux.site
 
-import munit.FunSuite
-
 import java.time.{LocalDateTime, ZoneId}
 import java.util.Date
+
+import munit.FunSuite
 
 class DateFormatsTest extends FunSuite:
   private val Moscow = ZoneId.of("Europe/Moscow")
@@ -117,3 +117,4 @@ class DateFormatsTest extends FunSuite:
     val now = makeDate(2024, 6, 15, 12, 0, 0)
     val date = makeDate(2023, 4, 10, 10, 30, 0)
     assertEquals(DateFormats.formatFuzzyDateImpl(Moscow, date, now.toInstant), "2023")
+end DateFormatsTest

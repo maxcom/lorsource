@@ -14,17 +14,30 @@
  */
 package ru.org.linux.topic
 
-import ru.org.linux.util.StringUtil
-
 import java.sql.{ResultSet, Timestamp}
+
 import scala.beans.BeanProperty
 
-case class DeletedTopic(@BeanProperty nick: String, @BeanProperty id: Int, @BeanProperty title: String,
-                        @BeanProperty reason: String, @BeanProperty postdate: Timestamp,
-                        @BeanProperty delDate: Timestamp, @BeanProperty bonus: Int)
+import ru.org.linux.util.StringUtil
 
-object DeletedTopic {
-  def apply(rs: ResultSet): DeletedTopic = {
+case class DeletedTopic(
+    @BeanProperty
+    nick: String,
+    @BeanProperty
+    id: Int,
+    @BeanProperty
+    title: String,
+    @BeanProperty
+    reason: String,
+    @BeanProperty
+    postdate: Timestamp,
+    @BeanProperty
+    delDate: Timestamp,
+    @BeanProperty
+    bonus: Int)
+
+object DeletedTopic:
+  def apply(rs: ResultSet): DeletedTopic =
     DeletedTopic(
       nick = rs.getString("nick"),
       id = rs.getInt("msgid"),
@@ -32,6 +45,5 @@ object DeletedTopic {
       reason = rs.getString("reason"),
       postdate = rs.getTimestamp("postdate"),
       delDate = rs.getTimestamp("delDate"),
-      bonus = rs.getInt("bonus"))
-  }
-}
+      bonus = rs.getInt("bonus")
+    )

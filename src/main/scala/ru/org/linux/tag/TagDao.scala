@@ -16,9 +16,10 @@
 package ru.org.linux.tag
 
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
-import scalikejdbc.*
 
 @Repository
 class TagDao(springDB: SpringDB):
@@ -98,3 +99,4 @@ class TagDao(springDB: SpringDB):
   def getSynonymsFor(tagId: Int): Seq[String] =
     springDB.run:
       sql"SELECT value FROM tags_synonyms WHERE tagid=$tagId".map(rs => rs.string("value")).list.apply().toSeq
+end TagDao

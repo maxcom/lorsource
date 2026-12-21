@@ -15,6 +15,7 @@
 package ru.org.linux.group
 
 import org.springframework.stereotype.Service
+
 import ru.org.linux.util.markdown.MarkdownFormatter
 
 @Service

@@ -15,21 +15,22 @@
 
 package ru.org.linux.user
 
+import java.sql.Timestamp
+import java.time.Instant
+
+import scala.annotation.tailrec
+
 import com.typesafe.scalalogging.StrictLogging
+import jakarta.mail.internet.{AddressException, InternetAddress}
+import org.jspecify.annotations.Nullable
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.section.SectionController.NonTech
-import ru.org.linux.util.StringUtil
-import ru.org.linux.util.URLUtil
-import scala.annotation.tailrec
-import scalikejdbc.*
-
-import java.sql.Timestamp
-import java.time.Instant
-import org.jspecify.annotations.Nullable
-import jakarta.mail.internet.{AddressException, InternetAddress}
+import ru.org.linux.util.{StringUtil, URLUtil}
 
 @Repository
 object UserDao:
@@ -94,6 +95,7 @@ object UserDao:
       OR (ban_info.bandate IS NULL AND users.lastlogin IS NULL AND users.regdate IS NULL)
     )
   )"""
+end UserDao
 
 @Repository
 class UserDao(springDB: SpringDB) extends StrictLogging:
@@ -577,3 +579,4 @@ class UserDao(springDB: SpringDB) extends StrictLogging:
     sql"DELETE FROM user_settings WHERE id IN ($ids)".update.apply()
     sql"DELETE FROM reactions_log WHERE origin_user IN ($ids)".update.apply()
     sql"DELETE FROM users WHERE id IN ($ids)".update.apply()
+end UserDao

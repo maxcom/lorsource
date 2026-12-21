@@ -15,8 +15,15 @@
 
 package ru.org.linux.topic
 
+import java.sql.Timestamp
+import java.time.Instant
+import java.util.{Collections, Properties}
+
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.springframework.mock.web.{MockHttpServletRequest, MockHttpServletResponse}
+
 import ru.org.linux.gallery.Image
 import ru.org.linux.group.Group
 import ru.org.linux.markup.MarkupType
@@ -27,11 +34,6 @@ import ru.org.linux.spring.SiteConfig
 import ru.org.linux.tag.TagRef
 import ru.org.linux.user.User
 import ru.org.linux.util.image.ImageInfo
-
-import java.sql.Timestamp
-import java.time.Instant
-import java.util.{Collections, Properties}
-import scala.jdk.CollectionConverters.*
 
 class SectionRssFeedViewTest extends FunSuite:
 
@@ -162,6 +164,7 @@ class SectionRssFeedViewTest extends FunSuite:
       votingAllowed = true,
       votingNotAllowedReason = ""
     )
+  end makePreparedTopic
 
   test("channel metadata and entry fields"):
     val commitDate = Timestamp.from(Instant.parse("2026-02-01T00:00:00Z"))
@@ -238,3 +241,4 @@ class SectionRssFeedViewTest extends FunSuite:
     val xml = render(Seq(prepared))
 
     assert(!xml.contains("Всего голосов"), "poll omitted")
+end SectionRssFeedViewTest

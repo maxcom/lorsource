@@ -15,8 +15,9 @@
 package ru.org.linux.adv
 
 import org.springframework.stereotype.Repository
-import ru.org.linux.scalikejdbc.SpringDB
 import scalikejdbc.*
+
+import ru.org.linux.scalikejdbc.SpringDB
 
 @Repository
 class AdvCounterDao(springDB: SpringDB):

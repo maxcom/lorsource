@@ -14,14 +14,15 @@
  */
 package ru.org.linux.user
 
-import munit.FunSuite
-import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.{mock, never, verify, when}
-import ru.org.linux.spring.SiteConfig
-
 import java.nio.file.{Files, Path}
 import java.nio.file.attribute.FileTime
 import java.time.{OffsetDateTime, ZoneOffset}
+
+import munit.FunSuite
+import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.{mock, never, verify, when}
+
+import ru.org.linux.spring.SiteConfig
 
 /** Юнит-тесты для [[OldUserpicCleaner]] на моках DAO и SiteConfig. Временные каталоги создаются через
   * `Files.createTempDirectory`, т.к. JUnit4 `@Rule TemporaryFolder` требует public-поле, что в Scala 3 (без
@@ -170,3 +171,4 @@ class OldUserpicCleanerTest extends FunSuite:
     // не должно быть исключений и не должно быть обращений к DAO
     cleaner.cleanOldUserpics()
     verify(userDao, never()).getAllActivePhotos
+end OldUserpicCleanerTest

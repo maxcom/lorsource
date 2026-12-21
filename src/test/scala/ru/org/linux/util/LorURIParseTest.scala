@@ -14,9 +14,9 @@
  */
 package ru.org.linux.util
 
-import munit.FunSuite
-
 import java.net.URISyntaxException
+
+import munit.FunSuite
 
 class LorURIParseTest extends FunSuite:
   test("simpleUrl"):
@@ -202,3 +202,4 @@ class LorURIParseTest extends FunSuite:
       LorURI.create("1x", "example.com", -1, "/", null, null)
 
     assert(e.getCause.isInstanceOf[URISyntaxException])
+end LorURIParseTest

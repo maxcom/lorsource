@@ -14,92 +14,90 @@
  */
 package ru.org.linux.user
 
+import scala.annotation.unused
+import scala.beans.{BeanProperty, BooleanBeanProperty}
+
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.stereotype.Controller
 import org.springframework.validation.{Errors, Validator}
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.WebDataBinder
-import org.springframework.web.bind.annotation.InitBinder
-import org.springframework.web.bind.annotation.ModelAttribute
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestMethod
+import org.springframework.web.bind.annotation.{InitBinder, ModelAttribute, RequestMapping, RequestMethod}
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.auth.{AccessViolationException, AuthorizedSession, CaptchaService}
 import ru.org.linux.auth.AuthUtil.AuthorizedOnly
 import ru.org.linux.util.ExceptionBindingErrorProcessor
 
-import scala.beans.{BeanProperty, BooleanBeanProperty}
-import scala.annotation.unused
-
 @Controller
-class DeregisterController(userService: UserService, captcha: CaptchaService) {
-  private def checkUser(currentUser: AuthorizedSession): Unit = {
-    if (currentUser.user.getMaxScore < 100) {
+class DeregisterController(userService: UserService, captcha: CaptchaService):
+  private def checkUser(currentUser: AuthorizedSession): Unit =
+    if currentUser.user.getMaxScore < 100 then
       throw new AccessViolationException("Удаление аккаунта недоступно для пользователей со score < 100")
-    }
 
-    if (currentUser.user.isAdministrator || currentUser.moderator) {
+    if currentUser.user.isAdministrator || currentUser.moderator then
       throw new AccessViolationException("Нельзя удалить модераторский аккаунт")
-    }
 
-    if (currentUser.user.isFrozen) {
+    if currentUser.user.isFrozen then
       throw new AccessViolationException("Нельзя удалить замороженный аккаунт")
-    }
-  }
 
   @RequestMapping(value = Array("/deregister.jsp"), method = Array(RequestMethod.GET, RequestMethod.HEAD))
-  def show(@unused @ModelAttribute("form") form: DeregisterRequest): ModelAndView = AuthorizedOnly { currentUser =>
-    checkUser(currentUser)
+  def show(
+      @unused @ModelAttribute("form")
+      form: DeregisterRequest): ModelAndView =
+    AuthorizedOnly { currentUser =>
+      checkUser(currentUser)
 
-    new ModelAndView("deregister")
-  }
+      new ModelAndView("deregister")
+    }
 
   @RequestMapping(value = Array("/deregister.jsp"), method = Array(RequestMethod.POST))
-  def deregister(@Validated @ModelAttribute("form") form: DeregisterRequest, errors: Errors,
-                 request: HttpServletRequest): ModelAndView = AuthorizedOnly { currentUser =>
-    checkUser(currentUser)
+  def deregister(
+      @Validated @ModelAttribute("form")
+      form: DeregisterRequest,
+      errors: Errors,
+      request: HttpServletRequest): ModelAndView =
+    AuthorizedOnly { currentUser =>
+      checkUser(currentUser)
 
-    import currentUser.user
+      import currentUser.user
 
-    if (!userService.matchPassword(user, form.password)) {
-      errors.rejectValue("password", null, "Неверный пароль")
+      if !userService.matchPassword(user, form.password) then
+        errors.rejectValue("password", null, "Неверный пароль")
+
+      captcha.checkCaptcha(request, errors)
+
+      if errors.hasErrors then
+        new ModelAndView("deregister")
+      else
+        userService.deregister(user)
+
+        new ModelAndView("action-done", "message", "Удаление пользователя прошло успешно.")
     }
-
-    captcha.checkCaptcha(request, errors)
-
-    if (errors.hasErrors) {
-      new ModelAndView("deregister")
-    } else {
-      userService.deregister(user)
-
-      new ModelAndView("action-done", "message", "Удаление пользователя прошло успешно.")
-    }
-  }
 
   @InitBinder(Array("form"))
-  def requestValidator(binder: WebDataBinder): Unit = {
+  def requestValidator(binder: WebDataBinder): Unit =
     binder.setValidator(new DeregisterRequestValidator)
     binder.setBindingErrorProcessor(new ExceptionBindingErrorProcessor)
-  }
-}
+end DeregisterController
 
-class DeregisterRequest(@BeanProperty var password: String, @BooleanBeanProperty var acceptBlock: Boolean,
-                        @BooleanBeanProperty var acceptOneway: Boolean) {
+class DeregisterRequest(
+    @BeanProperty
+    var password: String,
+    @BooleanBeanProperty
+    var acceptBlock: Boolean,
+    @BooleanBeanProperty
+    var acceptOneway: Boolean):
   def this() = this(password = null, acceptBlock = false, acceptOneway = false)
-}
 
-class DeregisterRequestValidator extends Validator {
+class DeregisterRequestValidator extends Validator:
   override def supports(aClass: Class[?]): Boolean = classOf[DeregisterRequest] == aClass
 
-  override def validate(o: AnyRef, errors: Errors): Unit = {
+  override def validate(o: AnyRef, errors: Errors): Unit =
     val form = o.asInstanceOf[DeregisterRequest]
 
-    if (!form.acceptBlock) {
+    if !form.acceptBlock then
       errors.reject("acceptBlock", null, "Вы не согласились с блокировкой аккаунта")
-    }
 
-    if (!form.acceptOneway) {
+    if !form.acceptOneway then
       errors.reject("acceptOneway", null, "Вы не согласились с невозможностью восстановления аккаунта")
-    }
-  }
-}

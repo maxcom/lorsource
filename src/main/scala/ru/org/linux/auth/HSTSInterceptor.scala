@@ -17,18 +17,13 @@ package ru.org.linux.auth
 
 import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
 import org.springframework.web.servlet.HandlerInterceptor
+
 import ru.org.linux.spring.SiteConfig
-import ru.org.linux.util.LorURI
-import ru.org.linux.util.LorURIException
+import ru.org.linux.util.{LorURI, LorURIException}
 
 class HstsInterceptor(config: SiteConfig) extends HandlerInterceptor:
   private val HCaptchaSources = "https://hcaptcha.com https://*.hcaptcha.com"
-  private val ImageSources = Seq(
-    "'self'",
-    "data:",
-    "https://images.ping-admin.ru",
-    "https://secure.gravatar.com"
-  )
+  private val ImageSources = Seq("'self'", "data:", "https://images.ping-admin.ru", "https://secure.gravatar.com")
 
   private val secureOrigin = origin(config.getSecureURI, "SecureUrl")
   private val webSocketOrigin = Option(config.getWSUrl).filter(_.nonEmpty).map(parseOrigin)
@@ -38,8 +33,7 @@ class HstsInterceptor(config: SiteConfig) extends HandlerInterceptor:
 
     s"default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; " +
       s"form-action 'self' $secureOrigin; manifest-src 'self'; " +
-      s"script-src 'self' 'unsafe-inline' $HCaptchaSources; " +
-      s"style-src 'self' 'unsafe-inline' $HCaptchaSources; " +
+      s"script-src 'self' 'unsafe-inline' $HCaptchaSources; " + s"style-src 'self' 'unsafe-inline' $HCaptchaSources; " +
       s"img-src ${ImageSources.mkString(" ")}; font-src 'self'; " +
       s"connect-src ${connectSources.mkString(" ")}; frame-src 'self' $HCaptchaSources"
 
@@ -72,3 +66,4 @@ class HstsInterceptor(config: SiteConfig) extends HandlerInterceptor:
     response.setHeader("Content-Security-Policy", contentSecurityPolicy)
 
     true
+end HstsInterceptor

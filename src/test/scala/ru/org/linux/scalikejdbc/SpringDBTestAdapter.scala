@@ -14,10 +14,10 @@
  */
 package ru.org.linux.scalikejdbc
 
+import javax.sql.DataSource
+
 import org.mockito.Mockito
 import org.springframework.transaction.PlatformTransactionManager
-
-import javax.sql.DataSource
 
 object SpringDBTestAdapter:
   private val mockDs: DataSource = Mockito.mock(classOf[DataSource])

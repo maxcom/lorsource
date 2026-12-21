@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2023 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -14,22 +14,21 @@
  */
 package ru.org.linux.spring
 
+import scala.jdk.CollectionConverters.SeqHasAsJava
+
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.user.UserService
 
-import scala.jdk.CollectionConverters.SeqHasAsJava
-
 @Controller
-class ServerInfoController(userService: UserService) {
+class ServerInfoController(userService: UserService):
   @RequestMapping(Array("/about"))
-  def serverInfo: ModelAndView = {
+  def serverInfo: ModelAndView =
     val mv = new ModelAndView("server")
 
     mv.getModel.put("moderators", userService.getModerators.asJava)
     mv.getModel.put("correctors", userService.getCorrectors.asJava)
 
     mv
-  }
-}

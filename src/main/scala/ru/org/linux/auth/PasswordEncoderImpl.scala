@@ -15,14 +15,14 @@
 
 package ru.org.linux.auth
 
+import java.nio.charset.StandardCharsets
+
 import org.jasypt.exceptions.EncryptionOperationNotPossibleException
 import org.jasypt.util.password.BasicPasswordEncryptor
 import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
-
-import java.nio.charset.StandardCharsets
 
 @Component
 class PasswordEncoderImpl extends PasswordEncoder:
@@ -65,6 +65,7 @@ class PasswordEncoderImpl extends PasswordEncoder:
           false
 
   override def upgradeEncoding(encodedPassword: String): Boolean = !PasswordEncoderImpl.isBcrypt(encodedPassword)
+end PasswordEncoderImpl
 
 object PasswordEncoderImpl:
   def isBcrypt(encodedPassword: String): Boolean =

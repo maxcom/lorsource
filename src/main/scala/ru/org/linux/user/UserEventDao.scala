@@ -15,7 +15,13 @@
 
 package ru.org.linux.user
 
+import java.util as ju
+
+import scala.jdk.CollectionConverters.*
+
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.comment.Comment
 import ru.org.linux.reaction.ReactionDao
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
@@ -24,10 +30,6 @@ import ru.org.linux.topic.Topic
 import ru.org.linux.user.UserEvent.NoReaction
 import ru.org.linux.user.UserEventFilterEnum.DELETED
 import ru.org.linux.util.StringUtil
-import scalikejdbc.*
-
-import java.util as ju
-import scala.jdk.CollectionConverters.*
 
 @Repository
 class UserEventDao(springDB: SpringDB):
@@ -220,15 +222,13 @@ class UserEventDao(springDB: SpringDB):
       sql"""SELECT DISTINCT user_events.userid FROM user_events
           JOIN users ON users.id = user_events.userid
           LEFT JOIN ban_info ON ban_info.userid = users.id
-          WHERE ${OldBannedUserCondition}"""
-        .map(rs => rs.int("userid"))
-        .list
-        .apply()
+          WHERE ${OldBannedUserCondition}""".map(rs => rs.int("userid")).list.apply()
 
-    val deleted = affectedUsers
-      .grouped(UserBatchSize)
-      .map(batch => sql"DELETE FROM user_events WHERE userid IN ($batch)".update.apply())
-      .sum
+    val deleted =
+      affectedUsers
+        .grouped(UserBatchSize)
+        .map(batch => sql"DELETE FROM user_events WHERE userid IN ($batch)".update.apply())
+        .sum
 
     affectedUsers.grouped(UserBatchSize).foreach(recalcEventCount)
 
@@ -246,15 +246,11 @@ class UserEventDao(springDB: SpringDB):
   def dropOldEvents()(using Transaction): Int =
     val affectedUsers =
       sql"""SELECT DISTINCT userid FROM user_events
-          WHERE event_date < CURRENT_TIMESTAMP - interval '10 years'"""
-        .map(rs => rs.int("userid"))
-        .list
-        .apply()
+          WHERE event_date < CURRENT_TIMESTAMP - interval '10 years'""".map(rs => rs.int("userid")).list.apply()
 
-    val deleted =
-      sql"""DELETE FROM user_events WHERE event_date < CURRENT_TIMESTAMP - interval '10 years'"""
-        .update
-        .apply()
+    val deleted = sql"""DELETE FROM user_events WHERE event_date < CURRENT_TIMESTAMP - interval '10 years'"""
+      .update
+      .apply()
 
     affectedUsers.grouped(UserBatchSize).foreach(recalcEventCount)
 
@@ -360,6 +356,7 @@ class UserEventDao(springDB: SpringDB):
       rs.booleanOpt("closed_warning").getOrElse(false),
       rs.int("userid")
     )
+  end toUserEvent
 
   def deleteTopicEvents(topics: Seq[Int])(using Transaction): Seq[Int] =
     if topics.isEmpty then
@@ -375,9 +372,7 @@ class UserEventDao(springDB: SpringDB):
 
       sql"""DELETE FROM user_events
           WHERE message_id IN ($topics)
-            AND type IN ('TAG', 'GROUP', 'REF', 'REPLY', 'WATCH', 'REACTION', 'WARNING', 'TOPIC')"""
-        .update
-        .apply()
+            AND type IN ('TAG', 'GROUP', 'REF', 'REPLY', 'WATCH', 'REACTION', 'WARNING', 'TOPIC')""".update.apply()
 
       affectedUsers
 
@@ -432,6 +427,7 @@ class UserEventDao(springDB: SpringDB):
         .apply[Array]()
 
     userIds
+  end insertCommentWatchNotification
 
   def getEventTypes(userId: Int): Seq[UserEventFilterEnum] =
     springDB.run {
@@ -445,8 +441,7 @@ class UserEventDao(springDB: SpringDB):
   def insertTopicMassDeleteNotifications(topicsIds: Seq[Int], reason: String, deletedBy: Int): Unit =
     springDB.run {
       sql"""INSERT INTO user_events (userid, type, private, message_id, message)
-          (SELECT topics.userid, ${DELETED
-          .getType}::event_type, true, topics.id, $reason FROM topics
+          (SELECT topics.userid, ${DELETED.getType}::event_type, true, topics.id, $reason FROM topics
             JOIN users ON topics.userid = users.id
             WHERE topics.id IN ($topicsIds)
             AND topics.userid != $deletedBy AND topics.userid != ${UserConstants.ANONYMOUS_ID}
@@ -463,3 +458,4 @@ class UserEventDao(springDB: SpringDB):
             AND comments.userid != $deletedBy AND comments.userid != ${UserConstants.ANONYMOUS_ID}
             AND (users.frozen_until IS NULL OR users.frozen_until < CURRENT_TIMESTAMP))""".update.apply()
     }
+end UserEventDao

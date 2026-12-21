@@ -14,10 +14,10 @@
  */
 package ru.org.linux.poll
 
-import ru.org.linux.util.StringUtil
-
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 import scala.jdk.CollectionConverters.*
+
+import ru.org.linux.util.StringUtil
 
 case class PreparedPoll(
     @BeanProperty
@@ -44,6 +44,7 @@ case class PreparedPoll(
       sb.append(s"<tr><td colspan=2>Всего проголосовавших: $totalOfVotesPerson</td></tr>")
     sb.append("</table>")
     sb.toString
+end PreparedPoll
 
 object PreparedPoll:
   def apply(poll: Poll, totalOfVotesPerson: Int, variants1: java.util.List[PollVariantResult]): PreparedPoll =
@@ -85,3 +86,5 @@ object PreparedPoll:
     }
 
     PreparedPoll(poll, totalOfVotesPerson, totalVotes, userVoted, preparedVariants)
+  end apply
+end PreparedPoll

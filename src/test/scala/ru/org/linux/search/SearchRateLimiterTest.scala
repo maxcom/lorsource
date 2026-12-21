@@ -14,11 +14,12 @@
  */
 package ru.org.linux.search
 
+import java.util.Properties
+
 import munit.FunSuite
+
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.User
-
-import java.util.Properties
 
 class SearchRateLimiterTest extends FunSuite:
   private def makeLimiter(mainUrl: String): SearchRateLimiter =

@@ -15,8 +15,9 @@
 package ru.org.linux.section
 
 import org.springframework.stereotype.Repository
-import ru.org.linux.scalikejdbc.SpringDB
 import scalikejdbc.*
+
+import ru.org.linux.scalikejdbc.SpringDB
 
 trait SectionDao:
   def getAllSections: Seq[Section]

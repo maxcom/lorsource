@@ -17,9 +17,10 @@ package ru.org.linux.exception
 
 import munit.FunSuite
 import org.jsoup.Jsoup
-import ru.org.linux.test.WebHelper
 import sttp.client4.basicRequest
 import sttp.model.{HeaderNames, StatusCode}
+
+import ru.org.linux.test.WebHelper
 
 class MvcClientErrorWebTest extends FunSuite with WebHelper:
   test("GET на POST-only адрес отдаёт страницу 405 с заголовком Allow"):
@@ -48,3 +49,4 @@ class MvcClientErrorWebTest extends FunSuite with WebHelper:
 
     val doc = Jsoup.parse(response.body.merge, MainUrl.toString())
     assert(doc.select("h1").text().contains("тема не задана"), s"unexpected body: ${doc.select("h1").text()}")
+end MvcClientErrorWebTest

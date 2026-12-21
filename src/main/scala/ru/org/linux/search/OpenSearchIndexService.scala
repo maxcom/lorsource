@@ -15,11 +15,14 @@
 
 package ru.org.linux.search
 
+import scala.jdk.CollectionConverters.*
+
 import com.typesafe.scalalogging.StrictLogging
 import org.opensearch.client.opensearch.OpenSearchClient
 import org.opensearch.client.opensearch.core.BulkRequest
 import org.opensearch.client.opensearch.core.bulk.{BulkOperation, DeleteOperation, IndexOperation}
 import org.springframework.stereotype.Service
+
 import ru.org.linux.comment.{Comment, CommentReadService}
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.markup.MessageTextService
@@ -30,137 +33,124 @@ import ru.org.linux.topic.{Topic, TopicDao, TopicPermissionService, TopicTagServ
 import ru.org.linux.user.UserService
 import ru.org.linux.util.StringUtil
 
-import scala.jdk.CollectionConverters.*
-
-object OpenSearchIndexService {
+object OpenSearchIndexService:
   val MessageIndex = "messages"
 
   val COLUMN_TOPIC_AWAITS_COMMIT = "topic_awaits_commit"
-}
 
 @Service
-class OpenSearchIndexService(sectionService: SectionService, groupService: GroupService, userService: UserService,
-                             topicTagService: TopicTagService, messageTextService: MessageTextService,
-                             msgbaseDao: MsgbaseDao, topicDao: TopicDao, commentService: CommentReadService,
-                             client: OpenSearchClient, topicPermissionService: TopicPermissionService,
-                             siteConfig: SiteConfig) extends StrictLogging {
+class OpenSearchIndexService(
+    sectionService: SectionService,
+    groupService: GroupService,
+    userService: UserService,
+    topicTagService: TopicTagService,
+    messageTextService: MessageTextService,
+    msgbaseDao: MsgbaseDao,
+    topicDao: TopicDao,
+    commentService: CommentReadService,
+    client: OpenSearchClient,
+    topicPermissionService: TopicPermissionService,
+    siteConfig: SiteConfig)
+    extends StrictLogging:
   import OpenSearchIndexService.*
 
-  private def reindexComments(topic: Topic, comments: Seq[Comment]): Seq[BulkOperation] = {
+  private def reindexComments(topic: Topic, comments: Seq[Comment]): Seq[BulkOperation] =
     comments.map { comment =>
-      if (comment.deleted) {
-        BulkOperation.of(op => op.delete(DeleteOperation.of(d => d
-          .index(MessageIndex)
-          .id(comment.id.toString))))
-      } else {
+      if comment.deleted then
+        BulkOperation.of(op => op.delete(DeleteOperation.of(d => d.index(MessageIndex).id(comment.id.toString))))
+      else
         val group = groupService.getGroup(topic.groupId)
         indexCommentToBulkOp(topic, comment, group)
-      }
     }
-  }
 
-  def reindexComments(comments: Seq[Int]): Unit = {
-    if (comments.contains(0)) {
+  def reindexComments(comments: Seq[Int]): Unit =
+    if comments.contains(0) then
       logger.warn("Skipping MSGID=0!!!")
-    }
 
-    val requests = comments.filterNot(_ == 0).map { msgid =>
-      val comment = commentService.getById(msgid)
-      lazy val topic = topicDao.getById(comment.topicId)
-      lazy val group = groupService.getGroup(topic.groupId)
+    val requests = comments
+      .filterNot(_ == 0)
+      .map { msgid =>
+        val comment = commentService.getById(msgid)
+        lazy val topic = topicDao.getById(comment.topicId)
+        lazy val group = groupService.getGroup(topic.groupId)
 
-      if (comment.deleted || !topicPermissionService.isTopicSearchable(topic, group)) {
-        BulkOperation.of(op => op.delete(DeleteOperation.of(d => d
-          .index(MessageIndex)
-          .id(comment.id.toString))))
-      } else {
-        indexCommentToBulkOp(topic, comment, group)
+        if comment.deleted || !topicPermissionService.isTopicSearchable(topic, group) then
+          BulkOperation.of(op => op.delete(DeleteOperation.of(d => d.index(MessageIndex).id(comment.id.toString))))
+        else
+          indexCommentToBulkOp(topic, comment, group)
       }
-    }
 
     executeBulk(requests)
-  }
 
-  private def indexCommentToBulkOp(topic: Topic, comment: Comment, group: Group): BulkOperation = {
+  private def indexCommentToBulkOp(topic: Topic, comment: Comment, group: Group): BulkOperation =
     val doc = indexOfComment(topic, comment, group)
-    val indexOp = IndexOperation.of[MessageIndexDocument](i => i
-      .index(MessageIndex)
-      .id(comment.id.toString)
-      .document(doc))
+    val indexOp = IndexOperation.of[MessageIndexDocument](i =>
+      i.index(MessageIndex).id(comment.id.toString).document(doc))
     BulkOperation.of(op => op.index(indexOp))
-  }
 
-  def reindexMessage(msgid: Int, withComments: Boolean): Unit = {
+  def reindexMessage(msgid: Int, withComments: Boolean): Unit =
     val topic = topicDao.getById(msgid)
     val group = groupService.getGroup(topic.groupId)
 
-    if (topicPermissionService.isTopicSearchable(topic, group)) {
+    if topicPermissionService.isTopicSearchable(topic, group) then
       val topicDoc = indexOfTopic(topic, group)
 
-      val indexOp = IndexOperation.of[MessageIndexDocument](i => i
-        .index(MessageIndex)
-        .id(topic.id.toString)
-        .document(topicDoc))
+      val indexOp = IndexOperation.of[MessageIndexDocument](i =>
+        i.index(MessageIndex).id(topic.id.toString).document(topicDoc))
 
-      val operations = Seq(
-        BulkOperation.of(op => op.index(indexOp))
-      )
+      val operations = Seq(BulkOperation.of(op => op.index(indexOp)))
 
-      val commentsIndex = if (withComments) {
-        reindexComments(topic, commentService.getCommentList(topic, showDeleted = true).comments)
-      } else Seq.empty
+      val commentsIndex =
+        if withComments then
+          reindexComments(topic, commentService.getCommentList(topic, showDeleted = true).comments)
+        else
+          Seq.empty
 
       executeBulk(operations ++ commentsIndex)
-    } else {
-      val topicDelete = BulkOperation.of(op => op.delete(DeleteOperation.of(d => d
-        .index(MessageIndex)
-        .id(topic.id.toString))))
+    else
+      val topicDelete = BulkOperation.of(op =>
+        op.delete(DeleteOperation.of(d => d.index(MessageIndex).id(topic.id.toString))))
 
-      val commentsDelete = if (withComments) {
-        val comments = commentService.getCommentList(topic, showDeleted = true).comments
+      val commentsDelete =
+        if withComments then
+          val comments = commentService.getCommentList(topic, showDeleted = true).comments
 
-        comments.map { comment =>
-          BulkOperation.of(op => op.delete(DeleteOperation.of(d => d
-            .index(MessageIndex)
-            .id(comment.id.toString))))
-        }
-      } else Seq.empty
+          comments.map { comment =>
+            BulkOperation.of(op => op.delete(DeleteOperation.of(d => d.index(MessageIndex).id(comment.id.toString))))
+          }
+        else
+          Seq.empty
 
       executeBulk(topicDelete +: commentsDelete)
-    }
-  }
+    end if
+  end reindexMessage
 
-  def reindexMonth(year: Int, month: Int):Unit = {
+  def reindexMonth(year: Int, month: Int): Unit =
     val topicIds = topicDao.getMessageForMonth(year, month)
 
-    for (topicId <- topicIds) {
+    for topicId <- topicIds do
       reindexMessage(topicId, withComments = true)
-    }
-  }
 
-  private def executeBulk(operations: Seq[BulkOperation]): Unit = {
-    if (operations.nonEmpty) {
-      val bulkRequest = BulkRequest.of(b => {
+  private def executeBulk(operations: Seq[BulkOperation]): Unit =
+    if operations.nonEmpty then
+      val bulkRequest = BulkRequest.of(b =>
         operations.foreach(op => b.operations(op))
-        b
-      })
+        b)
 
       val bulkResponse = client.bulk(bulkRequest)
 
-      if (bulkResponse.errors()) {
+      if bulkResponse.errors() then
         val failures = bulkResponse.items().asScala.toSeq.flatMap(item => Option(item.error()).map(_.reason()))
         logger.warn(s"Bulk index failed: ${failures.mkString(", ")}")
         throw new RuntimeException("Bulk request failed")
-      }
-    }
-  }
 
-  private def indexOfComment(topic: Topic, comment: Comment, group: Group): MessageIndexDocument = {
+  private def indexOfComment(topic: Topic, comment: Comment, group: Group): MessageIndexDocument =
     val section = sectionService.getSection(topic.sectionId)
     val author = userService.getUserCached(comment.userid)
     val topicAuthor = userService.getUserCached(topic.authorUserId)
 
-    val html = messageTextService.renderCommentText(msgbaseDao.getMessageText(comment.id),
+    val html = messageTextService.renderCommentText(
+      msgbaseDao.getMessageText(comment.id),
       nofollow = !topicPermissionService.followAuthorLinks(author))
 
     val topicTitle = topic.title
@@ -171,12 +161,11 @@ class OpenSearchIndexService(sectionService: SectionService, groupService: Group
     // В индекс пишем display-ready значения: title/topic_title рендерятся в
     // поиске как есть (search.jsp выводит без c:out — должна проходить
     // подсветка <em>), поэтому экранируем при индексации
-    val title =
-      Option(commentTitle)
-        .filter(_.nonEmpty)
-        .filterNot(_ == topicTitle)
-        .filterNot(_.startsWith("Re:"))
-        .map(StringUtil.escapeHtml)
+    val title = Option(commentTitle)
+      .filter(_.nonEmpty)
+      .filterNot(_ == topicTitle)
+      .filterNot(_.startsWith("Re:"))
+      .map(StringUtil.escapeHtml)
 
     MessageIndexDocument(
       section = section.getUrlName,
@@ -192,15 +181,14 @@ class OpenSearchIndexService(sectionService: SectionService, groupService: Group
       isComment = true,
       topicAwaitsCommit = topicAwaitsCommit(topic)
     )
-  }
+  end indexOfComment
 
-  private def topicAwaitsCommit(msg: Topic) = {
+  private def topicAwaitsCommit(msg: Topic) =
     val section = sectionService.getSection(msg.sectionId)
 
     section.premoderated && !msg.commited
-  }
 
-  private def indexOfTopic(topic: Topic, group: Group): MessageIndexDocument = {
+  private def indexOfTopic(topic: Topic, group: Group): MessageIndexDocument =
     val section = sectionService.getSection(topic.sectionId)
     val author = userService.getUserCached(topic.authorUserId)
 
@@ -226,5 +214,5 @@ class OpenSearchIndexService(sectionService: SectionService, groupService: Group
       isComment = false,
       topicAwaitsCommit = topicAwaitsCommit(topic)
     )
-  }
-}
+  end indexOfTopic
+end OpenSearchIndexService

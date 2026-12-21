@@ -14,116 +14,119 @@
  */
 package ru.org.linux.tracker
 
+import java.net.URLEncoder
+
+import scala.jdk.CollectionConverters.*
+
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{ModelAttribute, RequestMapping, RequestParam}
-import org.springframework.web.servlet.view.RedirectView
 import org.springframework.web.servlet.{ModelAndView, View}
+import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.auth.IpBlockDao
 import ru.org.linux.group.GroupListDao
 import ru.org.linux.topic.{TopicPrepareService, TopicService}
 import ru.org.linux.user.{UserErrorException, UserService}
 
-import java.net.URLEncoder
-import scala.jdk.CollectionConverters.*
-
 @Controller
-class TrackerController(groupListDao: GroupListDao, userService: UserService, ipBlockDao: IpBlockDao,
-                        topicPrepareService: TopicPrepareService, topicService: TopicService) {
+class TrackerController(
+    groupListDao: GroupListDao,
+    userService: UserService,
+    ipBlockDao: IpBlockDao,
+    topicPrepareService: TopicPrepareService,
+    topicService: TopicService):
   @ModelAttribute("filters")
   def getFilter: java.util.List[TrackerFilterEnum] = TrackerFilterEnum.values.toSeq.asJava
 
-  @RequestMapping(path = Array("/tracker.jsp"))
-  @throws[Exception]
-  def trackerOldUrl(@RequestParam(value = "filter", defaultValue = "all") filterAction: String): View = MaybeAuthorized { session =>
-    val defaultFilter = session.profile.trackerMode
-    val redirectView = new RedirectView("/tracker")
+  @RequestMapping(path = Array("/tracker.jsp")) @throws[Exception]
+  def trackerOldUrl(
+      @RequestParam(value = "filter", defaultValue = "all")
+      filterAction: String): View =
+    MaybeAuthorized { session =>
+      val defaultFilter = session.profile.trackerMode
+      val redirectView = new RedirectView("/tracker")
 
-    redirectView.setExposeModelAttributes(false)
-    val filter = TrackerFilterEnum.getByValue(filterAction)
+      redirectView.setExposeModelAttributes(false)
+      val filter = TrackerFilterEnum.getByValue(filterAction)
 
-    if (!filter.contains(defaultFilter)) {
-      redirectView.setUrl("/tracker?filter=" + URLEncoder.encode(filterAction, "UTF-8"))
+      if !filter.contains(defaultFilter) then
+        redirectView.setUrl("/tracker?filter=" + URLEncoder.encode(filterAction, "UTF-8"))
+
+      redirectView
     }
 
-    redirectView
-  }
-
   private def makeTitle(filter: TrackerFilterEnum, defaultFilter: TrackerFilterEnum) =
-    if (filter != defaultFilter)
+    if filter != defaultFilter then
       "Активные топики (" + filter.label + ")"
     else
       "Активные топики"
 
-  private def buildTrackerUrl(offset: Int, filter: Option[TrackerFilterEnum]): String = {
+  private def buildTrackerUrl(offset: Int, filter: Option[TrackerFilterEnum]): String =
     val additionalQuery = filter.map("filter=" + _.value)
 
-    if (offset > 0) {
+    if offset > 0 then
       s"/tracker?offset=$offset${additionalQuery.map("&amp;" + _).getOrElse("")}"
-    } else {
+    else
       s"/tracker${additionalQuery.map("?" + _).getOrElse("")}"
+
+  @RequestMapping(path = Array("/tracker")) @throws[Exception]
+  def tracker(
+      @RequestParam(value = "filter", required = false)
+      filterAction: String,
+      @RequestParam(value = "offset", required = false, defaultValue = "0")
+      offset: Int): ModelAndView =
+    MaybeAuthorized { implicit session =>
+      if offset < 0 || offset > 300 then
+        throw new UserErrorException("Некорректное значение offset")
+
+      val defaultFilter = session.profile.trackerMode
+      val trackerFilter = TrackerFilterEnum.getByValue(filterAction).getOrElse(defaultFilter)
+
+      val params = new java.util.HashMap[String, AnyRef]
+
+      params.put("filter", trackerFilter.value)
+
+      params.put("defaultFilter", defaultFilter)
+
+      val topics = session.profile.topics
+
+      params.put("title", makeTitle(trackerFilter, defaultFilter))
+
+      val trackerTopics = groupListDao.getTrackerTopics(trackerFilter, offset).map(topicPrepareService.prepareListItem)
+
+      params.put("messages", trackerTopics.asJava)
+
+      if offset < 300 && trackerTopics.size == topics then
+        params.put("nextLink", buildTrackerUrl(offset + topics, Some(trackerFilter).filter(_ != defaultFilter)))
+
+      if offset >= topics then
+        params.put("prevLink", buildTrackerUrl(offset - topics, Some(trackerFilter).filter(_ != defaultFilter)))
+
+      if session.moderator then
+        params.put("newUsers", userService.getNewUsers.asJava)
+        params.put("frozenUsers", userService.getFrozenUsers.asJava)
+        params.put("unFrozenUsers", userService.getUnFrozenUsers.asJava)
+        params.put("blockedUsers", userService.getRecentlyBlocked.asJava)
+        params.put("unBlockedUsers", userService.getRecentlyUnBlocked.asJava)
+        params.put("recentUserpics", userService.getRecentUserpics.asJava)
+        params.put("blockedIps", ipBlockDao.getRecentlyBlocked.asJava)
+        params.put("unBlockedIps", ipBlockDao.getRecentlyUnBlocked.asJava)
+      else
+        params.put("newUsers", Seq.empty.asJava)
+        params.put("frozenUsers", Seq.empty.asJava)
+        params.put("unFrozenUsers", Seq.empty.asJava)
+        params.put("blockedUsers", Seq.empty.asJava)
+        params.put("unBlockedUsers", Seq.empty.asJava)
+        params.put("recentUserpics", Seq.empty.asJava)
+        params.put("blockedIps", Seq.empty.asJava)
+        params.put("unBlockedIps", Seq.empty.asJava)
+
+      if session.moderator || session.corrector then
+        val uncommitedCounts = topicService.getUncommitedCounts
+
+        params.put("uncommitedCounts", uncommitedCounts.asJava)
+
+      new ModelAndView("tracker-new", params)
     }
-  }
-
-  @RequestMapping(path = Array("/tracker"))
-  @throws[Exception]
-  def tracker(@RequestParam(value = "filter", required = false) filterAction: String,
-              @RequestParam(value = "offset", required = false, defaultValue = "0") offset: Int
-             ): ModelAndView = MaybeAuthorized { implicit session =>
-    if (offset < 0 || offset > 300) throw new UserErrorException("Некорректное значение offset")
-
-    val defaultFilter = session.profile.trackerMode
-    val trackerFilter = TrackerFilterEnum.getByValue(filterAction).getOrElse(defaultFilter)
-
-    val params = new java.util.HashMap[String, AnyRef]
-
-    params.put("filter", trackerFilter.value)
-
-    params.put("defaultFilter", defaultFilter)
-
-    val topics = session.profile.topics
-
-    params.put("title", makeTitle(trackerFilter, defaultFilter))
-
-    val trackerTopics = groupListDao.getTrackerTopics(trackerFilter, offset)
-      .map(topicPrepareService.prepareListItem)
-
-    params.put("messages", trackerTopics.asJava)
-
-    if (offset < 300 && trackerTopics.size == topics) {
-      params.put("nextLink", buildTrackerUrl(offset + topics, Some(trackerFilter).filter(_ != defaultFilter)))
-    }
-
-    if (offset >= topics) {
-      params.put("prevLink", buildTrackerUrl(offset - topics, Some(trackerFilter).filter(_ != defaultFilter)))
-    }
-
-    if (session.moderator) {
-      params.put("newUsers", userService.getNewUsers.asJava)
-      params.put("frozenUsers", userService.getFrozenUsers.asJava)
-      params.put("unFrozenUsers", userService.getUnFrozenUsers.asJava)
-      params.put("blockedUsers", userService.getRecentlyBlocked.asJava)
-      params.put("unBlockedUsers", userService.getRecentlyUnBlocked.asJava)
-      params.put("recentUserpics", userService.getRecentUserpics.asJava)
-      params.put("blockedIps", ipBlockDao.getRecentlyBlocked.asJava)
-      params.put("unBlockedIps", ipBlockDao.getRecentlyUnBlocked.asJava)
-    } else {
-      params.put("newUsers", Seq.empty.asJava)
-      params.put("frozenUsers", Seq.empty.asJava)
-      params.put("unFrozenUsers", Seq.empty.asJava)
-      params.put("blockedUsers", Seq.empty.asJava)
-      params.put("unBlockedUsers", Seq.empty.asJava)
-      params.put("recentUserpics", Seq.empty.asJava)
-      params.put("blockedIps", Seq.empty.asJava)
-      params.put("unBlockedIps", Seq.empty.asJava)
-    }
-
-    if (session.moderator || session.corrector) {
-      val uncommitedCounts = topicService.getUncommitedCounts
-
-      params.put("uncommitedCounts", uncommitedCounts.asJava)
-    }
-
-    new ModelAndView("tracker-new", params)
-  }
-}
+end TrackerController

@@ -14,12 +14,13 @@
  */
 package ru.org.linux.auth
 
+import java.time.Instant
+
 import munit.FunSuite
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
 
-import java.time.Instant
+import ru.org.linux.test.WebHelper
 
 class LogoutWebTest extends FunSuite with WebHelper:
   authorized().test("logout clears JSESSIONID and remember_me cookies"): auth =>
@@ -41,3 +42,4 @@ class LogoutWebTest extends FunSuite with WebHelper:
           c.name == name && c.value.isEmpty && (c.maxAge.contains(0L) || c.expires.contains(Instant.EPOCH))
         }
       assert(deletion.isDefined, s"expected deletion Set-Cookie for $name, got: ${response.unsafeCookies}")
+end LogoutWebTest

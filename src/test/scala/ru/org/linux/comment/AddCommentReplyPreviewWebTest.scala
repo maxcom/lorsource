@@ -18,12 +18,13 @@ package ru.org.linux.comment
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+import sttp.client4.*
+import sttp.model.{StatusCode, Uri}
+
 import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import ru.org.linux.user.SimpleIntegrationTestConfiguration
-import sttp.client4.*
-import sttp.model.{StatusCode, Uri}
 
 object AddCommentReplyPreviewWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -79,6 +80,7 @@ class AddCommentReplyPreviewWebTest extends FunSuite with WebHelper with SpringT
       assert(moderatorHtml.contains(Marker), "moderator should see deleted comment in reply preview")
     finally
       deleteTopic(auth, topicId)
+    end try
 
   test("comment body in deleted topic is not disclosed via reply form preview"):
     val auth = doLogin()
@@ -103,3 +105,4 @@ class AddCommentReplyPreviewWebTest extends FunSuite with WebHelper with SpringT
       assert(!anonymousHtml.contains(Marker), "anonymous should not see comment body of deleted topic in reply preview")
     finally
       springDB.localTx(markDeletedByAuthor(topicId))
+end AddCommentReplyPreviewWebTest

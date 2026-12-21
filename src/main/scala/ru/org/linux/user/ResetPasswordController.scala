@@ -14,46 +14,60 @@
  */
 package ru.org.linux.user
 
+import java.time.Instant
+
+import scala.jdk.CollectionConverters.MapHasAsJava
+
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.util.UriComponentsBuilder
-import ru.org.linux.auth.AuthUtil.ModeratorOnlyCtx
+
 import ru.org.linux.auth.{AccessViolationException, SecretTokenService}
+import ru.org.linux.auth.AuthUtil.ModeratorOnlyCtx
 import ru.org.linux.util.StringUtil
 
-import java.time.Instant
-import scala.jdk.CollectionConverters.MapHasAsJava
-
 @Controller
-class ResetPasswordController(userDao: UserDao, userService: UserService, secretTokenService: SecretTokenService,
-                              userPermissionService: UserPermissionService) extends StrictLogging {
-  @RequestMapping(value = Array("/people/{nick}/profile"), method = Array(RequestMethod.GET, RequestMethod.HEAD),
+class ResetPasswordController(
+    userDao: UserDao,
+    userService: UserService,
+    secretTokenService: SecretTokenService,
+    userPermissionService: UserPermissionService)
+    extends StrictLogging:
+  @RequestMapping(
+    value = Array("/people/{nick}/profile"),
+    method = Array(RequestMethod.GET, RequestMethod.HEAD),
     params = Array("reset-password"))
-  def showModeratorForm(@PathVariable nick: String): ModelAndView = ModeratorOnlyCtx {
-    val user = userService.getUser(nick)
+  def showModeratorForm(
+      @PathVariable
+      nick: String): ModelAndView =
+    ModeratorOnlyCtx {
+      val user = userService.getUser(nick)
 
-    val modelAndView = new ModelAndView("confirm-password-reset")
+      val modelAndView = new ModelAndView("confirm-password-reset")
 
-    modelAndView.addObject("user", user)
-    modelAndView.addObject("whoisLink",
-      UriComponentsBuilder.fromUriString("/people/{nick}/profile").buildAndExpand(nick).encode.toUriString)
+      modelAndView.addObject("user", user)
+      modelAndView.addObject(
+        "whoisLink",
+        UriComponentsBuilder.fromUriString("/people/{nick}/profile").buildAndExpand(nick).encode.toUriString)
 
-    modelAndView
-  }
+      modelAndView
+    }
 
   @RequestMapping(value = Array("/reset-password"), method = Array(RequestMethod.GET))
   def showCodeForm = new ModelAndView("reset-password-form")
 
   @RequestMapping(value = Array("/reset-password"), method = Array(RequestMethod.POST))
-  def resetPassword(@RequestParam("nick") nick: String,
-                    @RequestParam("code") formCode: String): ModelAndView = {
+  def resetPassword(
+      @RequestParam("nick")
+      nick: String,
+      @RequestParam("code")
+      formCode: String): ModelAndView =
     val user = userService.getUser(nick)
 
-    if (!userPermissionService.canResetPasswordByCode(user)) {
+    if !userPermissionService.canResetPasswordByCode(user) then
       throw new AccessViolationException("Пароль этого пользователя нельзя сбросить")
-    }
 
     val resetDate = userDao.getResetDate(user)
 
@@ -62,8 +76,7 @@ class ResetPasswordController(userDao: UserDao, userService: UserService, secret
     val isEpoch = resetDate == Instant.EPOCH
 
     if isEpoch || isExpired then
-      throw new UserErrorException(
-        "Срок действия кода истёк (24 часа). Запросите сброс пароля повторно.")
+      throw new UserErrorException("Срок действия кода истёк (24 часа). Запросите сброс пароля повторно.")
 
     if !secretTokenService.verifyResetCode(user.nick, user.email, resetDate, formCode) then
       logger.warn("Код проверки не совпадает; login={}", nick)
@@ -71,11 +84,14 @@ class ResetPasswordController(userDao: UserDao, userService: UserService, secret
       throw new UserErrorException("Код не совпадает")
     else
       val password = userService.resetPassword(user)
-      
-      new ModelAndView("action-done", Map("message" -> "Установлен новый пароль",
-        "bigMessage" -> ("Ваш новый пароль: " + StringUtil.escapeHtml(password))).asJava)
-  }
+
+      new ModelAndView(
+        "action-done",
+        Map(
+          "message" -> "Установлен новый пароль",
+          "bigMessage" -> ("Ваш новый пароль: " + StringUtil.escapeHtml(password))).asJava)
+  end resetPassword
 
   @ExceptionHandler(Array(classOf[UserNotFoundException], classOf[UserErrorException]))
   def handleUserError(ex: Exception) = new ModelAndView("reset-password-form", "error", ex.getMessage)
-}
+end ResetPasswordController

@@ -15,6 +15,7 @@
 package ru.org.linux.rights
 
 import org.springframework.stereotype.Service
+
 import ru.org.linux.auth.AnySession
 import ru.org.linux.group.Group
 import ru.org.linux.section.Section

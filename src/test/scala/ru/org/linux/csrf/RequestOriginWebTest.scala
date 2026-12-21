@@ -15,13 +15,13 @@
 
 package ru.org.linux.csrf
 
+import java.time.Instant
+
 import munit.FunSuite
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode}
 
 import ru.org.linux.test.WebHelper
-
-import java.time.Instant
 
 /** Проверка источника запроса в реальной цепочке фильтров (springapp-security.xml) и стирание устаревшей cookie
   * CSRF_TOKEN. WebHelper.backend ставит Origin, как браузер, поэтому запросы здесь уходят через rawBackend — он не
@@ -99,7 +99,10 @@ class RequestOriginWebTest extends FunSuite with WebHelper:
 
   test("устаревшая cookie CSRF_TOKEN стирается первым же ответом"):
     // cookie токена выдавалась на 744 дня; сайт её больше не читает
-    val response = basicRequest.cookie(StaleCsrfCookie, "stale-token").get(MainUrl.addPath("login.jsp")).send(rawBackend)
+    val response = basicRequest
+      .cookie(StaleCsrfCookie, "stale-token")
+      .get(MainUrl.addPath("login.jsp"))
+      .send(rawBackend)
 
     assertEquals(response.code, StatusCode.Ok)
 
@@ -122,13 +125,11 @@ class RequestOriginWebTest extends FunSuite with WebHelper:
 
     assert(
       !response.unsafeCookies.exists(_.name == StaleCsrfCookie),
-      s"$StaleCsrfCookie не должна выдаваться, получено: ${response.headers(HeaderNames.SetCookie)}")
+      s"$StaleCsrfCookie не должна выдаваться, получено: ${response.headers(HeaderNames.SetCookie)}"
+    )
 
   /** POST /logout — запрос, который без проверки источника выполнился бы */
-  private def postLogout() =
-    basicRequest
-      .followRedirects(false)
-      .post(MainUrl.addPath("logout"))
+  private def postLogout() = basicRequest.followRedirects(false).post(MainUrl.addPath("logout"))
 
   private def assertDenied(response: Response[Either[String, String]]): Unit =
     assertEquals(response.code, StatusCode.Forbidden)

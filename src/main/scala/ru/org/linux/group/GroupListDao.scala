@@ -15,6 +15,8 @@
 package ru.org.linux.group
 
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.auth.AnySession
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.Section
@@ -23,7 +25,6 @@ import ru.org.linux.topic.TopicPermissionService
 import ru.org.linux.tracker.TrackerFilterEnum
 import ru.org.linux.util.StringUtil
 import ru.org.linux.warning.WarningService.TopicMaxWarnings
-import scalikejdbc.*
 
 object GroupListDao:
   private def queryPartCommentIgnored(userId: Int): SQLSyntax =
@@ -62,6 +63,7 @@ class GroupListDao(springDB: SpringDB):
       showDeleted = false,
       showUncommited = false
     )
+  end getGroupTrackerTopics
 
   def getGroupListTopics(
       groupid: Int,
@@ -97,9 +99,9 @@ class GroupListDao(springDB: SpringDB):
       showDeleted = showDeleted,
       showUncommited = false
     )
+  end getGroupListTopics
 
-  def getSectionListTopics(section: Section, offset: Int, tagId: Int)(using
-      session: AnySession): Seq[TopicsListItem] =
+  def getSectionListTopics(section: Section, offset: Int, tagId: Int)(using session: AnySession): Seq[TopicsListItem] =
     val partFilter = SQLSyntax.join(
       Seq(sqls"AND section = ${section.id}", sqls"AND topics.id IN (SELECT msgid FROM tags WHERE tagid=${tagId})"),
       sqls" ")
@@ -116,8 +118,7 @@ class GroupListDao(springDB: SpringDB):
       showUncommited = false
     )
 
-  def getGroupStickyTopics(group: Group, tagId: Option[Int])(using
-      session: AnySession): Seq[TopicsListItem] =
+  def getGroupStickyTopics(group: Group, tagId: Option[Int])(using session: AnySession): Seq[TopicsListItem] =
     val partFilter = SQLSyntax.join(
       Seq(
         sqls"AND topics.groupid = ${group.id}",
@@ -138,9 +139,9 @@ class GroupListDao(springDB: SpringDB):
       showDeleted = false,
       showUncommited = false
     )
+  end getGroupStickyTopics
 
-  def getTrackerTopics(filter: TrackerFilterEnum, offset: Int)(using
-      session: AnySession): Seq[TopicsListItem] =
+  def getTrackerTopics(filter: TrackerFilterEnum, offset: Int)(using session: AnySession): Seq[TopicsListItem] =
     val sectionFilter: SQLSyntax =
       filter match
         case TrackerFilterEnum.NOTALKS =>
@@ -167,6 +168,7 @@ class GroupListDao(springDB: SpringDB):
       showDeleted = false,
       showUncommited = filter == TrackerFilterEnum.ALL || session.moderator || session.corrector
     )
+  end getTrackerTopics
 
   private def load(
       partFilter: SQLSyntax,
@@ -190,8 +192,9 @@ class GroupListDao(springDB: SpringDB):
       else
         sqls"ORDER BY comment_postdate DESC LIMIT $topics OFFSET $offset"
 
-    /** Дата топика в ветке без свежих комментариев; для трекера — эффективная дата
-      * (commitdate подтверждённого топика, см. Topic.getEffectiveDate), иначе postdate */
+    /** Дата топика в ветке без свежих комментариев; для трекера — эффективная дата (commitdate подтверждённого топика,
+      * см. Topic.getEffectiveDate), иначе postdate
+      */
     val topicDate: SQLSyntax =
       if sortByTopic then
         sqls"postdate"
@@ -254,6 +257,7 @@ class GroupListDao(springDB: SpringDB):
         .map(mapTopicsListItem)
         .list
         .apply()
+  end load
 
   private def mapTopicsListItem(rs: WrappedResultSet): TopicsListItem =
     TopicsListItem(
@@ -273,3 +277,4 @@ class GroupListDao(springDB: SpringDB):
       sticky = rs.booleanOpt("sticky").getOrElse(false),
       topicPostscore = rs.intOpt("topic_postscore").getOrElse(TopicPermissionService.POSTSCORE_UNRESTRICTED)
     )
+end GroupListDao

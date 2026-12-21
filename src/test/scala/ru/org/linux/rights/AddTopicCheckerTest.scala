@@ -15,15 +15,16 @@
 
 package ru.org.linux.rights
 
+import java.sql.Timestamp
+
 import munit.FunSuite
 import org.mockito.Mockito.{mock, when}
+
 import ru.org.linux.auth.{AnySession, AuthorizedSession, IpBlockInfo, NonAuthorizedSession}
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.section.{Section, SectionScrollModeEnum, SectionService}
 import ru.org.linux.topic.TopicPermissionService.*
 import ru.org.linux.user.{Profile, User, UserService}
-
-import java.sql.Timestamp
 
 class AddTopicCheckerTest extends FunSuite:
 
@@ -101,7 +102,7 @@ class AddTopicCheckerTest extends FunSuite:
       administrator = false,
       profile = Profile.DEFAULT,
       ipBlockInfo = IpBlockInfo("127.0.0.1"))
-  
+
   private def makeChecker(sectionService: SectionService = mock(classOf[SectionService])): AddTopicChecker =
     new AddTopicChecker(new PostScoreChecker(sectionService, mock(classOf[GroupService])))
 
@@ -307,3 +308,4 @@ class AddTopicCheckerTest extends FunSuite:
     val result = checker.checkTopicPosting(group)(using session)
 
     assert(result.restricted)
+end AddTopicCheckerTest

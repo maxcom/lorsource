@@ -15,193 +15,208 @@
 
 package ru.org.linux.topic
 
-import ru.org.linux.user.UserConstants
+import scala.jdk.CollectionConverters.*
 
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.util.UriComponentsBuilder
-import ru.org.linux.auth.AuthUtil.{AuthorizedOnly, MaybeAuthorized}
+
 import ru.org.linux.auth.{AccessViolationException, AnySession}
+import ru.org.linux.auth.AuthUtil.{AuthorizedOnly, MaybeAuthorized}
 import ru.org.linux.section.{SectionNotFoundException, SectionService}
 import ru.org.linux.user.*
 
-import scala.jdk.CollectionConverters.*
-
-@Controller
-@RequestMapping(path = Array("/people/{nick}", "/people/{nick}/"))
-class UserTopicListController(topicListService: TopicListService, userDao: UserDao, userService: UserService,
-                              sectionService: SectionService, prepareService: TopicPrepareService,
-                              topicPermissionService: TopicPermissionService) {
+@Controller @RequestMapping(path = Array("/people/{nick}", "/people/{nick}/"))
+class UserTopicListController(
+    topicListService: TopicListService,
+    userDao: UserDao,
+    userService: UserService,
+    sectionService: SectionService,
+    prepareService: TopicPrepareService,
+    topicPermissionService: TopicPermissionService):
   @RequestMapping(value = Array("favs"))
   def showUserFavs(
-    @PathVariable nick: String,
-    @RequestParam(value = "offset", defaultValue = "0") rawOffset: Int
-  ): ModelAndView = MaybeAuthorized { implicit currentUser =>
-    val (modelAndView, user) = mkModel(nick)
+      @PathVariable
+      nick: String,
+      @RequestParam(value = "offset", defaultValue = "0")
+      rawOffset: Int): ModelAndView =
+    MaybeAuthorized { implicit currentUser =>
+      val (modelAndView, user) = mkModel(nick)
 
-    modelAndView.addObject("url",
-      UriComponentsBuilder.fromUriString("/people/{nick}/favs").buildAndExpand(nick).encode.toUriString)
+      modelAndView.addObject(
+        "url",
+        UriComponentsBuilder.fromUriString("/people/{nick}/favs").buildAndExpand(nick).encode.toUriString)
 
-    modelAndView.addObject("ptitle", s"Избранные сообщения ${user.nick}")
-    modelAndView.addObject("navtitle", s"Избранные сообщения")
+      modelAndView.addObject("ptitle", s"Избранные сообщения ${user.nick}")
+      modelAndView.addObject("navtitle", s"Избранные сообщения")
 
-    val offset = TopicListService.fixOffset(rawOffset)
-    modelAndView.addObject("offset", offset)
-    val messages = topicListService.getUserTopics(user = user, offset = offset, favorites = true, watches = false)
-    prepareTopics(modelAndView, messages)
-    modelAndView.setViewName("user-topics")
+      val offset = TopicListService.fixOffset(rawOffset)
+      modelAndView.addObject("offset", offset)
+      val messages = topicListService.getUserTopics(user = user, offset = offset, favorites = true, watches = false)
+      prepareTopics(modelAndView, messages)
+      modelAndView.setViewName("user-topics")
 
-    modelAndView
-  }
+      modelAndView
+    }
 
   @RequestMapping(value = Array("drafts"))
   def showUserDrafts(
-    @PathVariable nick: String,
-    @RequestParam(value = "offset", defaultValue = "0") rawOffset: Int
-  ): ModelAndView = AuthorizedOnly { implicit currentUser =>
-    val (modelAndView, user) = mkModel(nick)
+      @PathVariable
+      nick: String,
+      @RequestParam(value = "offset", defaultValue = "0")
+      rawOffset: Int): ModelAndView =
+    AuthorizedOnly { implicit currentUser =>
+      val (modelAndView, user) = mkModel(nick)
 
-    if (!currentUser.moderator && !(user == currentUser.user)) {
-      throw new AccessViolationException("Вы не можете смотреть черновики другого пользователя")
+      if !currentUser.moderator && !(user == currentUser.user) then
+        throw new AccessViolationException("Вы не можете смотреть черновики другого пользователя")
+
+      modelAndView.addObject(
+        "url",
+        UriComponentsBuilder.fromUriString("/people/{nick}/drafts").buildAndExpand(nick).encode.toUriString)
+
+      modelAndView.addObject("ptitle", s"Черновики ${user.nick}")
+      modelAndView.addObject("navtitle", s"Черновики")
+      val offset = TopicListService.fixOffset(rawOffset)
+      modelAndView.addObject("offset", offset)
+      val messages = topicListService.getDrafts(user, offset)
+      prepareTopics(modelAndView, messages)
+      modelAndView.setViewName("user-topics")
+
+      modelAndView
     }
 
-    modelAndView.addObject("url",
-      UriComponentsBuilder.fromUriString("/people/{nick}/drafts").buildAndExpand(nick).encode.toUriString)
-
-    modelAndView.addObject("ptitle", s"Черновики ${user.nick}")
-    modelAndView.addObject("navtitle", s"Черновики")
-    val offset = TopicListService.fixOffset(rawOffset)
-    modelAndView.addObject("offset", offset)
-    val messages = topicListService.getDrafts(user, offset)
-    prepareTopics(modelAndView, messages)
-    modelAndView.setViewName("user-topics")
-
-    modelAndView
-  }
-
-  @RequestMapping(params = Array("output=rss"))
-  @ResponseStatus(HttpStatus.GONE)
+  @RequestMapping(params = Array("output=rss")) @ResponseStatus(HttpStatus.GONE)
   def showUserTopicsRssGone: ModelAndView = new ModelAndView("errors/code410")
 
   @RequestMapping
   def showUserTopics(
-    @PathVariable nick: String,
-    @RequestParam(value = "offset", defaultValue = "0") rawOffset: Int,
-    @RequestParam(value = "section", defaultValue = "0") sectionId: Int
-  ): ModelAndView = MaybeAuthorized { implicit currentUser =>
-    val (modelAndView, user) = mkModel(nick)
+      @PathVariable
+      nick: String,
+      @RequestParam(value = "offset", defaultValue = "0")
+      rawOffset: Int,
+      @RequestParam(value = "section", defaultValue = "0")
+      sectionId: Int): ModelAndView =
+    MaybeAuthorized { implicit currentUser =>
+      val (modelAndView, user) = mkModel(nick)
 
-    if (user.id == UserConstants.ANONYMOUS_ID && !currentUser.moderator) {
-      throw new UserErrorException("Лента для пользователя anonymous не доступна")
+      if user.id == UserConstants.ANONYMOUS_ID && !currentUser.moderator then
+        throw new UserErrorException("Лента для пользователя anonymous не доступна")
+
+      val section =
+        if sectionId != 0 then
+          Some(sectionService.getSection(sectionId))
+        else
+          None
+
+      val userInfo = userDao.getUserInfo(user)
+
+      if topicPermissionService.followAuthorLinks(user) then
+        modelAndView.addObject("meLink", userInfo.url)
+
+      modelAndView.addObject("nick", user.nick)
+      modelAndView.addObject(
+        "url",
+        UriComponentsBuilder.fromUriString("/people/{nick}/").buildAndExpand(nick).encode.toUriString)
+      modelAndView.addObject("ptitle", s"Сообщения ${user.nick}")
+      modelAndView.addObject("navtitle", s"Сообщения")
+
+      val offset = TopicListService.fixOffset(rawOffset)
+      modelAndView.addObject("offset", offset)
+      val messages = topicListService.getUserTopics(
+        user = user,
+        section = section,
+        offset = offset,
+        favorites = false,
+        watches = false)
+
+      if messages.nonEmpty then
+        section.foreach { section =>
+          modelAndView.addObject("section", section)
+        }
+
+        val sections = topicListService.getUserSections(user)
+
+        modelAndView.addObject("sectionList", sections.asJava)
+
+        modelAndView.addObject("params", section.map(s => s"section=${s.id}").getOrElse(""))
+
+        prepareTopics(modelAndView, messages)
+
+        modelAndView.setViewName("user-topics")
+
+        modelAndView.addObject("showSearch", true)
+
+        modelAndView
+      else
+        new ModelAndView("errors/code404")
+      end if
     }
-
-    val section = if (sectionId != 0) {
-      Some(sectionService.getSection(sectionId))
-    } else {
-      None
-    }
-
-    val userInfo = userDao.getUserInfo(user)
-
-    if (topicPermissionService.followAuthorLinks(user)) {
-      modelAndView.addObject("meLink", userInfo.url)
-    }
-
-    modelAndView.addObject("nick", user.nick)
-    modelAndView.addObject("url",
-      UriComponentsBuilder.fromUriString("/people/{nick}/").buildAndExpand(nick).encode.toUriString)
-    modelAndView.addObject("ptitle", s"Сообщения ${user.nick}")
-    modelAndView.addObject("navtitle", s"Сообщения")
-
-    val offset = TopicListService.fixOffset(rawOffset)
-    modelAndView.addObject("offset", offset)
-    val messages = topicListService.getUserTopics(user = user, section = section, offset = offset, favorites = false, watches = false)
-
-    if (messages.nonEmpty) {
-      section.foreach { section => modelAndView.addObject("section", section) }
-
-      val sections = topicListService.getUserSections(user)
-
-      modelAndView.addObject("sectionList", sections.asJava)
-
-      modelAndView.addObject("params", section.map(s => s"section=${s.id}").getOrElse(""))
-
-      prepareTopics(modelAndView, messages)
-
-      modelAndView.setViewName("user-topics")
-
-      modelAndView.addObject("showSearch", true)
-
-      modelAndView
-    } else {
-      new ModelAndView("errors/code404")
-    }
-  }
 
   @RequestMapping(value = Array("deleted-topics"), method = Array(RequestMethod.GET))
-  def showDeletedTopics(@PathVariable nick: String): ModelAndView = AuthorizedOnly { currentUser =>
-    val user = userService.getUserCached(nick)
+  def showDeletedTopics(
+      @PathVariable
+      nick: String): ModelAndView =
+    AuthorizedOnly { currentUser =>
+      val user = userService.getUserCached(nick)
 
-    if (!currentUser.moderator && !(user == currentUser.user)) {
-      throw new AccessViolationException("Вы не можете смотреть удаленные темы другого пользователя")
+      if !currentUser.moderator && !(user == currentUser.user) then
+        throw new AccessViolationException("Вы не можете смотреть удаленные темы другого пользователя")
+
+      val topics = topicListService.getDeletedUserTopics(user, currentUser.profile.topics)
+
+      val params = Map[String, AnyRef]("topics" -> topics.asJava, "user" -> user)
+
+      new ModelAndView("deleted-topics", params.asJava)
     }
-
-    val topics = topicListService.getDeletedUserTopics(user, currentUser.profile.topics)
-
-    val params = Map[String, AnyRef](
-      "topics" -> topics.asJava,
-      "user" -> user
-    )
-
-    new ModelAndView("deleted-topics", params.asJava)
-  }
 
   @RequestMapping(value = Array("tracked"))
   def showUserWatches(
-    @PathVariable nick: String,
-    @RequestParam(value = "offset", defaultValue = "0") rawOffset: Int
-  ): ModelAndView = AuthorizedOnly { implicit currentUser =>
-    val (modelAndView, user) = mkModel(nick)
+      @PathVariable
+      nick: String,
+      @RequestParam(value = "offset", defaultValue = "0")
+      rawOffset: Int): ModelAndView =
+    AuthorizedOnly { implicit currentUser =>
+      val (modelAndView, user) = mkModel(nick)
 
-    if (!currentUser.moderator && !(user == currentUser.user)) {
-      throw new AccessViolationException("Вы не можете смотреть отслеживаемые темы другого пользователя")
+      if !currentUser.moderator && !(user == currentUser.user) then
+        throw new AccessViolationException("Вы не можете смотреть отслеживаемые темы другого пользователя")
+
+      modelAndView.addObject(
+        "url",
+        UriComponentsBuilder.fromUriString("/people/{nick}/tracked").buildAndExpand(nick).encode.toUriString)
+
+      modelAndView.addObject("ptitle", s"Отслеживаемые сообщения ${user.nick}")
+      modelAndView.addObject("navtitle", s"Отслеживаемые сообщения")
+
+      val offset = TopicListService.fixOffset(rawOffset)
+      modelAndView.addObject("offset", offset)
+
+      val messages = topicListService.getUserTopics(user = user, offset = offset, favorites = true, watches = true)
+      prepareTopics(modelAndView, messages)
+      modelAndView.setViewName("user-topics")
+
+      modelAndView
     }
 
-    modelAndView.addObject("url",
-      UriComponentsBuilder.fromUriString("/people/{nick}/tracked").buildAndExpand(nick).encode.toUriString)
-
-    modelAndView.addObject("ptitle", s"Отслеживаемые сообщения ${user.nick}")
-    modelAndView.addObject("navtitle", s"Отслеживаемые сообщения")
-
-    val offset = TopicListService.fixOffset(rawOffset)
-    modelAndView.addObject("offset", offset)
-
-    val messages = topicListService.getUserTopics(user = user, offset = offset, favorites = true, watches = true)
-    prepareTopics(modelAndView, messages)
-    modelAndView.setViewName("user-topics")
-
-    modelAndView
-  }
-
-  private def prepareTopics(modelAndView: ModelAndView, messages: Seq[Topic])
-                           (using AnySession): Unit =
+  private def prepareTopics(modelAndView: ModelAndView, messages: Seq[Topic])(using AnySession): Unit =
     modelAndView.addObject("messages", prepareService.prepareTopics(messages, loadUserpics = false).asJava)
 
-  private def mkModel(nick: String): (ModelAndView, User) = {
+  private def mkModel(nick: String): (ModelAndView, User) =
     val modelAndView = new ModelAndView()
 
     val user = userService.getUserCached(nick)
 
     modelAndView.addObject("user", user)
-    modelAndView.addObject("whoisLink",
+    modelAndView.addObject(
+      "whoisLink",
       UriComponentsBuilder.fromUriString("/people/{nick}/profile").buildAndExpand(nick).encode.toUriString)
 
     (modelAndView, user)
-  }
 
   @ExceptionHandler(Array(classOf[UserNotFoundException], classOf[SectionNotFoundException]))
   @ResponseStatus(HttpStatus.NOT_FOUND)
   def handleNotFoundException = new ModelAndView("errors/code404")
-}
+end UserTopicListController

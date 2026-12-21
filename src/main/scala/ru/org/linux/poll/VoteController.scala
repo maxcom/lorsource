@@ -18,6 +18,7 @@ import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{RequestMapping, RequestMethod, RequestParam}
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.auth.AuthUtil.AuthorizedOnly
 import ru.org.linux.rights.{Permission, VoteChecker}
 import ru.org.linux.scalikejdbc.SpringDB
@@ -50,3 +51,4 @@ class VoteController(pollDao: PollDao, topicDao: TopicDao, springDB: SpringDB):
 
       new ModelAndView(new RedirectView(msg.getLink))
     }
+end VoteController

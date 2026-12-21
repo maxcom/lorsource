@@ -14,15 +14,17 @@
  */
 package ru.org.linux.topic
 
+import java.sql.Timestamp
+
+import scala.beans.BeanProperty
+
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.{Section, SectionService}
 import ru.org.linux.util.StringUtil
 import ru.org.linux.warning.WarningService.TopicMaxWarnings
-import scalikejdbc.*
-
-import java.sql.Timestamp
-import scala.beans.BeanProperty
 
 case class BoxletTopic(
     @BeanProperty

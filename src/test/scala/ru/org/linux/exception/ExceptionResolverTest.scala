@@ -18,6 +18,7 @@ import jakarta.servlet.http.HttpServletRequest
 import munit.FunSuite
 import org.springframework.mock.web.{MockHttpServletRequest, MockHttpServletResponse}
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.email.EmailService
 import ru.org.linux.site.ScriptErrorException
 import ru.org.linux.user.UserErrorException
@@ -97,3 +98,4 @@ class ExceptionResolverTest extends FunSuite:
     assert(!errorMessage.contains("<тег>"))
     assert(errorMessage.contains("&lt;"))
   }
+end ExceptionResolverTest

@@ -15,11 +15,12 @@
 
 package ru.org.linux.search
 
+import java.util.Date
+
+import scala.beans.BeanProperty
+
 import ru.org.linux.tag.TagRef
 import ru.org.linux.user.User
-
-import java.util.Date
-import scala.beans.BeanProperty
 
 case class SearchServiceResponse(
     hits: Seq[SearchItem],

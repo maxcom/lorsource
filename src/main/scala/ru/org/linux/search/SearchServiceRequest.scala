@@ -15,15 +15,16 @@
 
 package ru.org.linux.search
 
-import ru.org.linux.search.SearchEnums.{SearchInterval, SearchRange}
-import ru.org.linux.user.User
-
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.{Instant, ZoneId}
 import java.time.temporal.ChronoUnit
+
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 import scala.compiletime.uninitialized
+
+import ru.org.linux.search.SearchEnums.{SearchInterval, SearchRange}
+import ru.org.linux.user.User
 
 class SearchServiceRequest:
   @BeanProperty
@@ -89,6 +90,7 @@ class SearchServiceRequest:
       params += (("offset", newOffset.toString))
 
     buildParams(params.result())
+  end getQuery
 
   private def buildParams(params: Seq[(String, String)]): String =
     params
@@ -96,3 +98,4 @@ class SearchServiceRequest:
         s"${URLEncoder.encode(k, StandardCharsets.UTF_8)}=${URLEncoder.encode(v, StandardCharsets.UTF_8)}"
       }
       .mkString("&")
+end SearchServiceRequest

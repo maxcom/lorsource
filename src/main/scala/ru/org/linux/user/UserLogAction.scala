@@ -41,6 +41,7 @@ enum UserLogAction(val name: String, val description: String):
   def getDescription: String = description
 
   def toDbName: String = name
+end UserLogAction
 
 object UserLogAction:
   private val byName = values.map(a => a.name -> a).toMap

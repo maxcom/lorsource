@@ -16,43 +16,38 @@ package ru.org.linux.user
 
 import com.google.common.base.Strings
 import com.google.common.net.InternetDomainName
-import org.springframework.validation.Errors
-import org.springframework.validation.Validator
-import ru.org.linux.util.StringUtil
-import jakarta.mail.internet.AddressException
-import jakarta.mail.internet.InternetAddress
-import ru.org.linux.user.RegisterRequestValidator.MinPasswordLength
+import jakarta.mail.internet.{AddressException, InternetAddress}
+import org.springframework.validation.{Errors, Validator}
 
-object RegisterRequestValidator {
+import ru.org.linux.user.RegisterRequestValidator.MinPasswordLength
+import ru.org.linux.util.StringUtil
+
+object RegisterRequestValidator:
   val MinPasswordLength = 10
   val MaxTownLength = 100
   val MaxNameLength = 255
-}
 
-class RegisterRequestValidator(emailDomainsBlockDao: EmailDomainsBlockDao) extends Validator {
+class RegisterRequestValidator(emailDomainsBlockDao: EmailDomainsBlockDao) extends Validator:
 
-  protected def checkEmail(email: InternetAddress, errors: Errors): Unit = {
-    if (!StringUtil.checkEmail(email.getAddress)) {
+  protected def checkEmail(email: InternetAddress, errors: Errors): Unit =
+    if !StringUtil.checkEmail(email.getAddress) then
       errors.rejectValue("email", null, "Некорректный e-mail")
-    } else if (!isGoodDomainEmail(email)) {
+    else if !isGoodDomainEmail(email) then
       errors.reject("email", "некорректный email домен")
-    }
-  }
 
-  private def isGoodDomainEmail(email: InternetAddress): Boolean = {
+  private def isGoodDomainEmail(email: InternetAddress): Boolean =
     val domain = email.getAddress.replaceFirst("^[^@]+@", "").toLowerCase
 
-    try {
+    try
       val topDomain = InternetDomainName.from(domain).topPrivateDomain.toString
       !emailDomainsBlockDao.isBlocked(domain) && !emailDomainsBlockDao.isBlocked(topDomain)
-    } catch {
-      case _: IllegalStateException | _: IllegalArgumentException => false
-    }
-  }
+    catch
+      case _: IllegalStateException | _: IllegalArgumentException =>
+        false
 
   override def supports(clazz: Class[?]): Boolean = classOf[RegisterRequest] == clazz
 
-  override def validate(target: AnyRef, errors: Errors): Unit = {
+  override def validate(target: AnyRef, errors: Errors): Unit =
     val form = target.asInstanceOf[RegisterRequest]
 
     /*
@@ -61,17 +56,14 @@ class RegisterRequestValidator(emailDomainsBlockDao: EmailDomainsBlockDao) exten
 
     val nick = form.getNick
 
-    if (Strings.isNullOrEmpty(nick)) {
+    if Strings.isNullOrEmpty(nick) then
       errors.rejectValue("nick", null, "не задан nick")
-    }
 
-    if (nick != null && !StringUtil.checkLoginName(nick)) {
+    if nick != null && !StringUtil.checkLoginName(nick) then
       errors.rejectValue("nick", null, "некорректное имя пользователя")
-    }
 
-    if (nick != null && nick.length > UserConstants.MAX_NICK_LENGTH) {
+    if nick != null && nick.length > UserConstants.MAX_NICK_LENGTH then
       errors.rejectValue("nick", null, "слишком длинное имя пользователя")
-    }
 
     /*
     Password validate
@@ -80,49 +72,39 @@ class RegisterRequestValidator(emailDomainsBlockDao: EmailDomainsBlockDao) exten
     val password = Strings.emptyToNull(form.getPassword)
     val password2 = Strings.emptyToNull(form.getPassword2)
 
-    if (Strings.isNullOrEmpty(password)) {
+    if Strings.isNullOrEmpty(password) then
       errors.reject("password", null, "пароль не может быть пустым")
-    }
-    if (Strings.isNullOrEmpty(password2)) {
+    if Strings.isNullOrEmpty(password2) then
       errors.reject("password2", null, "пароль не может быть пустым")
-    }
 
-    if (password != null && password.equalsIgnoreCase(nick)) {
+    if password != null && password.equalsIgnoreCase(nick) then
       errors.reject(password, null, "пароль не может совпадать с логином")
-    }
 
-    if (form.getPassword2 != null &&
-      form.getPassword != null &&
-      !form.getPassword.equals(form.getPassword2)) {
+    if form.getPassword2 != null && form.getPassword != null && !form.getPassword.equals(form.getPassword2) then
       errors.reject(null, "введенные пароли не совпадают")
-    }
 
-    if (!Strings.isNullOrEmpty(form.getPassword) && form.getPassword.length < MinPasswordLength) {
+    if !Strings.isNullOrEmpty(form.getPassword) && form.getPassword.length < MinPasswordLength then
       errors.reject("password", null, s"слишком короткий пароль, минимальная длина: $MinPasswordLength")
-    }
 
     /*
     Email validate
      */
 
-    if (Strings.isNullOrEmpty(form.getEmail)) {
+    if Strings.isNullOrEmpty(form.getEmail) then
       errors.rejectValue("email", null, "Не указан e-mail")
-    } else {
-      try {
+    else
+      try
         val mail = new InternetAddress(form.getEmail, true)
         checkEmail(mail, errors)
-      } catch {
+      catch
         case e: AddressException =>
           errors.rejectValue("email", null, "Некорректный e-mail: " + e.getMessage)
-      }
-    }
 
     /*
     Rules validate
      */
 
-    if (Strings.isNullOrEmpty(form.getRules) || !"okay".equals(form.getRules)) {
+    if Strings.isNullOrEmpty(form.getRules) || !"okay".equals(form.getRules) then
       errors.reject("rules", null, "Вы не согласились с правилами")
-    }
-  }
-}
+  end validate
+end RegisterRequestValidator

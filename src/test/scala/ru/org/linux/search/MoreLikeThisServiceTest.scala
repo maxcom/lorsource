@@ -14,24 +14,26 @@
  */
 package ru.org.linux.search
 
+import java.sql.Timestamp
+import java.time.Instant
+import java.util.concurrent.CompletableFuture
+
+import scala.concurrent.{Await, Future}
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.apache.pekko.actor.ActorSystem
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{mock, times, verify, when}
-import org.opensearch.client.opensearch.OpenSearchAsyncClient
 import org.opensearch.client.opensearch._types.ShardStatistics
+import org.opensearch.client.opensearch.OpenSearchAsyncClient
 import org.opensearch.client.opensearch.core.{SearchRequest, SearchResponse}
 import org.opensearch.client.opensearch.core.search.{Hit, HitsMetadata, TotalHits, TotalHitsRelation}
+
 import ru.org.linux.reaction.Reactions
 import ru.org.linux.section.{Section, SectionScrollModeEnum, SectionService}
 import ru.org.linux.topic.Topic
-
-import java.sql.Timestamp
-import java.time.Instant
-import java.util.concurrent.CompletableFuture
-import scala.concurrent.duration.*
-import scala.concurrent.{Await, Future}
-import scala.jdk.CollectionConverters.*
 
 class MoreLikeThisServiceTest extends FunSuite:
   private val system = ActorSystem("MoreLikeThisServiceTest")

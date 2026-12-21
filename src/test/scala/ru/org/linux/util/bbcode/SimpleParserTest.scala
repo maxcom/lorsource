@@ -16,6 +16,7 @@ package ru.org.linux.util.bbcode
 
 import munit.FunSuite
 import org.mockito.Mockito.{mock, when}
+
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.UserService
 import ru.org.linux.util.LorURI
@@ -332,3 +333,4 @@ class SimpleParserTest extends FunSuite:
       "<div class=\"code\"><pre class=\"no-highlight\"><code>[[/code]]</code></pre></div>"
     )
   }
+end SimpleParserTest

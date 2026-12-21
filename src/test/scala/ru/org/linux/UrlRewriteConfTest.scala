@@ -14,12 +14,13 @@
  */
 package ru.org.linux
 
+import java.io.File
+
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.springframework.mock.web.{MockHttpServletRequest, MockHttpServletResponse}
 import org.tuckey.web.filters.urlrewrite.{Conf, UrlRewriter}
-
-import java.io.File
-import scala.jdk.CollectionConverters.*
 
 /** Loads the production urlrewrite.xml through tuckey's UrlRewriter and checks the trailing-slash rules: they must not
   * emit a scheme-relative redirect for paths starting with '/' or '\' and must keep normalizing everything else.

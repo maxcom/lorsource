@@ -14,17 +14,18 @@
  */
 package ru.org.linux.auth
 
+import scala.jdk.CollectionConverters.*
+
 import com.typesafe.scalalogging.StrictLogging
 import jakarta.servlet.http.HttpServletRequest
+import org.jspecify.annotations.Nullable
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.validation.Errors
 import org.springframework.web.context.request.{RequestAttributes, RequestContextHolder}
-import ru.org.linux.user.{Profile, User, UserService}
 
-import org.jspecify.annotations.Nullable
-import scala.jdk.CollectionConverters.*
+import ru.org.linux.user.{Profile, User, UserService}
 
 sealed trait AnySession:
   def authorized: Boolean
@@ -141,8 +142,7 @@ object AuthUtil extends StrictLogging:
         case _ =>
           Profile.DEFAULT
 
-  def MaybeAuthorizedCtx[T](f: AnySession ?=> T): T =
-    MaybeAuthorized(s => f(using s))
+  def MaybeAuthorizedCtx[T](f: AnySession ?=> T): T = MaybeAuthorized(s => f(using s))
 
   def MaybeAuthorized[T](f: AnySession => T): T =
     if isSessionAuthorized then
@@ -183,8 +183,7 @@ object AuthUtil extends StrictLogging:
 
     NonAuthorizedSession(user, mkIpBlockInfo)
 
-  def AuthorizedOnlyCtx[T](f: AuthorizedSession ?=> T): T =
-    AuthorizedOnly(s => f(using s))
+  def AuthorizedOnlyCtx[T](f: AuthorizedSession ?=> T): T = AuthorizedOnly(s => f(using s))
 
   def AuthorizedOnly[T](f: AuthorizedSession => T): T =
     if !isSessionAuthorized then
@@ -207,8 +206,7 @@ object AuthUtil extends StrictLogging:
 
     AuthorizedOnly(f)
 
-  def ModeratorOnlyCtx[T](f: AuthorizedSession ?=> T): T =
-    ModeratorOnly(s => f(using s))
+  def ModeratorOnlyCtx[T](f: AuthorizedSession ?=> T): T = ModeratorOnly(s => f(using s))
 
   def CorrectorOrModerator[T](f: AuthorizedSession => T): T =
     if !(isCorrectorSession || isModeratorSession) then
@@ -224,18 +222,25 @@ object AuthUtil extends StrictLogging:
 
   /** Проверка captcha при анонимной отправке сообщения (комментарий/топик) с возможным указанием credов.
     *
-    * Для обычной (не preview) отправки captcha обязательна по прежним правилам (captchaRequired).
-    * В preview-режиме credы (nick/password) тоже проверяются, поэтому preview с указанным ником
-    * не должен обходить схему captcha из /login_process: captcha требуется при отметке неудачи
-    * в LoginAttemptCache или если IP помечен модераторами (ipBlockInfo.captchaRequired).
+    * Для обычной (не preview) отправки captcha обязательна по прежним правилам (captchaRequired). В preview-режиме
+    * credы (nick/password) тоже проверяются, поэтому preview с указанным ником не должен обходить схему captcha из
+    * /login_process: captcha требуется при отметке неудачи в LoginAttemptCache или если IP помечен модераторами
+    * (ipBlockInfo.captchaRequired).
     *
-    * @return gate попытки: в preview-режиме с credами метка ставится атомарно до проверки пароля,
-    *         отменяется в AuthUtil.postingUser
+    * @return
+    *   gate попытки: в preview-режиме с credами метка ставится атомарно до проверки пароля, отменяется в
+    *   AuthUtil.postingUser
     */
-  def beginCaptchaCheckedAttempt(captcha: CaptchaService, loginAttemptCache: LoginAttemptCache,
-                                 session: AnySession, @Nullable formUser: User, previewMode: Boolean,
-                                 captchaRequired: Boolean, request: HttpServletRequest,
-                                 errors: Errors): LoginAttemptCache.AttemptGate =
+  def beginCaptchaCheckedAttempt(
+      captcha: CaptchaService,
+      loginAttemptCache: LoginAttemptCache,
+      session: AnySession,
+      @Nullable
+      formUser: User,
+      previewMode: Boolean,
+      captchaRequired: Boolean,
+      request: HttpServletRequest,
+      errors: Errors): LoginAttemptCache.AttemptGate =
     if !errors.hasErrors then
       val credentialCheck = !session.authorized && formUser != null && !formUser.anonymous
 
@@ -296,5 +301,5 @@ object AuthUtil extends StrictLogging:
                 administrator = false,
                 profile = Profile.DEFAULT,
                 ipBlockInfo = session.ipBlockInfo)
-    finally
-      attempt.cancel()
+    finally attempt.cancel()
+end AuthUtil

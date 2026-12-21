@@ -15,12 +15,13 @@
 
 package ru.org.linux.auth
 
-import munit.FunSuite
-import ru.org.linux.spring.SiteConfig
-
 import java.sql.Timestamp
 import java.time.Instant
 import java.util.Properties
+
+import munit.FunSuite
+
+import ru.org.linux.spring.SiteConfig
 
 class SecretTokenServiceTest extends FunSuite:
   private def makeService(secret: String = "secret"): SecretTokenService =
@@ -38,15 +39,16 @@ class SecretTokenServiceTest extends FunSuite:
     val service = makeService()
     assertEquals(
       service.getActivationCode(hizelNick, hizelEmail, hizelRegdate),
-      "594bfb6f8672ba80804821cbfcdb99ffed12132afe6808ae2100d7538a4ca3f0"
-    )
+      "594bfb6f8672ba80804821cbfcdb99ffed12132afe6808ae2100d7538a4ca3f0")
 
   test("verifyActivationCode returns true for valid code"):
     val service = makeService()
-    assert(service.verifyActivationCode(
-      hizelNick, hizelEmail, hizelRegdate,
-      "594bfb6f8672ba80804821cbfcdb99ffed12132afe6808ae2100d7538a4ca3f0"
-    ))
+    assert(
+      service.verifyActivationCode(
+        hizelNick,
+        hizelEmail,
+        hizelRegdate,
+        "594bfb6f8672ba80804821cbfcdb99ffed12132afe6808ae2100d7538a4ca3f0"))
 
   test("verifyActivationCode returns false for invalid code"):
     val service = makeService()
@@ -54,19 +56,31 @@ class SecretTokenServiceTest extends FunSuite:
 
   test("verifyActivationCode returns false for wrong nick"):
     val service = makeService()
-    assert(!service.verifyActivationCode("wrongnick", hizelEmail, hizelRegdate,
-      "594bfb6f8672ba80804821cbfcdb99ffed12132afe6808ae2100d7538a4ca3f0"))
+    assert(
+      !service.verifyActivationCode(
+        "wrongnick",
+        hizelEmail,
+        hizelRegdate,
+        "594bfb6f8672ba80804821cbfcdb99ffed12132afe6808ae2100d7538a4ca3f0"))
 
   test("verifyActivationCode returns false for wrong email"):
     val service = makeService()
-    assert(!service.verifyActivationCode(hizelNick, "wrong@example.com", hizelRegdate,
-      "594bfb6f8672ba80804821cbfcdb99ffed12132afe6808ae2100d7538a4ca3f0"))
+    assert(
+      !service.verifyActivationCode(
+        hizelNick,
+        "wrong@example.com",
+        hizelRegdate,
+        "594bfb6f8672ba80804821cbfcdb99ffed12132afe6808ae2100d7538a4ca3f0"))
 
   test("verifyActivationCode returns false for wrong regdate"):
     val service = makeService()
     val otherRegdate = new Timestamp(1700000000001L)
-    assert(!service.verifyActivationCode(hizelNick, hizelEmail, otherRegdate,
-      "594bfb6f8672ba80804821cbfcdb99ffed12132afe6808ae2100d7538a4ca3f0"))
+    assert(
+      !service.verifyActivationCode(
+        hizelNick,
+        hizelEmail,
+        otherRegdate,
+        "594bfb6f8672ba80804821cbfcdb99ffed12132afe6808ae2100d7538a4ca3f0"))
 
   test("getActivationCode produces different codes for different regdate"):
     val service = makeService()
@@ -109,8 +123,12 @@ class SecretTokenServiceTest extends FunSuite:
 
   test("verifyActivationCode returns false for legacy code without regdate"):
     val service = makeService()
-    assert(!service.verifyActivationCode(hizelNick, hizelEmail, hizelRegdate,
-      "96be8717add38ca3cee78426d652dff228e0c2a8a5620c40b522e6b69d7fd54f"))
+    assert(
+      !service.verifyActivationCode(
+        hizelNick,
+        hizelEmail,
+        hizelRegdate,
+        "96be8717add38ca3cee78426d652dff228e0c2a8a5620c40b522e6b69d7fd54f"))
 
   test("getResetCode and verifyResetCode are consistent"):
     val service = makeService()
@@ -164,3 +182,4 @@ class SecretTokenServiceTest extends FunSuite:
     val now = Instant.ofEpochMilli(1700000000000L)
     val permit = service1.makeRegisterPermit(now)
     assert(!service2.checkRegisterPermit(permit, now))
+end SecretTokenServiceTest

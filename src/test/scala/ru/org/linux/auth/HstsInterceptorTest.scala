@@ -15,11 +15,12 @@
 
 package ru.org.linux.auth
 
+import java.util.Properties
+
 import munit.FunSuite
 import org.springframework.mock.web.{MockHttpServletRequest, MockHttpServletResponse}
-import ru.org.linux.spring.SiteConfig
 
-import java.util.Properties
+import ru.org.linux.spring.SiteConfig
 
 class HstsInterceptorTest extends FunSuite:
   test("addsContentSecurityPolicyWithConfiguredOrigins"):
@@ -87,3 +88,4 @@ class HstsInterceptorTest extends FunSuite:
     wsUrl.foreach(properties.setProperty("WSUrl", _))
 
     new HstsInterceptor(new SiteConfig(properties))
+end HstsInterceptorTest

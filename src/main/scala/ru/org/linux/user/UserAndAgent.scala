@@ -15,9 +15,17 @@
 package ru.org.linux.user
 
 import java.sql.Timestamp
-import org.jspecify.annotations.Nullable
+
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 
-case class UserAndAgent(@BeanProperty @Nullable lastdate: Timestamp, @BeanProperty nick: String,
-                        @BeanProperty userAgent: String, @BooleanBeanProperty blocked: Boolean)
+import org.jspecify.annotations.Nullable
 
+case class UserAndAgent(
+    @BeanProperty @Nullable
+    lastdate: Timestamp,
+    @BeanProperty
+    nick: String,
+    @BeanProperty
+    userAgent: String,
+    @BooleanBeanProperty
+    blocked: Boolean)

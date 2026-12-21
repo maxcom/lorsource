@@ -17,10 +17,11 @@ package ru.org.linux.group
 
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.Section
 import ru.org.linux.topic.TopicPermissionService
-import scalikejdbc.*
 
 @Repository
 class GroupDao(springDB: SpringDB) extends StrictLogging:
@@ -162,3 +163,4 @@ class GroupDao(springDB: SpringDB) extends StrictLogging:
     springDB.run:
       sql"""UPDATE groups SET title=$title, info=$infoOpt, longinfo=$longInfoOpt,
             resolvable=$resolvable, urlname=$urlName WHERE id=${group.id}""".update.apply()
+end GroupDao

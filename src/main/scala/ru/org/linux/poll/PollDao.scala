@@ -15,11 +15,12 @@
 package ru.org.linux.poll
 
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.topic.TopicDao
 import ru.org.linux.user.User
-import scalikejdbc.*
 
 @Repository
 class PollDao(springDB: SpringDB):
@@ -113,6 +114,8 @@ class PollDao(springDB: SpringDB):
 
         if inserted && !updated then
           throw new IllegalStateException(s"Vote variant $vote for poll $pollId was inserted but not updated")
+    end if
+  end updateVotes
 
   /** Получить самое новое голосование.
     *
@@ -223,6 +226,7 @@ class PollDao(springDB: SpringDB):
       q.map(rs => PollVariantResult(rs.int("id"), rs.string("label"), rs.int("votes"), rs.boolean("userVoted")))
         .list
         .apply()
+  end getPollResults
 
   /** Создать голосование.
     *
@@ -303,3 +307,5 @@ class PollDao(springDB: SpringDB):
       updateMultiselect(poll, multiselect)
 
     modified
+  end updatePoll
+end PollDao

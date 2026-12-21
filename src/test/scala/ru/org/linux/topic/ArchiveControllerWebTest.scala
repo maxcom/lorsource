@@ -15,19 +15,16 @@
 package ru.org.linux.topic
 
 import munit.FunSuite
-import ru.org.linux.test.WebHelper
-import sttp.client4.{UriContext, basicRequest}
+import sttp.client4.{basicRequest, UriContext}
 import sttp.model.StatusCode
+
+import ru.org.linux.test.WebHelper
 
 class ArchiveControllerWebTest extends FunSuite with WebHelper:
   test("archive controller opens without slash"):
-    val response = basicRequest
-      .get(uri"${MainUrl}news/archive")
-      .send(backend)
+    val response = basicRequest.get(uri"${MainUrl}news/archive").send(backend)
     assertEquals(response.code, StatusCode.Ok, "status code")
 
   test("archive controller opens with slash"):
-    val response = basicRequest
-      .get(uri"${MainUrl}news/archive/")
-      .send(backend)
+    val response = basicRequest.get(uri"${MainUrl}news/archive/").send(backend)
     assertEquals(response.code, StatusCode.Ok, "status code")

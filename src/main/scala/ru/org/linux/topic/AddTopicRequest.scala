@@ -14,19 +14,21 @@
  */
 package ru.org.linux.topic
 
+import java.util
+
+import scala.beans.{BeanProperty, BooleanBeanProperty}
+import scala.jdk.CollectionConverters.*
+
 import org.springframework.web.multipart.MultipartFile
+
 import ru.org.linux.group.Group
 import ru.org.linux.poll.Poll
 import ru.org.linux.user.User
 
-import java.util
-import scala.beans.{BeanProperty, BooleanBeanProperty}
-import scala.jdk.CollectionConverters.*
-
-/** Слоты загрузки изображений формы. `uploadedImages(i)` — имя уже загруженного превью в i-м слоте или null
-  * (свободный слот); файл приходит частью запроса `images[i]` и только у свободного слота. Нумеровать части
-  * по индексу слота обязательно: у именованных слотов input'а файла нет, и без индекса части не совпадают
-  * со слотами (см. [[TopicService.processUploads]]).
+/** Слоты загрузки изображений формы. `uploadedImages(i)` — имя уже загруженного превью в i-м слоте или null (свободный
+  * слот); файл приходит частью запроса `images[i]` и только у свободного слота. Нумеровать части по индексу слота
+  * обязательно: у именованных слотов input'а файла нет, и без индекса части не совпадают со слотами (см.
+  * [[TopicService.processUploads]]).
   */
 trait ImageTopicRequest:
   def images: Array[MultipartFile]
@@ -72,6 +74,7 @@ class AddTopicRequest(
 
   def isPreviewMode: Boolean = preview != null
   def isDraftMode: Boolean = draft != null
+end AddTopicRequest
 
 class EditTopicRequest(
     @BeanProperty
@@ -118,3 +121,4 @@ class EditTopicRequest(
     Option(editorBonus)
       .map(_.asScala.view.mapValues(v => Option(v).map(_.toInt).getOrElse(0)).toMap)
       .getOrElse(Map.empty)
+end EditTopicRequest

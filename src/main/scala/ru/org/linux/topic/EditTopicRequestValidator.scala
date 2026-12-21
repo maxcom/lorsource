@@ -14,23 +14,23 @@
  */
 package ru.org.linux.topic
 
+import scala.jdk.CollectionConverters.MapHasAsScala
+
 import org.springframework.stereotype.Component
 import org.springframework.validation.{Errors, Validator}
+
 import ru.org.linux.edithistory.{EditHistoryObjectTypeEnum, EditHistoryService}
 import ru.org.linux.topic.AddTopicRequestValidator.{validateMsg, validateTags, validateTitle, validateUrl}
 
-import scala.jdk.CollectionConverters.MapHasAsScala
-
-object EditTopicRequestValidator {
+object EditTopicRequestValidator:
   private val MaxCommitBonus = 20
   private val MaxEditorBonus = 5
-}
 
 @Component
-class EditTopicRequestValidator(editHistoryService: EditHistoryService) extends Validator {
+class EditTopicRequestValidator(editHistoryService: EditHistoryService) extends Validator:
   override def supports(clazz: Class[?]): Boolean = classOf[EditTopicRequest] == clazz
 
-  override def validate(target: AnyRef, errors: Errors): Unit = {
+  override def validate(target: AnyRef, errors: Errors): Unit =
     val form = target.asInstanceOf[EditTopicRequest]
 
     validateTitle(form.title, errors)
@@ -38,32 +38,31 @@ class EditTopicRequestValidator(editHistoryService: EditHistoryService) extends 
     validateUrl(form.url, form.linktext, errors)
     validateTags(form.tags, errors)
 
-    if (form.bonus < 0 || form.bonus > EditTopicRequestValidator.MaxCommitBonus) {
+    if form.bonus < 0 || form.bonus > EditTopicRequestValidator.MaxCommitBonus then
       errors.rejectValue("bonus", null, "Некорректное значение bonus")
-    }
 
-    for (value <- form.editorBonusScala.values) {
-      if (value < 0 || value > EditTopicRequestValidator.MaxEditorBonus) {
+    for value <- form.editorBonusScala.values do
+      if value < 0 || value > EditTopicRequestValidator.MaxEditorBonus then
         errors.rejectValue("editorBonus", null, "Некорректное значение editorBonus")
-      }
-    }
 
     val editInfoList = editHistoryService.getEditInfo(form.topic.id, EditHistoryObjectTypeEnum.TOPIC)
 
-    if (editInfoList.nonEmpty) {
+    if editInfoList.nonEmpty then
       val editHistoryRecord = editInfoList.head
 
-      if (form.lastEdit == null || editHistoryRecord.editdate.toEpochMilli != form.lastEdit) {
+      if form.lastEdit == null || editHistoryRecord.editdate.toEpochMilli != form.lastEdit then
         errors.reject(null, "Сообщение было отредактировано независимо")
-      }
-    }
 
-    if (form.editorBonus != null) {
+    if form.editorBonus != null then
       val editors = editHistoryService.getEditorUsers(form.topic, editInfoList)
 
-      form.editorBonus.asScala.keySet.diff(editors).foreach { _ =>
-        errors.reject("editorBonus", "некорректный корректор?!")
-      }
-    }
-  }
-}
+      form
+        .editorBonus
+        .asScala
+        .keySet
+        .diff(editors)
+        .foreach { _ =>
+          errors.reject("editorBonus", "некорректный корректор?!")
+        }
+  end validate
+end EditTopicRequestValidator

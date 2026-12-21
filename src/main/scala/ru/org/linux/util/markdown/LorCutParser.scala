@@ -18,18 +18,19 @@ package ru.org.linux.util.markdown
 import java.util
 import java.util.regex.Pattern
 
+import scala.jdk.CollectionConverters.*
+
 import com.vladsch.flexmark.parser.InlineParser
 import com.vladsch.flexmark.parser.block.*
 import com.vladsch.flexmark.util.ast.{Block, BlockContent}
 import com.vladsch.flexmark.util.data.DataHolder
 import com.vladsch.flexmark.util.sequence.BasedSequence
-import scala.jdk.CollectionConverters.*
 
-object LorCutParser {
+object LorCutParser:
   private val CutStart = Pattern.compile(">>>(\\s*$)")
   private val CutEnd = Pattern.compile("<<<(\\s*$)")
 
-  class Factory extends CustomBlockParserFactory {
+  class Factory extends CustomBlockParserFactory:
     override def getAfterDependents: util.Set[Class[?]] = null
 
     override def getBeforeDependents: util.Set[Class[?]] = null
@@ -37,33 +38,29 @@ object LorCutParser {
     override def affectsGlobalScope = false
 
     override def apply(options: DataHolder): BlockFactory = new LorCutParser.BlockFactory(options)
-  }
 
-  class BlockFactory(options: DataHolder) extends AbstractBlockParserFactory(options) {
-    private def haveBlockQuoteParser(state: ParserState): Boolean = {
+  class BlockFactory(options: DataHolder) extends AbstractBlockParserFactory(options):
+    private def haveBlockQuoteParser(state: ParserState): Boolean =
       val parsers = state.getActiveBlockParsers
 
       parsers.asScala.reverseIterator.exists(_.isInstanceOf[LorCutParser])
-    }
 
-    override def tryStart(state: ParserState, matchedBlockParser: MatchedBlockParser): BlockStart = {
-      if (!haveBlockQuoteParser(state)) {
+    override def tryStart(state: ParserState, matchedBlockParser: MatchedBlockParser): BlockStart =
+      if !haveBlockQuoteParser(state) then
         val line = state.getLineWithEOL
         val matcher = CutStart.matcher(line)
-        if (matcher.matches) {
-          BlockStart.of(new LorCutParser(line.subSequence(0, 3), line.subSequence(matcher.start(1), matcher.end(1)))).atIndex(state.getLineEndIndex)
-        } else {
+        if matcher.matches then
+          BlockStart
+            .of(new LorCutParser(line.subSequence(0, 3), line.subSequence(matcher.start(1), matcher.end(1))))
+            .atIndex(state.getLineEndIndex)
+        else
           BlockStart.none
-        }
-      } else {
+      else
         BlockStart.none
-      }
-    }
-  }
+end LorCutParser
 
-}
-
-class LorCutParser private[markdown](val openMarker: BasedSequence, val openTrailing: BasedSequence) extends AbstractBlockParser {
+class LorCutParser private[markdown] (val openMarker: BasedSequence, val openTrailing: BasedSequence)
+    extends AbstractBlockParser:
   final private val block = new CutNode
 
   block.setOpeningMarker(openMarker)
@@ -74,43 +71,41 @@ class LorCutParser private[markdown](val openMarker: BasedSequence, val openTrai
 
   override def getBlock: Block = block
 
-  override def tryContinue(state: ParserState): BlockContinue = {
-    if (hadClose) return BlockContinue.none
+  override def tryContinue(state: ParserState): BlockContinue =
+    if hadClose then
+      return BlockContinue.none
     val index = state.getIndex
     val line = state.getLineWithEOL
     val matcher = LorCutParser.CutEnd.matcher(line.subSequence(index))
-    if (!matcher.matches) BlockContinue.atIndex(index)
-    else {
+    if !matcher.matches then
+      BlockContinue.atIndex(index)
+    else
       val lastChild = block.getLastChild
-      lastChild match {
+      lastChild match
         case cutNode: CutNode =>
           val parser = state.getActiveBlockParser(cutNode)
 
-          parser match {
+          parser match
             case cutParser: LorCutParser if !cutParser.hadClose =>
               return BlockContinue.atIndex(index)
             case _ =>
-          }
         case _ =>
-      }
       hadClose = true
       block.setClosingMarker(state.getLine.subSequence(index, index + 3))
       block.setClosingTrailing(state.getLineWithEOL.subSequence(matcher.start(1), matcher.end(1)))
       BlockContinue.atIndex(state.getLineEndIndex)
-    }
-  }
+  end tryContinue
 
   override def addLine(state: ParserState, line: BasedSequence): Unit = content.add(line, state.getIndent)
 
-  override def closeBlock(state: ParserState): Unit = {
+  override def closeBlock(state: ParserState): Unit =
     block.setContent(content)
     block.setCharsFromContent()
     content = null
-  }
 
   override def isContainer = true
 
   override def canContain(state: ParserState, blockParser: BlockParser, block: Block) = true
 
   override def parseInlines(inlineParser: InlineParser): Unit = {}
-}
+end LorCutParser

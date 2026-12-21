@@ -17,12 +17,9 @@ package ru.org.linux.user
 import org.springframework.stereotype.Service
 
 @Service
-class PreparedRemarkService(private val userService: UserService) {
-  def prepareRemarks(list: Seq[Remark]): Seq[PreparedRemark] = {
-    list.map(remark => {
+class PreparedRemarkService(private val userService: UserService):
+  def prepareRemarks(list: Seq[Remark]): Seq[PreparedRemark] =
+    list.map(remark =>
       val refUser = userService.getUserCached(remark.refUserId)
 
-      PreparedRemark(remark, refUser)
-    })
-  }
-}
+      PreparedRemark(remark, refUser))

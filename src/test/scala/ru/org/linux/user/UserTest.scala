@@ -16,6 +16,7 @@
 package ru.org.linux.user
 
 import munit.FunSuite
+
 import ru.org.linux.test.Users
 
 /** Unit Tests для User */
@@ -218,3 +219,4 @@ class UserTest extends FunSuite:
     assertEquals(resultSet.getString("name"), user.getName)
     assert(user.isFrozen)
     assertEquals(resultSet.getTimestamp("frozen_until"), user.frozenUntil)
+end UserTest

@@ -15,6 +15,9 @@
 
 package ru.org.linux.realtime
 
+import scala.concurrent.Await
+import scala.concurrent.duration.*
+
 import munit.FunSuite
 import org.apache.pekko.actor.typed.{ActorSystem, Scheduler}
 import org.apache.pekko.actor.typed.scaladsl.AskPattern.Askable
@@ -22,17 +25,16 @@ import org.apache.pekko.util.Timeout
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{mock, never, timeout, times, verify, when}
 import org.springframework.web.socket.{TextMessage, WebSocketSession}
-import ru.org.linux.user.IgnoreListDao
 
-import scala.concurrent.Await
-import scala.concurrent.duration.*
+import ru.org.linux.user.IgnoreListDao
 
 /** Юнит-тесты realtime-хаба: закрытие сессий пользователя и доставка пропущенных комментариев. */
 class RealtimeEventHubTest extends FunSuite:
   private given Timeout: Timeout = 10.seconds
 
-  private def startHub(name: String, ignoreListDao: IgnoreListDao = mock(classOf[IgnoreListDao])):
-    ActorSystem[RealtimeEventHub.Protocol] =
+  private def startHub(
+      name: String,
+      ignoreListDao: IgnoreListDao = mock(classOf[IgnoreListDao])): ActorSystem[RealtimeEventHub.Protocol] =
     ActorSystem(RealtimeEventHub.behavior(ignoreListDao), name)
 
   private def stopHub(hub: ActorSystem[RealtimeEventHub.Protocol]): Unit =
@@ -176,3 +178,4 @@ class RealtimeEventHubTest extends FunSuite:
       verify(session, times(2)).sendMessage(any[TextMessage]())
     finally
       stopHub(hub)
+end RealtimeEventHubTest

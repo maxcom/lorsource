@@ -17,9 +17,10 @@ package ru.org.linux.spring
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.topic.TopicDao
-import scalikejdbc.*
 
 @Component
 class StatUpdater(topicDao: TopicDao, springDB: SpringDB) extends StrictLogging:

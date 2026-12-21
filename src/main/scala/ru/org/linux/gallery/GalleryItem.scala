@@ -15,9 +15,9 @@
 
 package ru.org.linux.gallery
 
-import scala.beans.BeanProperty
-
 import java.util.Date
+
+import scala.beans.BeanProperty
 
 case class GalleryItem(
     @BeanProperty

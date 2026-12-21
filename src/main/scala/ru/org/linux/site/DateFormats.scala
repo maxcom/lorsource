@@ -32,7 +32,8 @@ object DateFormats:
 
   private val Iso8601: DateTimeFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
   private val Rfc822: DateTimeFormatter = DateTimeFormatter.RFC_1123_DATE_TIME
-  private val DateLong: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(RussianLocale)
+  private val DateLong: DateTimeFormatter =
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(RussianLocale)
 
   def formatDefault(tz: ZoneId, date: Date) = Default.withZone(tz).format(date.toInstant)
   def formatIso8601(date: Date): String = Iso8601.withZone(Moscow).format(date.toInstant)
@@ -42,8 +43,7 @@ object DateFormats:
   private[site] def formatTime(tz: ZoneId, date: Date) = Time.withZone(tz).format(date.toInstant)
   private[site] def formatShort(tz: ZoneId, date: Date) = Short.withZone(tz).format(date.toInstant)
 
-  def formatFuzzyDate(tz: ZoneId, date: Date): String =
-    formatFuzzyDateImpl(tz, date, Instant.now)
+  def formatFuzzyDate(tz: ZoneId, date: Date): String = formatFuzzyDateImpl(tz, date, Instant.now)
 
   private[site] def formatFuzzyDateImpl(tz: ZoneId, date: Date, now: Instant): String =
     val elapsed = Duration.between(date.toInstant, now)
@@ -55,8 +55,7 @@ object DateFormats:
     else
       Year.withZone(tz).format(date.toInstant)
 
-  def formatInterval(date: Date, timezone: ZoneId): String =
-    formatIntervalImpl(date, timezone, Instant.now)
+  def formatInterval(date: Date, timezone: ZoneId): String = formatIntervalImpl(date, timezone, Instant.now)
 
   private[site] def formatIntervalImpl(date: Date, timezone: ZoneId, now: Instant): String =
     val diff = now.toEpochMilli - date.getTime
@@ -82,6 +81,7 @@ object DateFormats:
       "вчера " + formatTime(timezone, date)
     else
       formatShort(timezone, date)
+  end formatIntervalImpl
 
   def formatCompactInterval(date: Date, timezone: ZoneId): String =
     formatCompactIntervalImpl(date, timezone, Instant.now)
@@ -103,3 +103,4 @@ object DateFormats:
       "вчера"
     else
       formatDateOnly(timezone, date)
+end DateFormats

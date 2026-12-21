@@ -15,9 +15,10 @@
 package ru.org.linux.topic
 
 import munit.FunSuite
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode}
+
+import ru.org.linux.test.WebHelper
 
 class TopicListControllerWebTest extends FunSuite with WebHelper:
   test("TopicListController loads archive with 200 code"):
@@ -51,3 +52,4 @@ class TopicListControllerWebTest extends FunSuite with WebHelper:
       .send(backend)
     assertEquals(response.code, StatusCode.InternalServerError, "status code")
     assert(clue(response.header(HeaderNames.Location)).isEmpty, "no redirect header must be sent")
+end TopicListControllerWebTest

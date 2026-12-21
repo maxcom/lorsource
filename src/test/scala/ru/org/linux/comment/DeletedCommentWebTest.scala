@@ -17,15 +17,16 @@ package ru.org.linux.comment
 import munit.{FunSuite, Location}
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+import scalikejdbc.*
+import sttp.client4.*
+import sttp.model.{StatusCode, Uri}
+
 import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import ru.org.linux.topic.TopicPermissionService.POSTSCORE_MODERATORS_ONLY
 import ru.org.linux.user.SimpleIntegrationTestConfiguration
-import scalikejdbc.*
-import sttp.client4.*
-import sttp.model.{StatusCode, Uri}
 
 /** Просмотр удаленных комментариев: запрещающий ответ (403) называет причину запрета
   * ([[ru.org.linux.rights.ViewDeletedCommentChecker]]).
@@ -33,8 +34,8 @@ import sttp.model.{StatusCode, Uri}
   * Топику выставляется postscore «только для модераторов», поэтому запрет не зависит от score тестовых пользователей.
   * Автор в течение 14 дней после удаления видит свой комментарий независимо от топика.
   *
-  * Автору комментария, удалённого модератором, показывается предупреждение о правилах
-  * (tags/moderation-note.tag), модератору — нет.
+  * Автору комментария, удалённого модератором, показывается предупреждение о правилах (tags/moderation-note.tag),
+  * модератору — нет.
   */
 object DeletedCommentWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -91,6 +92,7 @@ class DeletedCommentWebTest extends FunSuite with WebHelper with SpringTestSuppo
       // сутки занимает дневной лимит автора
       try deleteTopic(moderatorAuth, topicId)
       finally springDB.localTx(markDeletedByAuthor(topicId))
+  end withDeletedComment
 
   test("view-deleted: moderator and author see the comment, others get the reason"):
     withDeletedComment: (_, commentId, auth, moderatorAuth) =>
@@ -131,3 +133,4 @@ class DeletedCommentWebTest extends FunSuite with WebHelper with SpringTestSuppo
       assert(
         response.body.merge.contains("вы не можете смотреть удаленные комментарии: только для модераторов"),
         s"unexpected body: ${response.body.merge}")
+end DeletedCommentWebTest

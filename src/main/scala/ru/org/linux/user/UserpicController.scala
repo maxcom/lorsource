@@ -14,101 +14,104 @@
  */
 package ru.org.linux.user
 
+import java.io.{File, IOException}
+import java.nio.file.Files
+import java.util.Random
+
 import com.typesafe.scalalogging.StrictLogging
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.stereotype.Controller
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestMethod
-import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.{RequestMapping, RequestMethod, RequestParam}
 import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
-import org.springframework.web.util.UriComponentsBuilder
-import org.springframework.web.util.UriTemplate
+import org.springframework.web.util.{UriComponentsBuilder, UriTemplate}
+
 import ru.org.linux.auth.AuthUtil.AuthorizedOnly
 import ru.org.linux.rights.EditProfileChecker
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.util.BadImageException
 import ru.org.linux.util.image.ImageUtil
 
-import java.io.File
-import java.io.IOException
-import java.nio.file.Files
-import java.util.Random
-
 private object UserpicController:
   private val ProfileUriTemplate = new UriTemplate("/people/{nick}/profile")
 
 @Controller
-class UserpicController(siteConfig: SiteConfig, userService: UserService,
-                        editProfileChecker: EditProfileChecker) extends StrictLogging {
+class UserpicController(siteConfig: SiteConfig, userService: UserService, editProfileChecker: EditProfileChecker)
+    extends StrictLogging:
   @RequestMapping(value = Array("/addphoto.jsp"), method = Array(RequestMethod.GET))
-  def showForm: ModelAndView = AuthorizedOnly { implicit currentUser =>
-    editProfileChecker.checkLoadUserpic.checkOrThrow()
-    
-    new ModelAndView("addphoto")
-  }
+  def showForm: ModelAndView =
+    AuthorizedOnly { implicit currentUser =>
+      editProfileChecker.checkLoadUserpic.checkOrThrow()
+
+      new ModelAndView("addphoto")
+    }
 
   @RequestMapping(value = Array("/addphoto.jsp"), method = Array(RequestMethod.POST))
-  def addPhoto(@RequestParam("file") file: MultipartFile,
-               response: HttpServletResponse): ModelAndView = AuthorizedOnly { implicit currentUser =>
-    editProfileChecker.checkLoadUserpic.checkOrThrow()
+  def addPhoto(
+      @RequestParam("file")
+      file: MultipartFile,
+      response: HttpServletResponse): ModelAndView =
+    AuthorizedOnly { implicit currentUser =>
+      editProfileChecker.checkLoadUserpic.checkOrThrow()
 
-    if (file == null || file.isEmpty) {
-      new ModelAndView("addphoto", "error", "изображение не задано")
-    } else {
-      val uploadedFile = Files.createTempFile("userpic-", "")
-      val normalizedFile = Files.createTempFile("userpic-normalized-", "")
+      if file == null || file.isEmpty then
+        new ModelAndView("addphoto", "error", "изображение не задано")
+      else
+        val uploadedFile = Files.createTempFile("userpic-", "")
+        val normalizedFile = Files.createTempFile("userpic-normalized-", "")
 
-      try {
-        file.transferTo(uploadedFile)
+        try
+          file.transferTo(uploadedFile)
 
-        userService.checkUserPic(uploadedFile.toFile)
+          userService.checkUserPic(uploadedFile.toFile)
 
-        val normalized = ImageUtil.normalizeImage(uploadedFile.toFile, normalizedFile.toFile, UserService.MaxImageSize)
-        val extension = normalized.getExtension
+          val normalized = ImageUtil.normalizeImage(
+            uploadedFile.toFile,
+            normalizedFile.toFile,
+            UserService.MaxImageSize)
+          val extension = normalized.getExtension
 
-        val random = new Random
+          val random = new Random
 
-        var photoname: String = null
-        var photofile: File = null
+          var photoname: String = null
+          var photofile: File = null
 
-        var done: Boolean = false
+          var done: Boolean = false
 
-        while (!done) {
-          photoname = s"${currentUser.user.id}:${random.nextInt}.$extension"
-          photofile = new File(siteConfig.getUploadPath + "/photos", photoname)
-          done = !photofile.exists()
-        }
+          while !done do
+            photoname = s"${currentUser.user.id}:${random.nextInt}.$extension"
+            photofile = new File(siteConfig.getUploadPath + "/photos", photoname)
+            done = !photofile.exists()
 
-        Files.move(normalizedFile, photofile.toPath)
-        photofile.setReadable(true, false)
+          Files.move(normalizedFile, photofile.toPath)
+          photofile.setReadable(true, false)
 
-        userService.setPhoto(currentUser.user, photoname)
+          userService.setPhoto(currentUser.user, photoname)
 
-        logger.info("Установлена фотография пользователем {}", currentUser.user.nick)
+          logger.info("Установлена фотография пользователем {}", currentUser.user.nick)
 
-        val profileUri =
-          UriComponentsBuilder
-            .fromUri(UserpicController.ProfileUriTemplate.expand(currentUser.user.nick))
-            .queryParam("nocache", Integer.toString(random.nextInt))
-            .build
-            .encode
-            .toString
+          val profileUri =
+            UriComponentsBuilder
+              .fromUri(UserpicController.ProfileUriTemplate.expand(currentUser.user.nick))
+              .queryParam("nocache", Integer.toString(random.nextInt))
+              .build
+              .encode
+              .toString
 
-        new ModelAndView(new RedirectView(profileUri))
-      } catch {
-        case ex@(_: BadImageException | _: UserErrorException) =>
-          response.setStatus(HttpServletResponse.SC_BAD_REQUEST)
-          new ModelAndView("addphoto", "error", ex.getMessage)
-        case ex: IOException =>
-          logger.warn("Ошибка загрузки фотографии", ex)
-          response.setStatus(HttpServletResponse.SC_BAD_REQUEST)
-          new ModelAndView("addphoto", "error", "Сбой загрузки изображения")
-      } finally {
-        Files.deleteIfExists(uploadedFile)
-        Files.deleteIfExists(normalizedFile)
-      }
+          new ModelAndView(new RedirectView(profileUri))
+        catch
+          case ex @ (_: BadImageException | _: UserErrorException) =>
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST)
+            new ModelAndView("addphoto", "error", ex.getMessage)
+          case ex: IOException =>
+            logger.warn("Ошибка загрузки фотографии", ex)
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST)
+            new ModelAndView("addphoto", "error", "Сбой загрузки изображения")
+        finally
+          Files.deleteIfExists(uploadedFile)
+          Files.deleteIfExists(normalizedFile)
+        end try
+      end if
     }
-  }
-}
+end UserpicController

@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2023 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -14,24 +14,23 @@
  */
 package ru.org.linux.gallery
 
-import ru.org.linux.util.BadImageException
-import ru.org.linux.util.image.ImageUtil
-import java.io.File
-import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
+import java.io.{File, IOException}
+import java.nio.file.{Files, StandardCopyOption}
 
 import org.apache.commons.io.FilenameUtils
 
-class UploadedImagePreview(val mainFile: File) {
+import ru.org.linux.util.BadImageException
+import ru.org.linux.util.image.ImageUtil
+
+class UploadedImagePreview(val mainFile: File):
   private val path = mainFile.getParent
   private val name = FilenameUtils.removeExtension(mainFile.getName)
   val extension: String = FilenameUtils.getExtension(mainFile.getName)
 
   private val allSizes = Image.Sizes.map(size => size -> new File(path, name + s"-${size}px.jpg"))
-  
+
   @throws[IOException]
-  def moveTo(dir: File, name: String): Unit = {
+  def moveTo(dir: File, name: String): Unit =
     val target = Files.createDirectory(new File(dir, name).toPath).toFile
 
     Files.move(mainFile.toPath, new File(target, "original." + extension).toPath)
@@ -39,48 +38,43 @@ class UploadedImagePreview(val mainFile: File) {
     allSizes foreach { case (size, file) =>
       Files.move(file.toPath, new File(target, size.toString + "px.jpg").toPath)
     }
-  }
 
   @throws[IOException]
   @throws[BadImageException]
-  private[gallery] def doResize(uploadedFile: File): Unit = {
+  private[gallery] def doResize(uploadedFile: File): Unit =
     Files.move(uploadedFile.toPath, mainFile.toPath, StandardCopyOption.REPLACE_EXISTING)
 
     var error: Boolean = true
 
-    try {
+    try
       allSizes foreach { case (size, file) =>
         ImageUtil.resizeImage(mainFile.getAbsolutePath, file.getAbsolutePath, size)
       }
 
       error = false
-    } finally {
-      if (error) {
-        allSizes foreach { case (_, file) => Files.deleteIfExists(file.toPath) }
+    finally
+      if error then
+        allSizes foreach { case (_, file) =>
+          Files.deleteIfExists(file.toPath)
+        }
         Files.deleteIfExists(mainFile.toPath)
-      }
-    }
-  }
 
   def toImage: Image = Image(0, 0, s"gallery/preview/${mainFile.getName}", deleted = false)
-}
+end UploadedImagePreview
 
-object UploadedImagePreview {
-  private val CorrectFilename="""[\w-]+\.[a-z]+""".r
+object UploadedImagePreview:
+  private val CorrectFilename = """[\w-]+\.[a-z]+""".r
 
-  def create(prefix: String, extension: String, previewPath: File, uploadedData: File): UploadedImagePreview = {
+  def create(prefix: String, extension: String, previewPath: File, uploadedData: File): UploadedImagePreview =
     val mainFile = File.createTempFile(prefix, "." + extension, previewPath)
 
     val r = new UploadedImagePreview(mainFile)
     r.doResize(uploadedData)
     r
-  }
 
-  def reuse(previewPath: File, filename: String): UploadedImagePreview = {
+  def reuse(previewPath: File, filename: String): UploadedImagePreview =
     assert(CorrectFilename.matches(filename))
 
     val mainFile = new File(previewPath, filename)
 
     new UploadedImagePreview(mainFile)
-  }
-}

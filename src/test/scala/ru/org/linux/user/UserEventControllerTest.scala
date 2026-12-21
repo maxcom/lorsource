@@ -14,9 +14,9 @@
  */
 package ru.org.linux.user
 
-import munit.FunSuite
-
 import java.sql.Timestamp
+
+import munit.FunSuite
 
 class UserEventControllerTest extends FunSuite:
   private def event(id: Int, eventType: UserEventFilterEnum, unread: Boolean, topicId: Int, commentId: Int): UserEvent =
@@ -55,3 +55,4 @@ class UserEventControllerTest extends FunSuite:
     val lastEvent = event(id = 12, UserEventFilterEnum.TAG, unread = true, topicId = 100, commentId = 0)
 
     assert(!UserEventController.isValidClickRange(firstEvent, lastEvent))
+end UserEventControllerTest

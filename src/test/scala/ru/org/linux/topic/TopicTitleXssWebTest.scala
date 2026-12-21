@@ -15,10 +15,11 @@
 package ru.org.linux.topic
 
 import munit.FunSuite
-import ru.org.linux.group.Group
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
+
+import ru.org.linux.group.Group
+import ru.org.linux.test.WebHelper
 
 /** Заголовок хранится в БД в исходном виде, экранирование выполняется при отображении. */
 object TopicTitleXssWebTest:
@@ -71,3 +72,4 @@ class TopicTitleXssWebTest extends FunSuite with WebHelper:
       assertTitleEscaped(response.body.merge)
     finally
       deleteTopic(auth, topicId)
+end TopicTitleXssWebTest

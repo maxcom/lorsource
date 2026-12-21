@@ -15,28 +15,30 @@
 package ru.org.linux.topic
 
 import org.springframework.stereotype.Controller
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestMethod
-import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.{RequestMapping, RequestMethod, RequestParam}
 import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.auth.AuthUtil.AuthorizedOnly
 import ru.org.linux.group.GroupService
 import ru.org.linux.rights.ResolveChecker
 import ru.org.linux.scalikejdbc.SpringDB
 
 @Controller
-class ResolveController(messageDao: TopicDao, groupService: GroupService, springDB: SpringDB) {
+class ResolveController(messageDao: TopicDao, groupService: GroupService, springDB: SpringDB):
   @RequestMapping(value = Array("/resolve.jsp"), method = Array(RequestMethod.POST))
-  def resolve(@RequestParam("msgid") msgid: Int,
-              @RequestParam("resolve") resolved: String): RedirectView = AuthorizedOnly { currentUser =>
-    val message = messageDao.getById(msgid)
-    val group = groupService.getGroup(message.groupId)
+  def resolve(
+      @RequestParam("msgid")
+      msgid: Int,
+      @RequestParam("resolve")
+      resolved: String): RedirectView =
+    AuthorizedOnly { currentUser =>
+      val message = messageDao.getById(msgid)
+      val group = groupService.getGroup(message.groupId)
 
-    ResolveChecker.check(group, message)(using currentUser).checkOrThrow()
+      ResolveChecker.check(group, message)(using currentUser).checkOrThrow()
 
-    springDB.localTx:
-      messageDao.resolveMessage(message.id, "yes" == resolved)
+      springDB.localTx:
+        messageDao.resolveMessage(message.id, "yes" == resolved)
 
-    new RedirectView(TopicLinkBuilder.baseLink(message).forceLastmod.build)
-  }
-}
+      new RedirectView(TopicLinkBuilder.baseLink(message).forceLastmod.build)
+    }

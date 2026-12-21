@@ -20,20 +20,20 @@ import org.opensearch.client.opensearch.{OpenSearchAsyncClient, OpenSearchClient
 import org.opensearch.client.transport.OpenSearchTransport
 import org.opensearch.client.transport.httpclient5.ApacheHttpClient5TransportBuilder
 import org.springframework.context.annotation.{Bean, Configuration}
+
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.util.LorURI
 
 @Configuration
-class OpenSearchConfiguration(config: SiteConfig) {
+class OpenSearchConfiguration(config: SiteConfig):
   @Bean(destroyMethod = "close")
-  def openSearchClientTransport: OpenSearchTransport = {
+  def openSearchClientTransport: OpenSearchTransport =
     val url = LorURI.parse(config.getElasticsearch)
     val transport = ApacheHttpClient5TransportBuilder
       .builder(new HttpHost(url.getScheme, url.getHost, url.getPort))
       .build()
 
     transport
-  }
 
   @Bean
   def openSearchClient(transport: OpenSearchTransport): OpenSearchClient = new OpenSearchClient(transport)
@@ -41,4 +41,3 @@ class OpenSearchConfiguration(config: SiteConfig) {
   @Bean
   def asyncOpenSearchClient(transport: OpenSearchTransport): OpenSearchAsyncClient =
     new OpenSearchAsyncClient(transport)
-}

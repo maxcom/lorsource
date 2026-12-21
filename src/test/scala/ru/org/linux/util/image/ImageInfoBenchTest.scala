@@ -20,8 +20,7 @@ class ImageInfoBenchTest extends FunSuite:
   private def imageInfoTestPass1(): ImageInfo =
     new ImageInfo("src/test/resources/images/i_want_to_be_a_hero__apng_animated__by_tamalesyatole-d5ht8eu.png")
 
-  private def imageInfoTestPass2(): ImageInfo =
-    new ImageInfo("src/main/webapp/img/pcard.jpg")
+  private def imageInfoTestPass2(): ImageInfo = new ImageInfo("src/main/webapp/img/pcard.jpg")
 
   override def beforeAll(): Unit =
     val ii1 = imageInfoTestPass1()
@@ -42,3 +41,4 @@ class ImageInfoBenchTest extends FunSuite:
       val info = imageInfoTestPass2()
       assertEquals(info.getHeight, 870)
       assertEquals(info.getWidth, 1241)
+end ImageInfoBenchTest

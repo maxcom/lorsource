@@ -82,3 +82,4 @@ class PasswordEncoderImplTest extends FunSuite:
     assert(PasswordEncoderImpl.isBcrypt("$2y$10$abcdefghijklmnopqrstuvwxABCDEFGHIJKLMN"))
     assert(!PasswordEncoderImpl.isBcrypt("$2x$10$abcdefghijklmnopqrstuvwxABCDEFGHIJKLMN"))
     assert(!PasswordEncoderImpl.isBcrypt("not-a-bcrypt-hash"))
+end PasswordEncoderImplTest

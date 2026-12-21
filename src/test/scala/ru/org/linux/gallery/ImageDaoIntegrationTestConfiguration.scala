@@ -16,6 +16,7 @@
 package ru.org.linux.gallery
 
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.{SectionDao, SectionDaoImpl, SectionService}
 import ru.org.linux.user.UserDao
@@ -24,8 +25,7 @@ import ru.org.linux.user.UserDao
 class ImageDaoIntegrationTestConfiguration:
 
   @Bean
-  def imageDao(sectionService: SectionService, springDB: SpringDB): ImageDao =
-    new ImageDao(sectionService, springDB)
+  def imageDao(sectionService: SectionService, springDB: SpringDB): ImageDao = new ImageDao(sectionService, springDB)
 
   @Bean
   def sectionService(sectionDao: SectionDao): SectionService = new SectionService(sectionDao)

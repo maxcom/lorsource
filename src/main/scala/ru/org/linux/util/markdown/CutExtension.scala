@@ -17,58 +17,52 @@ package ru.org.linux.util.markdown
 
 import java.util
 
+import scala.jdk.CollectionConverters.*
+
 import com.vladsch.flexmark.html.HtmlRenderer
 import com.vladsch.flexmark.html.renderer.{NodeRenderer, NodeRenderingHandler}
 import com.vladsch.flexmark.parser.Parser
 import com.vladsch.flexmark.util.ast.Node
 import com.vladsch.flexmark.util.data.{DataHolder, DataKey, MutableDataHolder}
 
-import scala.jdk.CollectionConverters._
-
-object CutExtension {
+object CutExtension:
   val CutCollapsed = new DataKey[Boolean]("CutCollapsed", false)
   val CutLink = new DataKey[String]("CutLink", "")
-}
 
-class CutExtension extends Parser.ParserExtension with HtmlRenderer.HtmlRendererExtension {
+class CutExtension extends Parser.ParserExtension with HtmlRenderer.HtmlRendererExtension:
   override def parserOptions(mutableDataHolder: MutableDataHolder): Unit = {}
 
-  override def extend(builder: Parser.Builder): Unit = {
-    builder.customBlockParserFactory(new LorCutParser.Factory)
-  }
+  override def extend(builder: Parser.Builder): Unit = builder.customBlockParserFactory(new LorCutParser.Factory)
 
   override def rendererOptions(mutableDataHolder: MutableDataHolder): Unit = {}
 
-  override def extend(builder: HtmlRenderer.Builder, renderType: String): Unit = {
+  override def extend(builder: HtmlRenderer.Builder, renderType: String): Unit =
     builder.nodeRendererFactory(options => new CutRenderer(options))
-  }
-}
 
-class CutRenderer(options: DataHolder) extends NodeRenderer {
-  override def getNodeRenderingHandlers: util.Set[NodeRenderingHandler[? <: Node]] = Set(
-    new NodeRenderingHandler[CutNode](classOf[CutNode], (node, ctx, html) => {
-      val id = ctx.getNodeId(node)
+class CutRenderer(options: DataHolder) extends NodeRenderer:
+  override def getNodeRenderingHandlers: util.Set[NodeRenderingHandler[? <: Node]] =
+    Set(
+      new NodeRenderingHandler[CutNode](
+        classOf[CutNode],
+        (node, ctx, html) =>
+          val id = ctx.getNodeId(node)
 
-      if (CutExtension.CutCollapsed.get(options)) {
-        html.tag("p")
+          if CutExtension.CutCollapsed.get(options) then
+            html.tag("p")
 
-        html.text("( ")
+            html.text("( ")
 
-        html
-          .withAttr()
-          .attr("href", CutExtension.CutLink.get(options) + "#" + id)
-          .tag("a")
-          .text("читать дальше...")
-          .closeTag("a")
+            html
+              .withAttr()
+              .attr("href", CutExtension.CutLink.get(options) + "#" + id)
+              .tag("a")
+              .text("читать дальше...")
+              .closeTag("a")
 
-        html.text(" )")
+            html.text(" )")
 
-        html.closeTag("p")
-      } else {
-        html.withAttr.attr("id", id).tagLineIndent("div", () => {
-          ctx.renderChildren(node)
-        })
-      }
-
-  })).asJava.asInstanceOf[java.util.Set[NodeRenderingHandler[?]]]
-}
+            html.closeTag("p")
+          else
+            html.withAttr.attr("id", id).tagLineIndent("div", () => ctx.renderChildren(node))
+      )).asJava.asInstanceOf[java.util.Set[NodeRenderingHandler[?]]]
+end CutRenderer

@@ -15,55 +15,45 @@
 package ru.org.linux.user
 
 import com.google.common.base.Strings
+import jakarta.mail.internet.{AddressException, InternetAddress}
 import org.springframework.validation.Errors
+
+import ru.org.linux.user.RegisterRequestValidator.{MaxNameLength, MaxTownLength, MinPasswordLength}
 import ru.org.linux.util.URLUtil
-import jakarta.mail.internet.AddressException
-import jakarta.mail.internet.InternetAddress
-import ru.org.linux.user.RegisterRequestValidator.{MinPasswordLength, MaxTownLength, MaxNameLength}
 
 class EditProfileRequestValidator(emailDomainsBlockDao: EmailDomainsBlockDao)
-  extends RegisterRequestValidator(emailDomainsBlockDao) {
+    extends RegisterRequestValidator(emailDomainsBlockDao):
 
   override def supports(clazz: Class[?]): Boolean = classOf[EditProfileRequest] == clazz
 
-  override def validate(target: AnyRef, errors: Errors): Unit = {
+  override def validate(target: AnyRef, errors: Errors): Unit =
     val form = target.asInstanceOf[EditProfileRequest]
 
-    if (!Strings.isNullOrEmpty(form.getTown)) {
+    if !Strings.isNullOrEmpty(form.getTown) then
       // город хранится в БД в исходном (raw) виде — ограничение по длине считается по raw-строке
-      if (form.getTown.length > MaxTownLength) {
+      if form.getTown.length > MaxTownLength then
         errors.rejectValue("town", null, s"Слишком длинное название города (максимум ${MaxTownLength} символов)")
-      }
-    }
 
-    if (!Strings.isNullOrEmpty(form.getName) && form.getName.length > MaxNameLength) {
+    if !Strings.isNullOrEmpty(form.getName) && form.getName.length > MaxNameLength then
       errors.rejectValue("name", null, s"Слишком длинное имя (максимум ${MaxNameLength} символов)")
-    }
 
-    if (!Strings.isNullOrEmpty(form.getUrl) && !URLUtil.isUrl(form.getUrl)) {
+    if !Strings.isNullOrEmpty(form.getUrl) && !URLUtil.isUrl(form.getUrl) then
       errors.rejectValue("url", null, "Некорректный URL")
-    }
 
-    if (form.getPassword2 != null &&
-      form.getPassword != null &&
-      !form.getPassword.equals(form.getPassword2)) {
+    if form.getPassword2 != null && form.getPassword != null && !form.getPassword.equals(form.getPassword2) then
       errors.reject(null, "введенные пароли не совпадают")
-    }
 
-    if (!Strings.isNullOrEmpty(form.getPassword) && form.getPassword.length < MinPasswordLength) {
+    if !Strings.isNullOrEmpty(form.getPassword) && form.getPassword.length < MinPasswordLength then
       errors.reject(null, s"слишком короткий пароль, минимальная длина: $MinPasswordLength")
-    }
 
-    if (Strings.isNullOrEmpty(form.getEmail)) {
+    if Strings.isNullOrEmpty(form.getEmail) then
       errors.rejectValue("email", null, "Не указан e-mail")
-    } else {
-      try {
+    else
+      try
         val mail = new InternetAddress(form.getEmail, true)
         checkEmail(mail, errors)
-      } catch {
+      catch
         case e: AddressException =>
           errors.rejectValue("email", null, "Некорректный e-mail: " + e.getMessage)
-      }
-    }
-  }
-}
+  end validate
+end EditProfileRequestValidator

@@ -15,17 +15,30 @@
 
 package ru.org.linux.tag
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
+
+import scala.collection.immutable.SortedMap
+import scala.concurrent.{Future, TimeoutException}
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.duration.{Deadline, DurationInt}
+import scala.jdk.CollectionConverters.*
+import scala.jdk.FutureConverters.*
+import scala.util.Success
+
 import com.github.benmanes.caffeine.cache.{Cache, Caffeine}
 import com.typesafe.scalalogging.StrictLogging
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.pattern.{CircuitBreaker, CircuitBreakerOpenException}
 import org.opensearch.client.json.JsonData
-import org.opensearch.client.opensearch.OpenSearchAsyncClient
 import org.opensearch.client.opensearch._types.FieldValue
 import org.opensearch.client.opensearch._types.aggregations.TermsExclude
 import org.opensearch.client.opensearch._types.query_dsl.{BoolQuery, Query, RangeQuery, TermQuery}
+import org.opensearch.client.opensearch.OpenSearchAsyncClient
 import org.opensearch.client.opensearch.core.{CountRequest, SearchRequest}
 import org.springframework.stereotype.Service
+
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.scalikejdbc.Transaction
 import ru.org.linux.search.OpenSearchIndexService.{COLUMN_TOPIC_AWAITS_COMMIT, MessageIndex}
@@ -33,17 +46,6 @@ import ru.org.linux.section.{Section, SectionController, SectionService}
 import ru.org.linux.topic.TagTopicListController
 import ru.org.linux.topic.TopicListController.ForumFilter
 import ru.org.linux.util.RichFuture.withTimeout
-
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.concurrent.TimeUnit
-import scala.collection.immutable.SortedMap
-import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.duration.{Deadline, DurationInt}
-import scala.concurrent.{Future, TimeoutException}
-import scala.jdk.CollectionConverters.*
-import scala.jdk.FutureConverters.*
-import scala.util.Success
 
 @Service
 class TagService(
@@ -94,9 +96,9 @@ class TagService(
   }
 
   /** Общий каркас запроса к OpenSearch с кешированием: при попадании в свежий кеш ответ отдаётся мгновенно; при промахе
-    * запрос выполняется через circuit breaker с дедлайном, успешный ответ фиксируется в свежем и stale кешах. При
-    * сбое, таймауте или открытом breaker отдаётся stale значение, а если его нет — исключение пробрасывается
-    * вызывающему для его фолбэка.
+    * запрос выполняется через circuit breaker с дедлайном, успешный ответ фиксируется в свежем и stale кешах. При сбое,
+    * таймауте или открытом breaker отдаётся stale значение, а если его нет — исключение пробрасывается вызывающему для
+    * его фолбэка.
     */
   private def cachedOrStale[K <: AnyRef, V <: AnyRef](
       fresh: Cache[K, V],
@@ -124,6 +126,7 @@ class TagService(
               Future.successful(fromStale.get)
             else
               Future.failed(ex)
+  end cachedOrStale
 
   private lazy val sectionForum: Section = sectionService.getSection(Section.Forum)
   private lazy val NonTechNames: Seq[String] =
@@ -306,8 +309,7 @@ class TagService(
             st.field("tag")
               .size(MaxActiveTags)
               .minDocCount(10)
-              .exclude(TermsExclude.of(e => e.terms(ExcludedActiveTags.asJava))))
-      )
+              .exclude(TermsExclude.of(e => e.terms(ExcludedActiveTags.asJava)))))
       .build()
 
     searchClient
@@ -317,7 +319,11 @@ class TagService(
         val buckets = r.aggregations.get("active").sterms().buckets.array().asScala
         val tags = buckets.map(b => tagRef(b.key, section)).toVector.sorted
 
-        if tags.sizeIs >= MinActiveTags then tags else Seq.empty
+        if tags.sizeIs >= MinActiveTags then
+          tags
+        else
+          Seq.empty
+  end calcActiveTopTags
 
   /** Получить список популярных тегов по префиксу.
     *
@@ -354,6 +360,7 @@ class TagService(
       .to(SortedMap)
 
   def getSynonymsFor(tagId: Int): Seq[TagRef] = tagDao.getSynonymsFor(tagId).map(name => TagRef(name, None))
+end TagService
 
 object TagService:
   private val TtlMinutes = 15
@@ -401,3 +408,4 @@ object TagService:
   private[tag] case class ActiveTopTags(section: Section, group: Option[Group], filter: Option[ForumFilter])
 
   private[tag] case class TagTopicCount(tag: String, section: Option[Section])
+end TagService

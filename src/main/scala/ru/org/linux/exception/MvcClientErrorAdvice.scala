@@ -19,8 +19,7 @@ import jakarta.servlet.http.HttpServletResponse
 import org.springframework.beans.TypeMismatchException
 import org.springframework.http.HttpStatus
 import org.springframework.web.HttpRequestMethodNotSupportedException
-import org.springframework.web.bind.MethodArgumentNotValidException
-import org.springframework.web.bind.ServletRequestBindingException
+import org.springframework.web.bind.{MethodArgumentNotValidException, ServletRequestBindingException}
 import org.springframework.web.bind.annotation.{ControllerAdvice, ExceptionHandler}
 import org.springframework.web.method.annotation.HandlerMethodValidationException
 import org.springframework.web.servlet.ModelAndView
@@ -69,3 +68,4 @@ class MvcClientErrorAdvice:
     response.setStatus(HttpStatus.BAD_REQUEST.value())
 
     new ModelAndView("errors/bad-parameter", "exception", ex)
+end MvcClientErrorAdvice

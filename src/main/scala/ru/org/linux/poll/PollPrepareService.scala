@@ -15,6 +15,7 @@
 package ru.org.linux.poll
 
 import org.springframework.stereotype.Service
+
 import ru.org.linux.topic.Topic
 import ru.org.linux.user.User
 
@@ -44,3 +45,4 @@ class PollPrepareService(pollDao: PollDao):
       }
 
     PreparedPoll(newPoll, 0, variants)
+end PollPrepareService

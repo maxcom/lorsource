@@ -20,11 +20,12 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{clearInvocations, never, verify}
 import org.springframework.beans.factory.annotation.{Autowired, Qualifier}
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+import scalikejdbc.*
+
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.realtime.RealtimeEventHub
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
-import scalikejdbc.*
 
 object UserServiceIntegrationTest:
   private val TestId = 7806
@@ -138,8 +139,7 @@ class UserServiceIntegrationTest extends FunSuite with TransactionalTestSupport:
     userService.updateUser(user, user.nick, "", None, "", None, "", MarkupType.Lorcode, "127.0.0.1")
     verify(realtimeHubWS, never()).tell(any[RealtimeEventHub.Protocol])
 
-    userService.updateUser(user, user.nick, "", None, "", Some("newpasswd"), "", MarkupType.Lorcode,
-      "127.0.0.1")
+    userService.updateUser(user, user.nick, "", None, "", Some("newpasswd"), "", MarkupType.Lorcode, "127.0.0.1")
     verify(realtimeHubWS).tell(RealtimeEventHub.CloseUserSessions(UserServiceIntegrationTest.TestId))
 
   test("setEmail updates email and logs"):

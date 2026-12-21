@@ -16,6 +16,7 @@
 package ru.org.linux.util.formatter
 
 import munit.FunSuite
+
 import ru.org.linux.util.bbcode.LorCodeService.{prepareLorcode, prepareUlb}
 
 class ToLorCodeFormatterTest extends FunSuite:
@@ -64,33 +65,21 @@ class ToLorCodeFormatterTest extends FunSuite:
       "[quote] test [br][/quote][code]\n> test\n[/code]",
       prepareLorcode("> test \n\n[code]\n> test\n[/code]"))
 
-    assertEquals(
-      "[quote] test [br][/quote][code]\n> test\n[/code]",
-      prepareLorcode("> test \n[code]\n> test\n[/code]"))
+    assertEquals("[quote] test [br][/quote][code]\n> test\n[/code]", prepareLorcode("> test \n[code]\n> test\n[/code]"))
 
-    assertEquals(
-      "[quote] test [br] [[code]] [br] test [/quote]",
-      prepareLorcode("> test \n> [code] \n> test \n"))
+    assertEquals("[quote] test [br] [[code]] [br] test [/quote]", prepareLorcode("> test \n> [code] \n> test \n"))
 
     assertEquals(
       "[quote] test [[code]] [br] test[br] test [[/code]][/quote]",
       prepareLorcode("> test [code] \n> test\n> test [/code]\n"))
 
-    assertEquals(
-      "[code]test[/code]\n[quote] test[/quote]",
-      prepareLorcode("[code]test[/code]\n> test\n"))
+    assertEquals("[code]test[/code]\n[quote] test[/quote]", prepareLorcode("[code]test[/code]\n> test\n"))
 
-    assertEquals(
-      "[[code]] test",
-      prepareLorcode("[[code]] test"))
+    assertEquals("[[code]] test", prepareLorcode("[[code]] test"))
 
-    assertEquals(
-      "[quote] [[code]] test[/quote]",
-      prepareLorcode("> [[code]] test"))
+    assertEquals("[quote] [[code]] test[/quote]", prepareLorcode("> [[code]] test"))
 
-    assertEquals(
-      "[[code]] test\n[quote] test[/quote]",
-      prepareLorcode("[[code]] test\n> test\n"))
+    assertEquals("[[code]] test\n[quote] test[/quote]", prepareLorcode("[[code]] test\n> test\n"))
 
   test("againQuoteFormatter"):
     assertEquals(
@@ -104,3 +93,4 @@ class ToLorCodeFormatterTest extends FunSuite:
     assertEquals(
       "text[quote]one[br]two[br]three[br][/quote]text",
       prepareUlb("text[quote]\none\ntwo\nthree\n[/quote]text"))
+end ToLorCodeFormatterTest

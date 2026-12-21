@@ -17,6 +17,7 @@ package ru.org.linux.comment
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+
 import ru.org.linux.spring.SiteConfig
 
 /** Периодическое окончательное удаление старых удалённых комментариев.
@@ -55,6 +56,8 @@ class DeletedCommentCleaner(siteConfig: SiteConfig, commentDao: CommentDao) exte
         .foreach { batch =>
           logger.info(s"DeletedCommentCleaner candidates: ${batch.mkString(", ")}")
         }
+  end cleanDeletedComments
+end DeletedCommentCleaner
 
 object DeletedCommentCleaner:
   val BatchSize = 500

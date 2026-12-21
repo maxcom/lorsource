@@ -15,16 +15,17 @@
 
 package ru.org.linux.user
 
+import javax.sql.DataSource
+
 import org.springframework.context.annotation.{Bean, Configuration}
 import org.springframework.transaction.PlatformTransactionManager
-import ru.org.linux.scalikejdbc.SpringDB
 
-import javax.sql.DataSource
+import ru.org.linux.scalikejdbc.SpringDB
 
 @Configuration
 class UserEventDaoIntegrationTestConfiguration:
   @Bean
-  def springDB(dataSource: DataSource,transactionManager: PlatformTransactionManager): SpringDB = 
+  def springDB(dataSource: DataSource, transactionManager: PlatformTransactionManager): SpringDB =
     SpringDB(dataSource, transactionManager)
 
   @Bean

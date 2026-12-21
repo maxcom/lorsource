@@ -15,15 +15,15 @@
 
 package ru.org.linux.scalikejdbc
 
+import java.sql.PreparedStatement
+import java.util as ju
+import javax.sql.DataSource
+
 import org.springframework.jdbc.datasource.DataSourceUtils
 import org.springframework.scala.transaction.support.TransactionManagement
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import scalikejdbc.{DBSession, ParameterBinderFactory, SettingsProvider, TypeBinder}
-
-import javax.sql.DataSource
-import java.sql.PreparedStatement
-import java.util as ju
 
 opaque type Transaction = DBSession
 
@@ -48,11 +48,16 @@ class SpringDB(dataSource: DataSource, val transactionManager: PlatformTransacti
         try
           given Transaction = Transaction(DBSession(conn, settings = settings))
           f(using summon[Transaction])
-        finally DataSourceUtils.releaseConnection(conn, dataSource)
+        finally
+          DataSourceUtils.releaseConnection(conn, dataSource)
     catch
       case e: java.lang.reflect.UndeclaredThrowableException =>
         val cause = e.getCause
-        if cause != null then throw cause else throw e
+        if cause != null then
+          throw cause
+        else
+          throw e
+end SpringDB
 
 object SpringDB:
   given hstorePbf: ParameterBinderFactory[ju.Map[String, String]] =

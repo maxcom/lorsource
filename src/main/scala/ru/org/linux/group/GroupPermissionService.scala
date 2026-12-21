@@ -14,17 +14,19 @@
  */
 package ru.org.linux.group
 
+import java.time.{Duration, Instant, ZoneId}
+import java.time.temporal.ChronoUnit
+
+import scala.beans.BeanProperty
+
 import org.springframework.stereotype.Service
+
 import ru.org.linux.auth.{AnySession, AuthorizedSession}
 import ru.org.linux.msgbase.DeleteInfoDao
 import ru.org.linux.rights.SlowModeChecker
 import ru.org.linux.section.{Section, SectionService}
 import ru.org.linux.topic.{Topic, TopicDao, TopicPermissionService}
 import ru.org.linux.user.User
-
-import scala.beans.BeanProperty
-import java.time.{Duration, Instant, ZoneId}
-import java.time.temporal.ChronoUnit
 
 @Service
 object GroupPermissionService:
@@ -51,8 +53,8 @@ class GroupPermissionService(
 
   /** Проверка может ли пользователь удалить топик
     *
-    * Публичный метод используется контроллером удаления для определения ветки самоудаления автором
-    * (для неё сервис удаления применяет атомарную проверку отсутствия ответов).
+    * Публичный метод используется контроллером удаления для определения ветки самоудаления автором (для неё сервис
+    * удаления применяет атомарную проверку отсутствия ответов).
     *
     * @param user
     *   пользователь удаляющий сообщение
@@ -101,7 +103,10 @@ class GroupPermissionService(
       false
 
   def imageLimit(section: Section)(using AnySession): Int =
-    if isImagePostingAllowed(section) then 4 else 0
+    if isImagePostingAllowed(section) then
+      4
+    else
+      0
 
   def isDeletable(topic: Topic)(using user: AuthorizedSession): Boolean =
     if user.administrator then
@@ -163,3 +168,4 @@ class GroupPermissionService(
           exempt = false)
       case None =>
         GroupPermissionService.TopicLimitInfo(limit = 0, currentCount = 0, reached = false, exempt = true)
+end GroupPermissionService

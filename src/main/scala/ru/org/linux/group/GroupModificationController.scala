@@ -14,15 +14,14 @@
  */
 package ru.org.linux.group
 
+import scala.jdk.CollectionConverters.MapHasAsJava
+
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.stereotype.Controller
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestMethod
-import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.{RequestMapping, RequestMethod, RequestParam}
 import org.springframework.web.servlet.ModelAndView
-import ru.org.linux.auth.AuthUtil.ModeratorOnly
 
-import scala.jdk.CollectionConverters.MapHasAsJava
+import ru.org.linux.auth.AuthUtil.ModeratorOnly
 
 @Controller
 class GroupModificationController(groupService: GroupService, prepareService: GroupInfoPrepareService)
@@ -102,7 +101,9 @@ class GroupModificationController(groupService: GroupService, prepareService: Gr
           logger.info("Настройки группы {} изменены {}", existingGroup.urlName, currentUser.user.nick)
 
           new ModelAndView("action-done", "message", "Параметры изменены")
+      end if
     }
+end GroupModificationController
 
 object GroupModificationController:
   def validateUrlName(urlName: String): Option[String] =
@@ -116,4 +117,6 @@ object GroupModificationController:
       None
 
   private def isUrlNameChar(c: Char): Boolean =
-    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'
+    (c >= 'a' && c <= 'z') ||
+      (c >= 'A' && c <= 'Z') ||
+      (c >= '0' && c <= '9') || c == '-' || c == '_'

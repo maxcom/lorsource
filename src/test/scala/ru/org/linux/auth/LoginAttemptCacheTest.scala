@@ -14,11 +14,10 @@
  */
 package ru.org.linux.auth
 
-import munit.FunSuite
-
-import java.util.concurrent.CyclicBarrier
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.{CyclicBarrier, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
+
+import munit.FunSuite
 
 class LoginAttemptCacheTest extends FunSuite:
   test("first attempt is captcha-free, an overlapping attempt requires captcha") {
@@ -115,3 +114,4 @@ class LoginAttemptCacheTest extends FunSuite:
     assert(cache.requireCaptchaForIp("192.0.2.1"))
     assert(cache.requireCaptchaForUser("victim"))
   }
+end LoginAttemptCacheTest

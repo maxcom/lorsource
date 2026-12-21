@@ -15,13 +15,11 @@
 
 package ru.org.linux.util.markdown
 
-import com.vladsch.flexmark.ast.AnchorRefTarget
-import com.vladsch.flexmark.ast.Paragraph
-import com.vladsch.flexmark.ast.ParagraphContainer
+import com.vladsch.flexmark.ast.{AnchorRefTarget, Paragraph, ParagraphContainer}
 import com.vladsch.flexmark.util.ast.{Block, Node}
 import com.vladsch.flexmark.util.sequence.BasedSequence
 
-class CutNode extends Block with ParagraphContainer with AnchorRefTarget {
+class CutNode extends Block with ParagraphContainer with AnchorRefTarget:
   private var openingMarker = BasedSequence.NULL
   private var openingTrailing = BasedSequence.NULL
   private var closingMarker = BasedSequence.NULL
@@ -29,18 +27,20 @@ class CutNode extends Block with ParagraphContainer with AnchorRefTarget {
   private var anchorRefId = ""
   private var explicitAnchorRefId = false
 
-  override def getAstExtra(out: java.lang.StringBuilder): Unit = {
+  override def getAstExtra(out: java.lang.StringBuilder): Unit =
     Node.segmentSpanChars(out, openingMarker, "open")
     Node.segmentSpanChars(out, openingTrailing, "openTrail")
     Node.segmentSpanChars(out, closingMarker, "close")
     Node.segmentSpanChars(out, closingTrailing, "closeTrail")
-  }
 
-  override def getSegments: Array[BasedSequence] = Array[BasedSequence](openingMarker, openingTrailing, closingMarker, closingTrailing)
+  override def getSegments: Array[BasedSequence] =
+    Array[BasedSequence](openingMarker, openingTrailing, closingMarker, closingTrailing)
 
-  override def isParagraphEndWrappingDisabled(node: Paragraph): Boolean = (node eq getLastChild) || node.getNext.isInstanceOf[CutNode]
+  override def isParagraphEndWrappingDisabled(node: Paragraph): Boolean =
+    (node eq getLastChild) || node.getNext.isInstanceOf[CutNode]
 
-  override def isParagraphStartWrappingDisabled(node: Paragraph): Boolean = (node eq getFirstChild) || node.getPrevious.isInstanceOf[CutNode]
+  override def isParagraphStartWrappingDisabled(node: Paragraph): Boolean =
+    (node eq getFirstChild) || node.getPrevious.isInstanceOf[CutNode]
 
   def setOpeningMarker(openingMarker: BasedSequence): Unit = this.openingMarker = openingMarker
 
@@ -59,4 +59,4 @@ class CutNode extends Block with ParagraphContainer with AnchorRefTarget {
   override def isExplicitAnchorRefId: Boolean = explicitAnchorRefId
 
   override def setExplicitAnchorRefId(explicit: Boolean): Unit = this.explicitAnchorRefId = explicit
-}
+end CutNode

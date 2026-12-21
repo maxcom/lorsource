@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2024 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -15,20 +15,17 @@
 
 package ru.org.linux
 
-import org.apache.pekko.actor.{ActorSystem, Scheduler}
-import org.springframework.context.annotation.{Bean, Configuration}
-
 import scala.concurrent.Await
 import scala.concurrent.duration.*
 
-case class TerminatableActorSystem(system: ActorSystem) {
-  def close(): Unit = {
-    Await.result(system.terminate(), 5.minutes)
-  }
-}
+import org.apache.pekko.actor.{ActorSystem, Scheduler}
+import org.springframework.context.annotation.{Bean, Configuration}
+
+case class TerminatableActorSystem(system: ActorSystem):
+  def close(): Unit = Await.result(system.terminate(), 5.minutes)
 
 @Configuration
-class PekkoConfiguration {
+class PekkoConfiguration:
   @Bean
   def terminatableActorSystem: TerminatableActorSystem = TerminatableActorSystem(ActorSystem("lor"))
 
@@ -37,4 +34,3 @@ class PekkoConfiguration {
 
   @Bean
   def scheduler(actorSystem: ActorSystem): Scheduler = actorSystem.scheduler
-}

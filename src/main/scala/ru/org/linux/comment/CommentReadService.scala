@@ -14,27 +14,29 @@
  */
 package ru.org.linux.comment
 
+import scala.collection.mutable
+
 import com.github.benmanes.caffeine.cache.{Cache, Caffeine}
 import org.springframework.stereotype.Service
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.topic.Topic
 import ru.org.linux.user.User
 
-import scala.collection.mutable
-
 @Service
-class CommentReadService(commentDao: CommentDao, springDB: SpringDB) {
-  private val cache: Cache[Int, CommentList] =
-    Caffeine.newBuilder().maximumSize(20000).build[Int, CommentList]
+class CommentReadService(commentDao: CommentDao, springDB: SpringDB):
+  private val cache: Cache[Int, CommentList] = Caffeine.newBuilder().maximumSize(20000).build[Int, CommentList]
 
-  /**
-   * Получить объект комментария по идентификационному номеру
-   *
-   * @param id идентификационный номер комментария
-   * @return объект комментария
-   * @throws MessageNotFoundException если комментарий не найден
-   */
+  /** Получить объект комментария по идентификационному номеру
+    *
+    * @param id
+    *   идентификационный номер комментария
+    * @return
+    *   объект комментария
+    * @throws MessageNotFoundException
+    *   если комментарий не найден
+    */
   @throws[MessageNotFoundException]
   def getById(id: Int): Comment = commentDao.getById(id)
 
@@ -47,78 +49,72 @@ class CommentReadService(commentDao: CommentDao, springDB: SpringDB) {
     */
   def findById(id: Int): Option[Comment] = commentDao.findById(id)
 
-  /**
-   * Проверка, имеет ли указанный комментарий ответы.
-   *
-   * Вызывается вне транзакции (UX-проверка в контроллере); атомарная проверка
-   * при удалении — в [[ru.org.linux.comment.DeleteService.deleteComment]].
-   *
-   * @param comment объект комментария
-   * @return true если есть ответы, иначе false
-   */
+  /** Проверка, имеет ли указанный комментарий ответы.
+    *
+    * Вызывается вне транзакции (UX-проверка в контроллере); атомарная проверка при удалении — в
+    * [[ru.org.linux.comment.DeleteService.deleteComment]].
+    *
+    * @param comment
+    *   объект комментария
+    * @return
+    *   true если есть ответы, иначе false
+    */
   def hasAnswers(comment: Comment): Boolean = springDB.localTx(commentDao.getRepliesCount(comment.id) > 0)
 
-  /**
-   * Список комментариев топика.
-   *
-   * @param topic       топик
-   * @param showDeleted вместе с удаленными
-   * @return список комментариев топика
-   */
-  def getCommentList(topic: Topic, showDeleted: Boolean): CommentList = {
-    if (showDeleted) {
+  /** Список комментариев топика.
+    *
+    * @param topic
+    *   топик
+    * @param showDeleted
+    *   вместе с удаленными
+    * @return
+    *   список комментариев топика
+    */
+  def getCommentList(topic: Topic, showDeleted: Boolean): CommentList =
+    if showDeleted then
       new CommentList(commentDao.getCommentList(topic.id, true).toVector, topic.lastModified.toInstant)
-    } else {
+    else
       val commentList = cache.getIfPresent(topic.id)
 
-      if (commentList == null || commentList.lastmod.isBefore(topic.lastModified.toInstant)) {
+      if commentList == null || commentList.lastmod.isBefore(topic.lastModified.toInstant) then
         val newList = new CommentList(commentDao.getCommentList(topic.id, false).toVector, topic.lastModified.toInstant)
         cache.put(topic.id, newList)
         newList
-      } else {
+      else
         commentList
-      }
-    }
-  }
 
-  /**
-   * Получить список последних удалённых комментариев пользователя.
-   *
-   * @param user объект пользователя
-   * @return список удалённых комментариев пользователя
-   */
+  /** Получить список последних удалённых комментариев пользователя.
+    *
+    * @param user
+    *   объект пользователя
+    * @return
+    *   список удалённых комментариев пользователя
+    */
   def getDeletedComments(user: User, filter: DeletedCommentsFilterEnum, offset: Int): Seq[CommentsListItem] =
     commentDao.getDeletedComments(user.id, filter, offset)
 
   def hasDeletedComments(user: User): Boolean = commentDao.hasDeletedComments(user.id)
 
-  def makeHideSet(comments: CommentList, filterChain: Int, ignoreList: Set[Int]): Set[Int] = {
-    if (filterChain == CommentFilter.FILTER_NONE) {
+  def makeHideSet(comments: CommentList, filterChain: Int, ignoreList: Set[Int]): Set[Int] =
+    if filterChain == CommentFilter.FILTER_NONE then
       Set.empty[Int]
-    } else {
+    else
       val hideSet = mutable.HashSet.empty[Int]
 
       /* hide ignored */
-      if ((filterChain & CommentFilter.FILTER_IGNORED) > 0 && ignoreList.nonEmpty) {
+      if (filterChain & CommentFilter.FILTER_IGNORED) > 0 && ignoreList.nonEmpty then
         comments.root.hideIgnored(hideSet, ignoreList)
-      }
 
       hideSet.toSet
-    }
-  }
 
-  def getCommentsSubtree(comments: CommentList, parentId: Int, hideSet: Set[Int]): Seq[Comment] = {
+  def getCommentsSubtree(comments: CommentList, parentId: Int, hideSet: Set[Int]): Seq[Comment] =
     val parentNode = comments.getNode(parentId)
 
     val childList = new mutable.ArrayBuffer[Comment]()
 
-    parentNode.foreach((comment: Comment) => {
-      if (!hideSet.contains(comment.id)) {
-        childList += comment
-      }
-
-    })
+    parentNode.foreach((comment: Comment) =>
+      if !hideSet.contains(comment.id) then
+        childList += comment)
 
     childList.toSeq
-  }
-}
+end CommentReadService

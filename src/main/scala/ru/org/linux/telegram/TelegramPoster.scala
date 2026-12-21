@@ -15,22 +15,25 @@
 
 package ru.org.linux.telegram
 
+import scala.util.{Failure, Success, Try}
+
 import com.typesafe.scalalogging.StrictLogging
+import io.circe.parser.*
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import sttp.client4.*
+
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.topic.{Topic, TopicTagDao}
-import sttp.client4.*
-import io.circe.parser.*
-
-import scala.util.{Failure, Success, Try}
 
 @Component
 class TelegramPoster(
     dao: TelegramPostsDao,
-    @Qualifier("directBackend") httpClient: SyncBackend,
-    @Qualifier("proxyBackend") proxyBackend: SyncBackend,
+    @Qualifier("directBackend")
+    httpClient: SyncBackend,
+    @Qualifier("proxyBackend")
+    proxyBackend: SyncBackend,
     config: SiteConfig,
     topicTagDao: TopicTagDao)
     extends StrictLogging:
@@ -79,11 +82,10 @@ class TelegramPoster(
   private def post(topic: Topic, text: String): Unit =
     logger.debug(s"Posting topic ${topic.getLink}")
 
-    val request = basicRequest
-      .get(
-        uri"https://api.telegram.org/bot${config.getTelegramToken}/sendMessage".addParams(
-          "chat_id" -> "@best_of_lor",
-          "text" -> text))
+    val request = basicRequest.get(
+      uri"https://api.telegram.org/bot${config.getTelegramToken}/sendMessage".addParams(
+        "chat_id" -> "@best_of_lor",
+        "text" -> text))
 
     val (response, via) = sendWithRetry(request)
 
@@ -99,15 +101,15 @@ class TelegramPoster(
       case Left(error) =>
         logger.error(s"Post failed via $via! ${topic.getLink} status=${response.code} body=$error")
         throw new TelegramBadStatusException(s"Post failed via $via! status=${response.code}")
+  end post
 
   private def delete(telegramId: Int, topicId: Int): Unit =
     logger.info("Deleting " + topicId)
 
-    val request = basicRequest
-      .get(
-        uri"https://api.telegram.org/bot${config.getTelegramToken}/deleteMessage".addParams(
-          "chat_id" -> "@best_of_lor",
-          "message_id" -> topicId.toString))
+    val request = basicRequest.get(
+      uri"https://api.telegram.org/bot${config.getTelegramToken}/deleteMessage".addParams(
+        "chat_id" -> "@best_of_lor",
+        "message_id" -> topicId.toString))
 
     val (response, via) = sendWithRetry(request)
 
@@ -117,9 +119,9 @@ class TelegramPoster(
     else
       logger.error(s"Failed to delete via $via: status=${response.code} body=${response.body}")
       throw new TelegramBadStatusException(s"Delete failed via $via! status=${response.code}")
+end TelegramPoster
 
 class TelegramBadStatusException(message: String) extends RuntimeException(message)
 
 // в SttpClientException есть URL с токеном, по этому его пропускаем
-class TelegramHttpFailedException(message: String, e: SttpClientException)
-  extends RuntimeException(message, e.cause)
+class TelegramHttpFailedException(message: String, e: SttpClientException) extends RuntimeException(message, e.cause)

@@ -15,11 +15,12 @@
 
 package ru.org.linux.section
 
+import scala.beans.{BeanProperty, BooleanBeanProperty}
+
 import org.apache.commons.lang3.StringUtils
-import ru.org.linux.topic.TopicPermissionService
 import scalikejdbc.WrappedResultSet
 
-import scala.beans.{BeanProperty, BooleanBeanProperty}
+import ru.org.linux.topic.TopicPermissionService
 
 case class Section(
     @BeanProperty
@@ -77,6 +78,7 @@ case class Section(
         "неподтв. " + name.toLowerCase
 
   def uncommitedNameShortCap: String = StringUtils.capitalize(uncommitedNameShort)
+end Section
 
 object Section:
   final val Forum = 2
@@ -117,3 +119,4 @@ object Section:
         throw new SectionNotFoundException(section)
       case Some(name) =>
         name
+end Section

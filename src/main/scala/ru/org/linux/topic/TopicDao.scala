@@ -15,8 +15,13 @@
 
 package ru.org.linux.topic
 
+import java.sql.Timestamp
+import java.time.{OffsetDateTime, YearMonth, ZoneId}
+
 import com.google.common.base.Strings
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.group.Group
 import ru.org.linux.msgbase.UserAgentDao
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
@@ -24,15 +29,9 @@ import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.section.SectionScrollModeEnum
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.user.User
-import ru.org.linux.user.UserDao.AuthorInactivityCondition
-import ru.org.linux.user.UserDao.BlockedAuthorCondition
-import ru.org.linux.user.UserDao.LowScoreBlockedAuthorCondition
-import ru.org.linux.user.UserDao.SpecialUserIds
+import ru.org.linux.user.UserDao.{AuthorInactivityCondition, BlockedAuthorCondition, LowScoreBlockedAuthorCondition,
+  SpecialUserIds}
 import ru.org.linux.warning.RuleWarning
-import scalikejdbc.*
-
-import java.sql.Timestamp
-import java.time.{OffsetDateTime, YearMonth, ZoneId}
 
 @Repository
 object TopicDao:
@@ -42,9 +41,9 @@ object TopicDao:
     else
       s1.equals(s2)
 
-  /** Границы месяца [начало, конец): конец — полночь первого дня следующего месяца. Границы считаются независимо
-    * друг от друга, поэтому стык месяцев точен при любом переводе часов: `OffsetDateTime.plusMonths` сохраняет
-    * смещение начала и на стыке месяцев либо теряет, либо дублирует час.
+  /** Границы месяца [начало, конец): конец — полночь первого дня следующего месяца. Границы считаются независимо друг
+    * от друга, поэтому стык месяцев точен при любом переводе часов: `OffsetDateTime.plusMonths` сохраняет смещение
+    * начала и на стыке месяцев либо теряет, либо дублирует час.
     */
   def monthInterval(year: Int, month: Int, zone: ZoneId = ZoneId.systemDefault): (OffsetDateTime, OffsetDateTime) =
     val first = YearMonth.of(year, month).atDay(1)
@@ -63,12 +62,12 @@ class TopicDao(springDB: SpringDB):
         .apply()
         .orNull
 
-  /** Ненулевой `scoreLossDelta` возвращает в `topics.score_loss` штраф удалённого комментария при его
-    * восстановлении.
+  /** Ненулевой `scoreLossDelta` возвращает в `topics.score_loss` штраф удалённого комментария при его восстановлении.
     */
   def updateLastmod(topicId: Int, scoreLossDelta: Int = 0)(using Transaction): Unit =
     sql"UPDATE topics SET lastmod=CURRENT_TIMESTAMP, score_loss=score_loss+$scoreLossDelta WHERE id=$topicId"
-      .update.apply()
+      .update
+      .apply()
 
   def getById(id: Int): Topic = findById(id).getOrElse(throw MessageNotFoundException(id))
 
@@ -97,27 +96,28 @@ class TopicDao(springDB: SpringDB):
         .toVector
 
   /** Пометить топик удалённым; `lastmod` обновляется для сброса кэшей, опирающихся на дату модификации.
-     *
-     * @param msgid
-     *   идентификационный номер топика
-     * @param requireNoComments
-     *   атомарная проверка отсутствия комментариев (самоудаление автором): предикат `stat1=0` входит в
-     *   UPDATE, поэтому комментарий, добавленный параллельно (триггер comins обновляет stat1 в транзакции
-     *   вставки и блокирует строку topics), делает UPDATE пустым вместо удаления темы с ответами
-     * @return
-     *   true если топик был удалён, иначе false
-     */
+    *
+    * @param msgid
+    *   идентификационный номер топика
+    * @param requireNoComments
+    *   атомарная проверка отсутствия комментариев (самоудаление автором): предикат `stat1=0` входит в UPDATE, поэтому
+    *   комментарий, добавленный параллельно (триггер comins обновляет stat1 в транзакции вставки и блокирует строку
+    *   topics), делает UPDATE пустым вместо удаления темы с ответами
+    * @return
+    *   true если топик был удалён, иначе false
+    */
   def delete(msgid: Int, requireNoComments: Boolean = false)(using Transaction): Boolean =
     if requireNoComments then
       sql"""UPDATE topics SET deleted='t',sticky='f',lastmod=CURRENT_TIMESTAMP
             WHERE id=$msgid AND NOT deleted AND stat1=0""".update.apply() > 0
     else
-      sql"UPDATE topics SET deleted='t',sticky='f',lastmod=CURRENT_TIMESTAMP WHERE id=$msgid AND NOT deleted".update
+      sql"UPDATE topics SET deleted='t',sticky='f',lastmod=CURRENT_TIMESTAMP WHERE id=$msgid AND NOT deleted"
+        .update
         .apply() > 0
 
-  /** Восстановить удалённый топик. `lastmod` обновляется для сброса кэшей, опирающихся на дату
-     * модификации; повторный вызов на живом топике состояние не меняет.
-     */
+  /** Восстановить удалённый топик. `lastmod` обновляется для сброса кэшей, опирающихся на дату модификации; повторный
+    * вызов на живом топике состояние не меняет.
+    */
   def undelete(message: Topic)(using Transaction): Unit =
     sql"UPDATE topics SET deleted='f',lastmod=CURRENT_TIMESTAMP WHERE id=${message.id} AND deleted".update.apply()
 
@@ -515,4 +515,6 @@ class TopicDao(springDB: SpringDB):
           sql"DELETE FROM topics WHERE id IN ($locked)".update.apply()
 
           locked.size
+        end if
       }
+end TopicDao

@@ -16,17 +16,15 @@ package ru.org.linux.reaction
 
 import munit.FunSuite
 
-class ReactionsDaoTest extends FunSuite {
+class ReactionsDaoTest extends FunSuite:
   test("parser parse sample data") {
-    val parsed = ReactionDao.parse(
-      """
-        |{
-        | "1": "гаф-гаф",
-        | "2": "тяф-тяф"
-        |}
-        |""".stripMargin)
+    val parsed = ReactionDao.parse("""
+                                     |{
+                                     | "1": "гаф-гаф",
+                                     | "2": "тяф-тяф"
+                                     |}
+                                     |""".stripMargin)
 
     assertEquals(parsed.reactions.size, 2)
     assertEquals(parsed.reactions.get(1), Some("гаф-гаф"))
   }
-}

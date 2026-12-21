@@ -15,12 +15,15 @@
 
 package ru.org.linux.search
 
+import java.time.ZoneId
+import java.util.Properties
+
 import munit.FunSuite
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{clearInvocations, never, times, verify, when}
-import org.opensearch.client.opensearch.OpenSearchClient
 import org.opensearch.client.opensearch._types.ShardStatistics
 import org.opensearch.client.opensearch._types.aggregations.{Aggregate, SignificantStringTermsBucket, StringTermsBucket}
+import org.opensearch.client.opensearch.OpenSearchClient
 import org.opensearch.client.opensearch.core.{SearchRequest, SearchResponse}
 import org.opensearch.client.opensearch.core.search.{HitsMetadata, TotalHits, TotalHitsRelation}
 import org.springframework.beans.factory.annotation.Autowired
@@ -37,6 +40,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.{header, redirectedUrl, status}
 import org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup
 import org.springframework.web.context.WebApplicationContext
+
 import ru.org.linux.PekkoConfiguration
 import ru.org.linux.auth.{IpBlockInfo, UserDetailsImpl}
 import ru.org.linux.group.GroupService
@@ -45,9 +49,6 @@ import ru.org.linux.spring.SiteConfig
 import ru.org.linux.test.SpringTestSupport
 import ru.org.linux.topic.TopicIntegrationTestConfiguration
 import ru.org.linux.user.{Profile, User, UserService}
-
-import java.time.ZoneId
-import java.util.Properties
 
 @WebAppConfiguration
 @ContextConfiguration(classes = Array(
@@ -110,6 +111,7 @@ class SearchControllerIntegrationTest extends FunSuite with SpringTestSupport:
       .build()
 
     when(elastic.search(any[SearchRequest](), any[Class[MessageIndexDocument]]())).thenReturn(emptyResponse)
+  end stubEmptySearch
 
   test("anonymous deep search offset redirects to login"):
     mockMvc

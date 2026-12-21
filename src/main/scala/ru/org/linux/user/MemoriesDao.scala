@@ -14,13 +14,15 @@
  */
 package ru.org.linux.user
 
+import java.util as ju
+
+import scala.jdk.OptionConverters.RichOption
+
 import org.springframework.stereotype.Repository
-import ru.org.linux.scalikejdbc.SpringDB
-import ru.org.linux.topic.Topic
 import scalikejdbc.*
 
-import java.util as ju
-import scala.jdk.OptionConverters.RichOption
+import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.topic.Topic
 
 @Repository
 class MemoriesDao(springDB: SpringDB):
@@ -69,6 +71,7 @@ class MemoriesDao(springDB: SpringDB):
         MemoriesInfo(watchCount = res.watchCount, favsCount = res.favsCount, watchId = watchId, favId = favsId)
       case None =>
         res
+  end getTopicInfo
 
   def getMemoriesListItem(id: Int): ju.Optional[MemoriesListItem] =
     val result = springDB.run:
@@ -99,3 +102,4 @@ class MemoriesDao(springDB: SpringDB):
         .single
         .apply()
         .getOrElse(0)
+end MemoriesDao

@@ -18,16 +18,27 @@ package ru.org.linux.search
 import com.fasterxml.jackson.annotation.JsonProperty
 
 case class MessageIndexDocument(
-  @JsonProperty("section") section: String,
-  @JsonProperty("topic_author") topicAuthor: String,
-  @JsonProperty("topic_id") topicId: Int,
-  @JsonProperty("author") author: String,
-  @JsonProperty("group") group: String,
-  @JsonProperty("title") title: Option[String],
-  @JsonProperty("topic_title") topicTitle: String,
-  @JsonProperty("message") message: String,
-  @JsonProperty("postdate") postdate: String,
-  @JsonProperty("tag") tags: Seq[String],
-  @JsonProperty("is_comment") isComment: Boolean,
-  @JsonProperty("topic_awaits_commit") topicAwaitsCommit: Boolean
-)
+    @JsonProperty("section")
+    section: String,
+    @JsonProperty("topic_author")
+    topicAuthor: String,
+    @JsonProperty("topic_id")
+    topicId: Int,
+    @JsonProperty("author")
+    author: String,
+    @JsonProperty("group")
+    group: String,
+    @JsonProperty("title")
+    title: Option[String],
+    @JsonProperty("topic_title")
+    topicTitle: String,
+    @JsonProperty("message")
+    message: String,
+    @JsonProperty("postdate")
+    postdate: String,
+    @JsonProperty("tag")
+    tags: Seq[String],
+    @JsonProperty("is_comment")
+    isComment: Boolean,
+    @JsonProperty("topic_awaits_commit")
+    topicAwaitsCommit: Boolean)

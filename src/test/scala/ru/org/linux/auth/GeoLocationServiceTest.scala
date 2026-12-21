@@ -69,3 +69,4 @@ class GeoLocationServiceTest extends FunSuite:
     // при регрессии (следование редиректам) стаб бросит IllegalArgumentException на Location-URL
     assert(service.getLocation("8.8.8.8").isLeft)
   }
+end GeoLocationServiceTest

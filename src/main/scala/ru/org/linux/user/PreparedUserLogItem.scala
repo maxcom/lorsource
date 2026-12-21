@@ -15,11 +15,12 @@
 
 package ru.org.linux.user
 
-import com.google.common.collect.ImmutableMap
-
 import java.util.Date
+
 import scala.beans.BeanProperty
 import scala.jdk.CollectionConverters.*
+
+import com.google.common.collect.ImmutableMap
 
 case class PreparedUserLogItem(
     @BeanProperty

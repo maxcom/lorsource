@@ -14,42 +14,50 @@
  */
 package ru.org.linux.tag
 
+import scala.collection.mutable
+
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.stereotype.Service
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.search.SearchQueueSender
 import ru.org.linux.topic.TopicTagDao
 import ru.org.linux.user.UserTagDao
 
-import scala.collection.mutable
-
 @Service
-class TagModificationService(springDB: SpringDB, tagDao: TagDao,
-                             tagService: TagService, userTagDao: UserTagDao, topicTagDao: TopicTagDao,
-                             searchQueueSender: SearchQueueSender) extends StrictLogging {
-  /**
-    * Изменить название существующего тега.
+class TagModificationService(
+    springDB: SpringDB,
+    tagDao: TagDao,
+    tagService: TagService,
+    userTagDao: UserTagDao,
+    topicTagDao: TopicTagDao,
+    searchQueueSender: SearchQueueSender)
+    extends StrictLogging:
+  /** Изменить название существующего тега.
     *
-    * @param oldTagName старое название тега
-    * @param tagName    новое название тега
+    * @param oldTagName
+    *   старое название тега
+    * @param tagName
+    *   новое название тега
     */
-  def change(oldTagName: String, tagName: String): Unit = springDB.localTx {
-    val oldTagId = tagService.getTagId(oldTagName)
+  def change(oldTagName: String, tagName: String): Unit =
+    springDB.localTx {
+      val oldTagId = tagService.getTagId(oldTagName)
 
-    tagDao.deleteTagSynonym(tagName)
-    tagDao.changeTag(oldTagId, tagName)
+      tagDao.deleteTagSynonym(tagName)
+      tagDao.changeTag(oldTagId, tagName)
 
-    topicTagDao.processTopicsByTag(oldTagId, searchQueueSender.updateMessage(_, true))
-  }
+      topicTagDao.processTopicsByTag(oldTagId, searchQueueSender.updateMessage(_, true))
+    }
 
-  /**
-    * Удалить тег по названию.
+  /** Удалить тег по названию.
     *
-    * @param tagName    название тега
+    * @param tagName
+    *   название тега
     */
-  def delete(tagName: String): Unit = {
+  def delete(tagName: String): Unit =
     val toUpdate = springDB.localTx {
-      tagService.getTagIdOpt(tagName) match {
+      tagService.getTagIdOpt(tagName) match
         case Some(oldTagId) =>
           val toUpdate = mutable.Buffer[Int]()
           topicTagDao.processTopicsByTag(oldTagId, toUpdate += _)
@@ -61,27 +69,25 @@ class TagModificationService(springDB: SpringDB, tagDao: TagDao,
 
           toUpdate
         case None =>
-          if (tagDao.getTagSynonymId(tagName).isEmpty) {
+          if tagDao.getTagSynonymId(tagName).isEmpty then
             throw new TagNotFoundException
-          }
 
           tagDao.deleteTagSynonym(tagName)
 
           Seq.empty
-      }
     }
 
     toUpdate.foreach(searchQueueSender.updateMessage(_, true))
-  }
+  end delete
 
-  /**
-    * Удалить тег по названию. Заменить все использования удаляемого тега
-    * новым тегом.
+  /** Удалить тег по названию. Заменить все использования удаляемого тега новым тегом.
     *
-    * @param tagName    название тега
-    * @param newTagName новое название тега
+    * @param tagName
+    *   название тега
+    * @param newTagName
+    *   новое название тега
     */
-  def merge(tagName: String, newTagName: String, createSynonym: Boolean): Unit = {
+  def merge(tagName: String, newTagName: String, createSynonym: Boolean): Unit =
     val newTagId = springDB.localTx {
       val oldTagId = tagService.getTagId(tagName)
 
@@ -103,13 +109,12 @@ class TagModificationService(springDB: SpringDB, tagDao: TagDao,
 
       tagDao.deleteTag(oldTagId)
 
-      if (createSynonym) {
+      if createSynonym then
         tagDao.createTagSynonym(tagName, newTagId)
-      }
 
       newTagId
     }
 
     topicTagDao.processTopicsByTag(newTagId, searchQueueSender.updateMessage(_, true))
-  }
-}
+  end merge
+end TagModificationService

@@ -15,149 +15,147 @@
 
 package ru.org.linux.util.markdown
 
+import java.util
+
+import scala.jdk.CollectionConverters.*
+
 import com.vladsch.flexmark.ast.*
-import com.vladsch.flexmark.html.renderer.*
 import com.vladsch.flexmark.html.{HtmlRenderer, HtmlWriter}
+import com.vladsch.flexmark.html.renderer.*
 import com.vladsch.flexmark.util.data.MutableDataHolder
+
 import ru.org.linux.comment.CommentDao
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.topic.TopicDao
 import ru.org.linux.util.{LorURIException, LorURL, URLUtil}
 
-import java.util
-import scala.jdk.CollectionConverters.*
-
-class LorLinkExtension(siteConfig: SiteConfig, topicDao: TopicDao, commentDao: CommentDao) extends HtmlRenderer.HtmlRendererExtension {
+class LorLinkExtension(siteConfig: SiteConfig, topicDao: TopicDao, commentDao: CommentDao)
+    extends HtmlRenderer.HtmlRendererExtension:
   override def rendererOptions(options: MutableDataHolder): Unit = {}
 
   // TODO поддержка Link, а не только AutoLink
-  override def extend(rendererBuilder: HtmlRenderer.Builder, rendererType: String): Unit = {
-    if (rendererBuilder.isRendererType("HTML")) {
+  override def extend(rendererBuilder: HtmlRenderer.Builder, rendererType: String): Unit =
+    if rendererBuilder.isRendererType("HTML") then
       rendererBuilder.nodeRendererFactory(_ => new LorLinkRenderer(siteConfig, topicDao, commentDao))
-    }
-  }
-}
 
+class LorLinkRenderer(siteConfig: SiteConfig, topicDao: TopicDao, commentDao: CommentDao) extends NodeRenderer:
+  private val autolink =
+    new NodeRenderingHandler[AutoLink](
+      classOf[AutoLink],
+      (node, ctx, html) =>
+        try
+          val url: LorURL = new LorURL(siteConfig.getMainURI, node.getUrl.toString)
 
-class LorLinkRenderer(siteConfig: SiteConfig, topicDao: TopicDao, commentDao: CommentDao) extends NodeRenderer {
-  private val autolink = new NodeRenderingHandler[AutoLink](classOf[AutoLink], (node, ctx, html) => {
-    try {
-      val url: LorURL = new LorURL(siteConfig.getMainURI, node.getUrl.toString)
+          if url.isTrueLorUrl && !ctx.isDoNotRenderLinks then
+            renderLorUrl(node, html, url, ctx)
+          else
+            ctx.delegateRender()
+        catch
+          case _: LorURIException =>
+            ctx.delegateRender()
+    )
 
-      if (url.isTrueLorUrl && !ctx.isDoNotRenderLinks) {
-        renderLorUrl(node, html, url, ctx)
-      } else {
-        ctx.delegateRender()
-      }
-    } catch {
-      case _: LorURIException =>
-        ctx.delegateRender()
-    }
-  })
+  private val link =
+    new NodeRenderingHandler[Link](classOf[Link], (node, context, html) => renderLink(node, context, html))
 
-  private val link = new NodeRenderingHandler[Link](classOf[Link], (node, context, html) => renderLink(node, context, html))
+  private val linkRef =
+    new NodeRenderingHandler[LinkRef](
+      classOf[LinkRef],
+      (node, context, _) =>
+        val reference =
+          if node.isDefined then
+            node.getReferenceNode(node.getDocument)
+          else
+            null
 
-  private val linkRef = new NodeRenderingHandler[LinkRef](classOf[LinkRef], (node, context, _) => {
-    val reference = if node.isDefined then node.getReferenceNode(node.getDocument) else null
+        if reference != null && !URLUtil.isSafeLinkUrl(reference.getUrl.unescape) then
+          context.renderChildren(node)
+        else
+          context.delegateRender()
+    )
 
-    if reference != null && !URLUtil.isSafeLinkUrl(reference.getUrl.unescape) then
-      context.renderChildren(node)
-    else
-      context.delegateRender()
-  })
-
-  private def renderLorUrl(node: AutoLink, html: HtmlWriter, url: LorURL, ctx: NodeRendererContext): Unit = {
+  private def renderLorUrl(node: AutoLink, html: HtmlWriter, url: LorURL, ctx: NodeRendererContext): Unit =
     val canonical = url.canonize(siteConfig.getSecureURI)
     val resolvedLink = ctx.resolveLink(LinkType.LINK, canonical, null)
 
-    def renderLink(): Unit = {
-      html.srcPos(node.getText)
-        .attr("href", canonical)
-        .withAttr(resolvedLink)
-        .tag("a", false, false, () => html.text(url.toString))
-    }
+    def renderLink(): Unit = html
+      .srcPos(node.getText)
+      .attr("href", canonical)
+      .withAttr(resolvedLink)
+      .tag("a", false, false, () => html.text(url.toString))
 
-    if (url.isMessageUrl) {
-      topicDao.findById(url.getMessageId) match {
+    if url.isMessageUrl then
+      topicDao.findById(url.getMessageId) match
         case Some(message) =>
-          val deleted = if (url.isCommentUrl && !message.deleted) {
-            try {
-              commentDao.getById(url.getCommentId).deleted
-            } catch {
-              case _: MessageNotFoundException =>
-                false
-            }
-          } else {
-            message.deleted
-          }
+          val deleted =
+            if url.isCommentUrl && !message.deleted then
+              try
+                commentDao.getById(url.getCommentId).deleted
+              catch
+                case _: MessageNotFoundException =>
+                  false
+            else
+              message.deleted
 
           html.srcPos(node.getText)
 
-          if (deleted) {
+          if deleted then
             html.tag("s")
-          }
 
-          val text = if (deleted) {
-            canonical
-          } else {
-             if (url.isCommentUrl) {
+          val text =
+            if deleted then
+              canonical
+            else if url.isCommentUrl then
               message.title + " (комментарий)"
-            } else {
+            else
               message.title
-            }
-          }
 
           html.attr("href", canonical)
           html.withAttr(resolvedLink)
           html.tag("a", false, false, () => html.text(text))
 
-          if (deleted) {
+          if deleted then
             html.closeTag("s")
-          }
         case None =>
           renderLink()
-      }
-    } else {
+    else
       renderLink()
-    }
-  }
+    end if
+  end renderLorUrl
 
-  private def renderLink(node: Link, context: NodeRendererContext, html: HtmlWriter): Unit = {
+  private def renderLink(node: Link, context: NodeRendererContext, html: HtmlWriter): Unit =
     val url = node.getUrl.unescape
 
-    if (context.isDoNotRenderLinks || CoreNodeRenderer.isSuppressedLinkPrefix(node.getUrl, context) ||
-      !URLUtil.isSafeLinkUrl(url)) {
+    if context.isDoNotRenderLinks || CoreNodeRenderer.isSuppressedLinkPrefix(node.getUrl, context) ||
+      !URLUtil.isSafeLinkUrl(url)
+    then
       context.renderChildren(node)
-    } else {
+    else
       var resolvedLink = context.resolveLink(LinkType.LINK, url, null, null)
       html.attr("href", resolvedLink.getUrl)
       // we have a title part, use that
-      if (node.getTitle.isNotNull) {
+      if node.getTitle.isNotNull then
         resolvedLink = resolvedLink.withTitle(node.getTitle.unescape)
-      }
 
       html.attr(resolvedLink.getNonNullAttributes)
       html.srcPos(node.getChars).withAttr(resolvedLink).tag("a")
 
       context.renderChildren(node)
 
-      if (node.getText.length() <= 3) {
-        URLUtil.extractShortHost(resolvedLink.getUrl) match {
+      if node.getText.length() <= 3 then
+        URLUtil.extractShortHost(resolvedLink.getUrl) match
           case Some(domain) =>
             html.text(" (")
             html.text(domain)
             html.text(")")
           case None =>
             html.text(" (---)")
-        }
-      }
 
       html.tag("/a")
-    }
-  }
-
+    end if
+  end renderLink
 
   override def getNodeRenderingHandlers: util.Set[NodeRenderingHandler[?]] =
     Set[NodeRenderingHandler[?]](autolink, link, linkRef).asJava
-}
+end LorLinkRenderer

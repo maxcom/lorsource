@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2024 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -18,10 +18,9 @@ import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.RequestMapping
 
 @Controller
-class HttpErrorController {
+class HttpErrorController:
   @RequestMapping(Array("/errors/404"))
   def handle404 = "errors/code404"
 
   @RequestMapping(Array("/errors/403"))
   def handle403 = "errors/code403"
-}

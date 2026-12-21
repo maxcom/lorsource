@@ -15,12 +15,20 @@
 
 package ru.org.linux.topic
 
+import java.util.concurrent.CompletionStage
+
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.Future
+import scala.jdk.CollectionConverters.SeqHasAsJava
+import scala.jdk.FutureConverters.FutureOps
+
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.*
-import org.springframework.web.servlet.view.RedirectView
 import org.springframework.web.servlet.{ModelAndView, View}
+import org.springframework.web.servlet.view.RedirectView
 import org.springframework.web.util.{UriComponentsBuilder, UriTemplate}
+
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.group.GroupListDao
 import ru.org.linux.rights.AddTopicChecker
@@ -28,14 +36,8 @@ import ru.org.linux.section.{Section, SectionNotFoundException, SectionService}
 import ru.org.linux.tag.{TagName, TagNotFoundException, TagPageController, TagService}
 import ru.org.linux.user.UserTagService
 
-import java.util.concurrent.CompletionStage
-import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
-import scala.jdk.CollectionConverters.SeqHasAsJava
-import scala.jdk.FutureConverters.FutureOps
-
 @Controller
-object TagTopicListController {
+object TagTopicListController:
   private val TagUriTemplate = new UriTemplate("/tag/{tag}")
   private val TagUriSectionTemplate = new UriTemplate("/tag/{tag}?section={section}")
   private val TagsUriTemplate = new UriTemplate("/tags/{tag}")
@@ -47,26 +49,28 @@ object TagTopicListController {
 
   def tagsUrl(letter: Char): String = TagsUriTemplate.expand(letter.toString).toString
 
-  private def buildTagUri(tag: String, section: Int, offset: Int) = {
+  private def buildTagUri(tag: String, section: Int, offset: Int) =
     val builder: UriComponentsBuilder = UriComponentsBuilder.fromUri(TagUriTemplate.expand(tag))
 
-    if (section != 0) {
+    if section != 0 then
       builder.queryParam("section", Integer.valueOf(section))
-    }
 
-    if (offset != 0) {
+    if offset != 0 then
       builder.queryParam("offset", Integer.valueOf(offset))
-    }
 
     builder.build.toUriString
-  }
-}
+end TagTopicListController
 
 @Controller
-class TagTopicListController(userTagService: UserTagService, sectionService: SectionService, tagService: TagService,
-                             topicListService: TopicListService, prepareService: TopicPrepareService,
-                             topicTagDao: TopicTagDao, groupListDao: GroupListDao,
-                             addTopicChecker: AddTopicChecker) {
+class TagTopicListController(
+    userTagService: UserTagService,
+    sectionService: SectionService,
+    tagService: TagService,
+    topicListService: TopicListService,
+    prepareService: TopicPrepareService,
+    topicTagDao: TopicTagDao,
+    groupListDao: GroupListDao,
+    addTopicChecker: AddTopicChecker):
 
   private def getTitle(tag: String, section: Section) = s"${tag.capitalize} (${section.name})"
 
@@ -74,105 +78,127 @@ class TagTopicListController(userTagService: UserTagService, sectionService: Sec
     value = Array("/tag/{tag}"),
     method = Array(RequestMethod.GET, RequestMethod.HEAD),
     params = Array("section"))
-  def tagFeed(@PathVariable tag: String,
-                @RequestParam(value = "offset", defaultValue = "0") rawOffset: Int,
-                @RequestParam(value = "section", defaultValue = "0") sectionId: Int
-  ): CompletionStage[ModelAndView] = MaybeAuthorized { implicit currentUserOpt =>
-    TagName.checkTag(tag)
+  def tagFeed(
+      @PathVariable
+      tag: String,
+      @RequestParam(value = "offset", defaultValue = "0")
+      rawOffset: Int,
+      @RequestParam(value = "section", defaultValue = "0")
+      sectionId: Int): CompletionStage[ModelAndView] =
+    MaybeAuthorized { implicit currentUserOpt =>
+      TagName.checkTag(tag)
 
-    val deadline = TagPageController.Timeout.fromNow
+      val deadline = TagPageController.Timeout.fromNow
 
-    val section = sectionService.getSection(sectionId)
+      val section = sectionService.getSection(sectionId)
 
-    (tagService.getTagInfo(tag, skipZero = true) match {
-      case Some(tagInfo) =>
-        // не дёргаем OpenSearch для несуществующего тега
-        val countF = tagService.countTagTopics(tag = tag, section = Some(section), deadline = deadline)
+      (
+        tagService.getTagInfo(tag, skipZero = true) match
+          case Some(tagInfo) =>
+            // не дёргаем OpenSearch для несуществующего тега
+            val countF = tagService.countTagTopics(tag = tag, section = Some(section), deadline = deadline)
 
-        val forumMode = section.id == Section.Forum
+            val forumMode = section.id == Section.Forum
 
-        val modelAndView = new ModelAndView(if (forumMode) "tag-topics-forum-new" else "tag-topics")
+            val modelAndView =
+              new ModelAndView(
+                if forumMode then
+                  "tag-topics-forum-new"
+                else
+                  "tag-topics")
 
-        modelAndView.addObject("section", section)
+            modelAndView.addObject("section", section)
 
-        modelAndView.addObject("tagTitle", tag.capitalize)
-        modelAndView.addObject("ptitle", getTitle(tag, section))
+            modelAndView.addObject("tagTitle", tag.capitalize)
+            modelAndView.addObject("ptitle", getTitle(tag, section))
 
-        val offset = TopicListService.fixOffset(rawOffset)
+            val offset = TopicListService.fixOffset(rawOffset)
 
-        modelAndView.addObject("offsetNavigation", true)
-        modelAndView.addObject("tag", tag)
-        modelAndView.addObject("section", sectionId)
-        modelAndView.addObject("offset", offset)
+            modelAndView.addObject("offsetNavigation", true)
+            modelAndView.addObject("tag", tag)
+            modelAndView.addObject("section", sectionId)
+            modelAndView.addObject("offset", offset)
 
-        val sections = topicTagDao.getTagSections(tagInfo.id).map(sectionService.idToSection)
+            val sections = topicTagDao.getTagSections(tagInfo.id).map(sectionService.idToSection)
 
-        modelAndView.addObject("sectionList", sections.asJava)
+            modelAndView.addObject("sectionList", sections.asJava)
 
-        currentUserOpt.opt.foreach { currentUser =>
-          modelAndView.addObject("showFavoriteTagButton", !userTagService.hasFavoriteTag(currentUser.user, tag))
-          modelAndView.addObject("showUnFavoriteTagButton", userTagService.hasFavoriteTag(currentUser.user, tag))
+            currentUserOpt
+              .opt
+              .foreach { currentUser =>
+                modelAndView.addObject("showFavoriteTagButton", !userTagService.hasFavoriteTag(currentUser.user, tag))
+                modelAndView.addObject("showUnFavoriteTagButton", userTagService.hasFavoriteTag(currentUser.user, tag))
 
-          if (!currentUser.moderator) {
-            modelAndView.addObject("showIgnoreTagButton", !userTagService.hasIgnoreTag(currentUser.user, tag))
-            modelAndView.addObject("showUnIgnoreTagButton", userTagService.hasIgnoreTag(currentUser.user, tag))
-          }
-        }
+                if !currentUser.moderator then
+                  modelAndView.addObject("showIgnoreTagButton", !userTagService.hasIgnoreTag(currentUser.user, tag))
+                  modelAndView.addObject("showUnIgnoreTagButton", userTagService.hasIgnoreTag(currentUser.user, tag))
+              }
 
+            val (preparedTopics, pageSize) =
+              if forumMode then
+                (
+                  groupListDao.getSectionListTopics(section, offset, tagInfo.id).map(prepareService.prepareListItem),
+                  currentUserOpt.profile.topics)
+              else
+                val topics = topicListService.getTopicsFeed(
+                  section,
+                  None,
+                  Some(tag),
+                  offset,
+                  None,
+                  20,
+                  noTalks = false,
+                  tech = false)
 
-        val (preparedTopics, pageSize) = if (forumMode) {
-          (groupListDao.getSectionListTopics(section, offset, tagInfo.id).map(prepareService.prepareListItem),
-            currentUserOpt.profile.topics)
-        } else {
-          val topics = topicListService.getTopicsFeed(section, None, Some(tag), offset, None, 20, noTalks = false, tech = false)
+                (prepareService.prepareTopics(topics, loadUserpics = false), 20)
 
-          (prepareService.prepareTopics(topics, loadUserpics = false), 20)
-        }
+            modelAndView.addObject("messages", preparedTopics.asJava)
 
-        modelAndView.addObject("messages", preparedTopics.asJava)
+            modelAndView.addObject("url", TagTopicListController.tagListUrl(tag))
+            modelAndView.addObject("favsCount", userTagService.countFavs(tagInfo.id))
+            modelAndView.addObject("ignoreCount", userTagService.countIgnore(tagInfo.id))
 
-        modelAndView.addObject("url", TagTopicListController.tagListUrl(tag))
-        modelAndView.addObject("favsCount", userTagService.countFavs(tagInfo.id))
-        modelAndView.addObject("ignoreCount", userTagService.countIgnore(tagInfo.id))
+            if offset < TopicListService.MaxOffset && preparedTopics.size == pageSize then
+              modelAndView.addObject("nextLink", TagTopicListController.buildTagUri(tag, sectionId, offset + pageSize))
 
-        if (offset < TopicListService.MaxOffset && preparedTopics.size == pageSize) {
-          modelAndView.addObject("nextLink", TagTopicListController.buildTagUri(tag, sectionId, offset + pageSize))
-        }
+            if offset > pageSize then
+              modelAndView.addObject("prevLink", TagTopicListController.buildTagUri(tag, sectionId, offset - pageSize))
 
-        if (offset > pageSize) {
-          modelAndView.addObject("prevLink", TagTopicListController.buildTagUri(tag, sectionId, offset - pageSize))
-        }
+            val postingCheck = addTopicChecker.checkTopicPosting(section)
 
-        val postingCheck = addTopicChecker.checkTopicPosting(section)
-        
-        if postingCheck.permitted then
-          modelAndView.addObject("addUrl", AddTopicController.getAddUrl(section, tag))
-        else
-          modelAndView.addObject("addUrlReason", postingCheck.reason)
+            if postingCheck.permitted then
+              modelAndView.addObject("addUrl", AddTopicController.getAddUrl(section, tag))
+            else
+              modelAndView.addObject("addUrlReason", postingCheck.reason)
 
-        if (preparedTopics.isEmpty) {
-          Future.successful(new ModelAndView("errors/code404"))
-        } else {
-          // при недоступности OpenSearch счётчик берём из БД (tags_values.counter)
-          countF.map { count =>
-            modelAndView.addObject("counter", count.getOrElse(tagInfo.topicCount.toLong))
-            modelAndView
-          }
-        }
-      case None =>
-        tagService.getTagBySynonym(tag).map { mainName =>
-          Future.successful(new ModelAndView(new RedirectView(TagTopicListController.buildTagUri(mainName.name, sectionId, 0), false, false)))
-        }.getOrElse(throw new TagNotFoundException())
-    }).asJava
-  }
+            if preparedTopics.isEmpty then
+              Future.successful(new ModelAndView("errors/code404"))
+            else
+              // при недоступности OpenSearch счётчик берём из БД (tags_values.counter)
+              countF.map { count =>
+                modelAndView.addObject("counter", count.getOrElse(tagInfo.topicCount.toLong))
+                modelAndView
+              }
+          case None =>
+            tagService
+              .getTagBySynonym(tag)
+              .map { mainName =>
+                Future.successful(
+                  new ModelAndView(
+                    new RedirectView(TagTopicListController.buildTagUri(mainName.name, sectionId, 0), false, false)))
+              }
+              .getOrElse(throw new TagNotFoundException())
+      ).asJava
+    }
 
   @RequestMapping(
     value = Array("/view-news.jsp"),
     method = Array(RequestMethod.GET, RequestMethod.HEAD),
     params = Array("tag"))
-  def tagFeedOld(@RequestParam tag: String): View = new RedirectView(TagTopicListController.tagListUrl(tag))
+  def tagFeedOld(
+      @RequestParam
+      tag: String): View = new RedirectView(TagTopicListController.tagListUrl(tag))
 
-  @ExceptionHandler(Array(classOf[SectionNotFoundException]))
-  @ResponseStatus(HttpStatus.NOT_FOUND)
+  @ExceptionHandler(Array(classOf[SectionNotFoundException])) @ResponseStatus(HttpStatus.NOT_FOUND)
   def handleNotFoundException = new ModelAndView("errors/code404")
-}
+end TagTopicListController

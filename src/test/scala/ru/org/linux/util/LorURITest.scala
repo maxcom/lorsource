@@ -15,15 +15,17 @@
 
 package ru.org.linux.util
 
+import java.sql.Timestamp
+import java.time.Instant
+
+import scala.compiletime.uninitialized
+
 import munit.FunSuite
 import org.mockito.Mockito.{mock, when}
+
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.reaction.Reactions
 import ru.org.linux.topic.{Topic, TopicDao}
-
-import java.sql.Timestamp
-import java.time.Instant
-import scala.compiletime.uninitialized
 
 class LorURITest extends FunSuite:
   private var messageDao: TopicDao = uninitialized
@@ -34,18 +36,55 @@ class LorURITest extends FunSuite:
   private val Now = Timestamp.from(Instant.now())
 
   private def mkTopic(id: Int, groupId: Int): Topic =
-    Topic(id = id, postscore = 0, sticky = false, linktext = null, url = null, rawTitle = "",
-      authorUserId = 0, groupId = groupId, deleted = false, expired = false, commitby = 0,
-      postdate = Now, commitDate = null, groupUrl = "", lastModified = Now, sectionId = 0,
-      commentCount = 0, commited = false, notop = false, userAgentId = 0, postIP = "",
-      resolved = false, minor = false, draft = false, allowAnonymous = false,
-      reactions = Reactions.empty, expireDate = null, openWarnings = 0)
+    Topic(
+      id = id,
+      postscore = 0,
+      sticky = false,
+      linktext = null,
+      url = null,
+      rawTitle = "",
+      authorUserId = 0,
+      groupId = groupId,
+      deleted = false,
+      expired = false,
+      commitby = 0,
+      postdate = Now,
+      commitDate = null,
+      groupUrl = "",
+      lastModified = Now,
+      sectionId = 0,
+      commentCount = 0,
+      commited = false,
+      notop = false,
+      userAgentId = 0,
+      postIP = "",
+      resolved = false,
+      minor = false,
+      draft = false,
+      allowAnonymous = false,
+      reactions = Reactions.empty,
+      expireDate = null,
+      openWarnings = 0
+    )
 
   private def mkGroup(id: Int, sectionId: Int, urlName: String): Group =
-    Group(premoderated = false, pollPostAllowed = false, linksAllowed = false, sectionId = sectionId,
-      defaultLinkText = "", urlName = urlName, image = "", topicRestriction = 0,
-      commentsRestriction = 0, id = id, stat3 = 0, resolvable = true, title = "", info = "",
-      longInfo = "")
+    Group(
+      premoderated = false,
+      pollPostAllowed = false,
+      linksAllowed = false,
+      sectionId = sectionId,
+      defaultLinkText = "",
+      urlName = urlName,
+      image = "",
+      topicRestriction = 0,
+      commentsRestriction = 0,
+      id = id,
+      stat3 = 0,
+      resolvable = true,
+      title = "",
+      info = "",
+      longInfo = ""
+    )
 
   override def beforeEach(context: BeforeEach): Unit =
     mainURI = LorURI.parse("http://127.0.0.1:8080/")
@@ -76,6 +115,7 @@ class LorURITest extends FunSuite:
     when(messageDao.getById(6890857)).thenReturn(message3)
     when(messageDao.getById(1948661)).thenReturn(message12)
     when(messageDao.getById(6944260)).thenReturn(message15)
+  end beforeEach
 
   test("test1"):
     val url1 = "http://127.0.0.1:8080/news/debian/6753486#comment-6753612"
@@ -88,7 +128,8 @@ class LorURITest extends FunSuite:
     assertEquals(6753486, lorURI.getMessageId)
     assertEquals(6753612, lorURI.getCommentId)
     assertEquals("https://127.0.0.1:8085/news/debian/6753486#comment-6753612", lorURI.canonize(canon))
-    assertEquals("https://127.0.0.1:8085/news/debian/6753486?cid=6753612",
+    assertEquals(
+      "https://127.0.0.1:8085/news/debian/6753486?cid=6753612",
       lorURI.formatJump(messageDao, groupService, canon))
 
   test("test1n"):
@@ -102,7 +143,8 @@ class LorURITest extends FunSuite:
     assertEquals(6753486, lorURI.getMessageId)
     assertEquals(6753612, lorURI.getCommentId)
     assertEquals("https://127.0.0.1:8085/news/debian/6753486?cid=6753612", lorURI.canonize(canon))
-    assertEquals("https://127.0.0.1:8085/news/debian/6753486?cid=6753612",
+    assertEquals(
+      "https://127.0.0.1:8085/news/debian/6753486?cid=6753612",
       lorURI.formatJump(messageDao, groupService, canon))
 
   test("test2"):
@@ -124,9 +166,11 @@ class LorURITest extends FunSuite:
     assert(lorURI.isTrueLorUrl)
     assert(lorURI.isMessageUrl)
     assert(lorURI.isCommentUrl)
-    assertEquals("https://127.0.0.1:8085/forum/general/6890857/page2?lastmod=1319022386177#comment-6892917",
+    assertEquals(
+      "https://127.0.0.1:8085/forum/general/6890857/page2?lastmod=1319022386177#comment-6892917",
       lorURI.canonize(canon))
-    assertEquals("https://127.0.0.1:8085/forum/general/6890857?cid=6892917",
+    assertEquals(
+      "https://127.0.0.1:8085/forum/general/6890857?cid=6892917",
       lorURI.formatJump(messageDao, groupService, canon))
 
   test("test4"):
@@ -153,7 +197,8 @@ class LorURITest extends FunSuite:
 
   test("test6"):
     // search url
-    val url6 = "http://127.0.0.1:8080/search.jsp?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on"
+    val url6 =
+      "http://127.0.0.1:8080/search.jsp?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on"
     val lorURI = new LorURL(mainURI, url6)
     assertEquals(-1, lorURI.getMessageId)
     assertEquals(-1, lorURI.getCommentId)
@@ -161,7 +206,8 @@ class LorURITest extends FunSuite:
     assert(!lorURI.isMessageUrl)
     assert(!lorURI.isCommentUrl)
     assertEquals("", lorURI.formatJump(messageDao, groupService, canon))
-    assertEquals("https://127.0.0.1:8085/search.jsp?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on",
+    assertEquals(
+      "https://127.0.0.1:8085/search.jsp?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on",
       lorURI.canonize(canon))
 
   test("test7"):
@@ -174,7 +220,8 @@ class LorURITest extends FunSuite:
     assert(!lorURI.isMessageUrl)
     assert(!lorURI.isCommentUrl)
     assertEquals("", lorURI.formatJump(messageDao, groupService, canon))
-    assertEquals("https://127.0.0.1:8085/search.jsp?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on",
+    assertEquals(
+      "https://127.0.0.1:8085/search.jsp?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on",
       lorURI.canonize(canon))
 
   test("test8"):
@@ -197,7 +244,8 @@ class LorURITest extends FunSuite:
     assert(lorURI.isTrueLorUrl)
     assert(lorURI.isMessageUrl)
     assert(lorURI.isCommentUrl)
-    assertEquals("https://127.0.0.1:8085/forum/security/1948661?cid=1948668",
+    assertEquals(
+      "https://127.0.0.1:8085/forum/security/1948661?cid=1948668",
       lorURI.formatJump(messageDao, groupService, canon))
 
   test("test13"):
@@ -223,7 +271,8 @@ class LorURITest extends FunSuite:
     assert(lorURI1.isMessageUrl)
     assert(lorURI1.isCommentUrl)
     assertEquals("https://127.0.0.1:8085/jump-message.jsp?msgid=6890857&amp;cid=6892917", lorURI1.canonize(canon))
-    assertEquals("https://127.0.0.1:8085/forum/general/6890857?cid=6892917",
+    assertEquals(
+      "https://127.0.0.1:8085/forum/general/6890857?cid=6892917",
       lorURI1.formatJump(messageDao, groupService, canon))
 
     assertEquals(6890857, lorURI2.getMessageId)
@@ -232,7 +281,8 @@ class LorURITest extends FunSuite:
     assert(lorURI2.isMessageUrl)
     assert(lorURI2.isCommentUrl)
     assertEquals("https://127.0.0.1:8085/jump-message.jsp?msgid=6890857&amp;cid=6892917", lorURI2.canonize(canon))
-    assertEquals("https://127.0.0.1:8085/forum/general/6890857?cid=6892917",
+    assertEquals(
+      "https://127.0.0.1:8085/forum/general/6890857?cid=6892917",
       lorURI2.formatJump(messageDao, groupService, canon))
 
   test("test15"):
@@ -246,9 +296,11 @@ class LorURITest extends FunSuite:
     assert(lorURI1.isTrueLorUrl)
     assert(lorURI1.isMessageUrl)
     assert(lorURI1.isCommentUrl)
-    assertEquals("https://127.0.0.1:8085/forum/linux-org-ru/6944260/page4?lastmod=1320084656912#comment-6944831",
+    assertEquals(
+      "https://127.0.0.1:8085/forum/linux-org-ru/6944260/page4?lastmod=1320084656912#comment-6944831",
       lorURI1.canonize(canon))
-    assertEquals("https://127.0.0.1:8085/forum/linux-org-ru/6944260?cid=6944831",
+    assertEquals(
+      "https://127.0.0.1:8085/forum/linux-org-ru/6944260?cid=6944831",
       lorURI1.formatJump(messageDao, groupService, canon))
 
     assertEquals(6944260, lorURI2.getMessageId)
@@ -256,9 +308,11 @@ class LorURITest extends FunSuite:
     assert(lorURI2.isTrueLorUrl)
     assert(lorURI2.isMessageUrl)
     assert(lorURI2.isCommentUrl)
-    assertEquals("https://127.0.0.1:8085/forum/linux-org-ru/6944260/page4?lastmod=1320084656912#comment-6944831",
+    assertEquals(
+      "https://127.0.0.1:8085/forum/linux-org-ru/6944260/page4?lastmod=1320084656912#comment-6944831",
       lorURI2.canonize(canon))
-    assertEquals("https://127.0.0.1:8085/forum/linux-org-ru/6944260?cid=6944831",
+    assertEquals(
+      "https://127.0.0.1:8085/forum/linux-org-ru/6944260?cid=6944831",
       lorURI2.formatJump(messageDao, groupService, canon))
 
   test("testForumatUrlBody"):
@@ -269,36 +323,54 @@ class LorURITest extends FunSuite:
     assertEquals(20, uri1.formatUrlBody(20).length)
     assertEquals("127.0.0.1:8080/forum/security/1948661?cid=1948668", uri1.formatUrlBody(80))
     // url == mainURL и mainURL host
-    val uri2 = new LorURL(mainLORURI, "https://www.linux.org.ru/search.jsp?q=%D0%B1%D0%BB%D1%8F&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on")
+    val uri2 =
+      new LorURL(
+        mainLORURI,
+        "https://www.linux.org.ru/search.jsp?q=%D0%B1%D0%BB%D1%8F&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on")
     assertEquals("www.linux.org.ru/...", uri2.formatUrlBody(10))
     assertEquals("www.linux.org.ru/...", uri2.formatUrlBody(20))
     assertEquals(20, uri2.formatUrlBody(20).length)
-    assertEquals("www.linux.org.ru/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_usertop...", uri2.formatUrlBody(80))
+    assertEquals(
+      "www.linux.org.ru/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_usertop...",
+      uri2.formatUrlBody(80))
     assertEquals(80, uri2.formatUrlBody(80).length)
     // unescaped url == mainURL и mainURL host
-    val uri3 = new LorURL(mainLORURI, "https://www.linux.org.ru/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on")
+    val uri3 =
+      new LorURL(
+        mainLORURI,
+        "https://www.linux.org.ru/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on")
     assertEquals("www.linux.org.ru/...", uri3.formatUrlBody(10))
     assertEquals("www.linux.org.ru/...", uri3.formatUrlBody(20))
     assertEquals(20, uri3.formatUrlBody(20).length)
-    assertEquals("www.linux.org.ru/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_usertop...", uri3.formatUrlBody(80))
+    assertEquals(
+      "www.linux.org.ru/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_usertop...",
+      uri3.formatUrlBody(80))
     assertEquals(80, uri3.formatUrlBody(80).length)
 
     // unescaped url != mainURL и mainURL host
-    val uri4 = new LorURL(mainLORURI, "https://example.com/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on")
+    val uri4 =
+      new LorURL(mainLORURI, "https://example.com/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on")
     assertEquals("https:/...", uri4.formatUrlBody(10))
     assertEquals(10, uri4.formatUrlBody(10).length)
     assertEquals("https://example.c...", uri4.formatUrlBody(20))
     assertEquals(20, uri4.formatUrlBody(20).length)
-    assertEquals("https://example.com/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_user...", uri4.formatUrlBody(80))
+    assertEquals(
+      "https://example.com/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_user...",
+      uri4.formatUrlBody(80))
     assertEquals(80, uri4.formatUrlBody(80).length)
 
     // escaped url != mainURL и mainURL host
-    val uri5 = new LorURL(mainLORURI, "https://example.com/search.jsp?q=%D0%B1%D0%BB%D1%8F&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on")
+    val uri5 =
+      new LorURL(
+        mainLORURI,
+        "https://example.com/search.jsp?q=%D0%B1%D0%BB%D1%8F&oldQ=&range=ALL&interval=ALL&user=&_usertopic=on")
     assertEquals("https:/...", uri5.formatUrlBody(10))
     assertEquals(10, uri5.formatUrlBody(10).length)
     assertEquals("https://example.c...", uri5.formatUrlBody(20))
     assertEquals(20, uri5.formatUrlBody(20).length)
-    assertEquals("https://example.com/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_user...", uri5.formatUrlBody(80))
+    assertEquals(
+      "https://example.com/search.jsp?q=бля&oldQ=&range=ALL&interval=ALL&user=&_user...",
+      uri5.formatUrlBody(80))
     assertEquals(80, uri5.formatUrlBody(80).length)
 
   test("testBadId"):
@@ -320,3 +392,4 @@ class LorURITest extends FunSuite:
     assert(uri.isTrueLorUrl)
     assert(uri.isMessageUrl)
     assertEquals(6893165, uri.getMessageId)
+end LorURITest

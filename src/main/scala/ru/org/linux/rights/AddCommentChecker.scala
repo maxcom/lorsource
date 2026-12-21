@@ -16,6 +16,7 @@
 package ru.org.linux.rights
 
 import org.springframework.stereotype.Service
+
 import ru.org.linux.auth.AnySession
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.topic.Topic
@@ -52,3 +53,4 @@ class AddCommentChecker(groupService: GroupService, postScoreChecker: PostScoreC
     val group = groupService.getGroup(topic.groupId)
 
     checkCommentPosting(group, topic)
+end AddCommentChecker

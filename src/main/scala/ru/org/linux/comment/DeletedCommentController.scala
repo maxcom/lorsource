@@ -15,19 +15,20 @@
 
 package ru.org.linux.comment
 
+import scala.annotation.tailrec
+import scala.jdk.CollectionConverters.{MapHasAsJava, SeqHasAsJava}
+
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{RequestMapping, RequestParam}
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.auth.AuthorizedSession
 import ru.org.linux.auth.AuthUtil.AuthorizedOnlyCtx
 import ru.org.linux.msgbase.DeleteInfoDao
 import ru.org.linux.rights.ViewDeletedCommentChecker
 import ru.org.linux.site.MessageNotFoundException
-import ru.org.linux.topic.TopicPermissionService.POSTSCORE_HIDE_COMMENTS
 import ru.org.linux.topic.TopicDao
-
-import scala.annotation.tailrec
-import scala.jdk.CollectionConverters.{MapHasAsJava, SeqHasAsJava}
+import ru.org.linux.topic.TopicPermissionService.POSTSCORE_HIDE_COMMENTS
 
 @Controller
 class DeletedCommentController(
@@ -90,3 +91,4 @@ class DeletedCommentController(
       acc
 
   private def isAutoDelete(reason: String): Boolean = reason.startsWith("7.1 ")
+end DeletedCommentController

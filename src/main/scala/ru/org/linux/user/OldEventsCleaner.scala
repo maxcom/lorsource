@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2024 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -17,16 +17,13 @@ package ru.org.linux.user
 
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+
 import ru.org.linux.user.OldEventsCleaner.MaxEventsPerUser
 
 @Component
-class OldEventsCleaner(userEventService: UserEventService) {
+class OldEventsCleaner(userEventService: UserEventService):
   @Scheduled(fixedDelay = 60 * 60 * 1000, initialDelay = 5 * 60 * 1000)
-  def cleanEvents(): Unit = {
-    userEventService.cleanupOldEvents(MaxEventsPerUser)
-  }
-}
+  def cleanEvents(): Unit = userEventService.cleanupOldEvents(MaxEventsPerUser)
 
-object OldEventsCleaner {
+object OldEventsCleaner:
   val MaxEventsPerUser = 4000
-}

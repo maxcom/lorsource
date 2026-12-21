@@ -62,3 +62,4 @@ class GroupModificationControllerTest extends munit.FunSuite:
   test("plus in urlName rejected") {
     assert(validateUrlName("a+b").isDefined)
   }
+end GroupModificationControllerTest

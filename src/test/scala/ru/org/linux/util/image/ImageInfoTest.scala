@@ -16,10 +16,9 @@ package ru.org.linux.util.image
 
 import munit.FunSuite
 
-class ImageInfoTest extends FunSuite {
+class ImageInfoTest extends FunSuite:
   test("parse jpeg with exif") {
     val info = new ImageInfo("src/test/resources/images/exif.jpg")
     assertEquals(info.getWidth, 4000)
     assertEquals(info.getHeight, 3000)
   }
-}

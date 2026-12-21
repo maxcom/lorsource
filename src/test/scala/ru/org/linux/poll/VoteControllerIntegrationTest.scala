@@ -29,13 +29,14 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.{get,
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.{redirectedUrl, status}
 import org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup
 import org.springframework.web.context.WebApplicationContext
+import scalikejdbc.*
+
 import ru.org.linux.PekkoConfiguration
 import ru.org.linux.auth.{AccessViolationException, IpBlockInfo, UserDetailsImpl}
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
 import ru.org.linux.topic.{PreparedTopic, TopicDao, TopicIntegrationTestConfiguration}
 import ru.org.linux.user.{Profile, User, UserService}
-import scalikejdbc.*
 
 @WebAppConfiguration
 @ContextConfiguration(classes = Array(
@@ -88,7 +89,8 @@ class VoteControllerIntegrationTest extends FunSuite with TransactionalTestSuppo
         .update
         .apply()
 
-      val id = sql"SELECT max(id) FROM topics WHERE groupid = 19387 AND title = $title".map(rs => rs.int(1)).single.apply().get
+      val id =
+        sql"SELECT max(id) FROM topics WHERE groupid = 19387 AND title = $title".map(rs => rs.int(1)).single.apply().get
 
       sql"INSERT INTO msgbase (id, message) VALUES ($id, 'test message')".update.apply()
 
@@ -101,6 +103,7 @@ class VoteControllerIntegrationTest extends FunSuite with TransactionalTestSuppo
     val poll = pollDao.getPollByTopicId(topicId)
 
     (topicId, poll.id, poll.variants.head.id)
+  end createPollTopic
 
   test("voteOnActivePollRedirectsToTopic"):
     loginAs(userService.getUser("edo"))
@@ -134,9 +137,9 @@ class VoteControllerIntegrationTest extends FunSuite with TransactionalTestSuppo
     val (_, pollId, variantId) = createPollTopic("VoteController frozen user test")
 
     springDB.run:
-      sql"UPDATE users SET frozen_until = CURRENT_TIMESTAMP + interval '1 hour' WHERE id = ${userService.getUser("edo").id}"
-        .update
-        .apply()
+      sql"UPDATE users SET frozen_until = CURRENT_TIMESTAMP + interval '1 hour' WHERE id = ${userService
+          .getUser("edo")
+          .id}".update.apply()
 
     loginAs(userService.getUser("edo"))
 
@@ -156,9 +159,9 @@ class VoteControllerIntegrationTest extends FunSuite with TransactionalTestSuppo
     val (topicId, _, _) = createPollTopic("VoteController frozen button test")
 
     springDB.run:
-      sql"UPDATE users SET frozen_until = CURRENT_TIMESTAMP + interval '1 hour' WHERE id = ${userService.getUser("edo").id}"
-        .update
-        .apply()
+      sql"UPDATE users SET frozen_until = CURRENT_TIMESTAMP + interval '1 hour' WHERE id = ${userService
+          .getUser("edo")
+          .id}".update.apply()
 
     loginAs(userService.getUser("edo"))
 

@@ -14,9 +14,9 @@
  */
 package ru.org.linux.comment
 
-import ru.org.linux.user.User
-
 import scala.beans.BeanProperty
+
+import ru.org.linux.user.User
 
 case class PreparedRSSComment(
     @BeanProperty

@@ -14,14 +14,15 @@
  */
 package ru.org.linux.msgbase
 
+import java.sql.SQLException
+
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.site.MessageNotFoundException
-import scalikejdbc.*
-
-import java.sql.SQLException
 
 @Repository
 class MsgbaseDao(springDB: SpringDB):
@@ -57,3 +58,4 @@ class MsgbaseDao(springDB: SpringDB):
 
   def appendMessage(msgid: Int, text: String)(using Transaction): Unit =
     sql"UPDATE msgbase SET message=message||$text WHERE id=$msgid".update.apply()
+end MsgbaseDao

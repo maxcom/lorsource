@@ -15,9 +15,10 @@
 package ru.org.linux
 
 import org.springframework.context.annotation.{Bean, Configuration}
-import ru.org.linux.spring.SiteConfig
 import sttp.client4.*
 import sttp.client4.httpclient.HttpClientSyncBackend
+
+import ru.org.linux.spring.SiteConfig
 
 @Configuration
 class HttpClientConfiguration:

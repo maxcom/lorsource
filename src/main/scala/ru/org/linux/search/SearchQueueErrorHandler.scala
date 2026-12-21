@@ -14,13 +14,14 @@
  */
 package ru.org.linux.search
 
+import java.time.Duration
+
+import scala.collection.mutable
+
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.core.NestedExceptionUtils
 import org.springframework.stereotype.Component
 import org.springframework.util.ErrorHandler
-
-import java.time.Duration
-import scala.collection.mutable
 
 /** Обработчик ошибок потребителя очереди индексации (jmsContainer): подавляет одинаковые повторяющиеся сбои в логе и
   * задаёт паузу между повторами. Полный stack trace пишется при первой ошибке сигнатуры и далее не чаще раза в пять
@@ -53,6 +54,7 @@ class SearchQueueErrorHandler extends ErrorHandler with StrictLogging:
     catch
       case _: InterruptedException =>
         Thread.currentThread().interrupt()
+end SearchQueueErrorHandler
 
 object SearchQueueErrorHandler:
   /** Полный stack trace одной и той же ошибки — не чаще этого интервала. */
@@ -100,3 +102,5 @@ object SearchQueueErrorHandler:
             // окно не сдвигается: при непрерывном сбое полная запись повторяется раз в интервал, а не один раз
             entries.update(sig, Entry(entry.lastLoggedAt, entry.suppressed + 1))
             LogDecision.Suppress
+  end Suppressor
+end SearchQueueErrorHandler

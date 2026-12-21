@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2023 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -14,16 +14,16 @@
  */
 package ru.org.linux.poll
 
-import io.circe.{Decoder, Encoder}
-
 import java.util
-import io.circe.generic.semiauto.*
 
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 import scala.collection.immutable.TreeMap
 import scala.jdk.CollectionConverters.*
 
-object Poll {
+import io.circe.{Decoder, Encoder}
+import io.circe.generic.semiauto.*
+
+object Poll:
   val MaxPollSize = 15
   val OrderId = 1
   val OrderVotes = 2
@@ -31,24 +31,37 @@ object Poll {
   def apply(id: Int, topic: Int, multiSelect: Boolean, variants: java.util.List[PollVariant]): Poll =
     Poll(id, topic, multiSelect, variants.asScala.toSeq)
 
-
   given Encoder[Poll] = deriveEncoder[Poll]
   given Decoder[Poll] = deriveDecoder[Poll]
-}
 
-case class Poll(@BeanProperty id: Int, @BeanProperty topic: Int, @BooleanBeanProperty multiSelect: Boolean,
-                variants: Seq[PollVariant]) {
+case class Poll(
+    @BeanProperty
+    id: Int,
+    @BeanProperty
+    topic: Int,
+    @BooleanBeanProperty
+    multiSelect: Boolean,
+    variants: Seq[PollVariant]):
   def getVariants: java.util.List[PollVariant] = variants.asJava
-}
 
-object PollVariant {
+object PollVariant:
   def toMap(list: java.lang.Iterable[PollVariant]): util.Map[Integer, String] =
     list.asScala.map(v => Integer.valueOf(v.id) -> v.label).to(TreeMap).asJava
 
   given Encoder[PollVariant] = deriveEncoder[PollVariant]
   given Decoder[PollVariant] = deriveDecoder[PollVariant]
-}
 
-case class PollVariant(@BeanProperty id: Int, @BeanProperty label: String)
-case class PollVariantResult(@BeanProperty id: Int, @BeanProperty label: String, @BeanProperty votes: Int,
-                            @BooleanBeanProperty userVoted: Boolean)
+case class PollVariant(
+    @BeanProperty
+    id: Int,
+    @BeanProperty
+    label: String)
+case class PollVariantResult(
+    @BeanProperty
+    id: Int,
+    @BeanProperty
+    label: String,
+    @BeanProperty
+    votes: Int,
+    @BooleanBeanProperty
+    userVoted: Boolean)

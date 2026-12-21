@@ -14,6 +14,13 @@
  */
 package ru.org.linux.user
 
+import java.time.Instant
+import java.util.concurrent.CompletionStage
+
+import scala.annotation.unused
+import scala.beans.BeanProperty
+import scala.compiletime.uninitialized
+
 import com.google.common.base.Strings
 import jakarta.mail.internet.AddressException
 import jakarta.servlet.http.HttpServletRequest
@@ -22,16 +29,11 @@ import org.springframework.stereotype.Controller
 import org.springframework.validation.BindingResult
 import org.springframework.web.bind.annotation.{ModelAttribute, RequestAttribute, RequestMapping, RequestMethod}
 import org.springframework.web.servlet.ModelAndView
-import ru.org.linux.auth.AuthUtil.MaybeAuthorized
+
 import ru.org.linux.auth.{AccessViolationException, CaptchaService, LoginController, SecretTokenService}
+import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.email.EmailService
 import ru.org.linux.spring.SiteConfig
-
-import java.time.Instant
-import java.util.concurrent.CompletionStage
-import scala.annotation.unused
-import scala.beans.BeanProperty
-import scala.compiletime.uninitialized
 
 @Controller @RequestMapping(Array("/lostpwd.jsp"))
 class LostPasswordController(
@@ -43,8 +45,9 @@ class LostPasswordController(
     scheduler: Scheduler,
     siteConfig: SiteConfig):
   @RequestMapping(method = Array(RequestMethod.GET))
-  def showForm(@unused @ModelAttribute("form") form: LostPasswordRequest): ModelAndView =
-    new ModelAndView("lostpwd-form")
+  def showForm(
+      @unused @ModelAttribute("form")
+      form: LostPasswordRequest): ModelAndView = new ModelAndView("lostpwd-form")
 
   @RequestMapping(method = Array(RequestMethod.POST))
   def sendPassword(
@@ -93,6 +96,7 @@ class LostPasswordController(
                   case _: AddressException =>
                     errors.rejectValue("email", null, "Incorrect email address")
                     formErrorView(form, errors)
+        end if
     }
 
   private def formErrorView(form: LostPasswordRequest, errors: BindingResult): ModelAndView =
@@ -100,6 +104,7 @@ class LostPasswordController(
     mav.addObject("form", form)
     mav.addObject(BindingResult.MODEL_KEY_PREFIX + "form", errors)
     mav
+end LostPasswordController
 
 class LostPasswordRequest:
   @BeanProperty

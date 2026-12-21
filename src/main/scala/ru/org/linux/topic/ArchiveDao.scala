@@ -14,15 +14,16 @@
  */
 package ru.org.linux.topic
 
+import scala.beans.BeanProperty
+import scala.jdk.CollectionConverters.*
+
+import org.jspecify.annotations.Nullable
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.Section
-import scalikejdbc.*
-
-import scala.beans.BeanProperty
-import scala.jdk.CollectionConverters.*
-import org.jspecify.annotations.Nullable
 
 case class ArchiveStats(
     @BeanProperty
@@ -50,7 +51,8 @@ class ArchiveDao(springDB: SpringDB):
     val result = springDB.run:
       val groupIdClause = group.map(g => sqls"groupid = ${g.id}").getOrElse(sqls"groupid IS NULL")
 
-      sql"SELECT year, month, c FROM monthly_stats WHERE section = ${section.id} AND $groupIdClause ORDER BY year, month"
+      sql"SELECT year, month, c FROM monthly_stats WHERE section = ${section
+          .id} AND $groupIdClause ORDER BY year, month"
         .map(rs => ArchiveStats(section, group.orNull, rs.int("year"), rs.int("month"), rs.int("c")))
         .list
         .apply()

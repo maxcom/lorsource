@@ -18,6 +18,7 @@ package ru.org.linux.auth
 import com.typesafe.scalalogging.StrictLogging
 import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
 import org.springframework.web.servlet.HandlerInterceptor
+
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.gallery.{Image, ImageDao, ImageNotFoundException}
 import ru.org.linux.group.GroupService
@@ -25,68 +26,69 @@ import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.topic.{Topic, TopicPermissionService, TopicService}
 import ru.org.linux.user.UserService
 
-class GalleryPermissionInterceptor(imageDao: ImageDao, topicService: TopicService, groupService: GroupService,
-                                   topicPermissionService: TopicPermissionService, userService: UserService)
-  extends HandlerInterceptor with StrictLogging {
+class GalleryPermissionInterceptor(
+    imageDao: ImageDao,
+    topicService: TopicService,
+    groupService: GroupService,
+    topicPermissionService: TopicPermissionService,
+    userService: UserService)
+    extends HandlerInterceptor
+    with StrictLogging:
 
   import GalleryPermissionInterceptor.*
 
-  override def preHandle(request: HttpServletRequest, response: HttpServletResponse,
-                         handler: scala.Any): Boolean = MaybeAuthorized { implicit session =>
-    val uri = request.getRequestURI.drop(1)
+  override def preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: scala.Any): Boolean =
+    MaybeAuthorized { implicit session =>
+      val uri = request.getRequestURI.drop(1)
 
-    val (continue, code) = if (uri.startsWith("gallery/preview/")) {
-      (session.authorized, 403)
-    } else if (uri.startsWith("images/")) {
-      logger.debug(s"Checking ${request.getRequestURI}")
+      val (continue, code) =
+        if uri.startsWith("gallery/preview/") then
+          (session.authorized, 403)
+        else if uri.startsWith("images/") then
+          logger.debug(s"Checking ${request.getRequestURI}")
 
-      uri match {
-        case ImagesPattern(id) =>
-          try {
-            val image = imageDao.getImage(id.toInt)
-            val topic = topicService.getById(image.topicId)
+          uri match
+            case ImagesPattern(id) =>
+              try
+                val image = imageDao.getImage(id.toInt)
+                val topic = topicService.getById(image.topicId)
 
-            (visible(topic, image), 403)
-          } catch {
-            case _: ImageNotFoundException =>
+                (visible(topic, image), 403)
+              catch
+                case _: ImageNotFoundException =>
+                  (false, 404)
+            case other =>
+              logger.info(s"Strange URI in images: $other")
               (false, 404)
-          }
-        case other =>
-          logger.info(s"Strange URI in images: $other")
-          (false, 404)
-      }
-    } else {
-      (true, 200)
+        else
+          (true, 200)
+
+      if !continue then
+        response.sendError(code)
+
+      continue
     }
 
-    if (!continue) {
-      response.sendError(code)
-    }
+  private def visible(topic: Topic, image: Image)(using session: AnySession): Boolean =
+    try
+      topicPermissionService.checkView(
+        groupService.getGroup(topic.groupId),
+        topic,
+        userService.getUserCached(topic.authorUserId),
+        showDeleted = false)
 
-    continue
-  }
-
-  private def visible(topic: Topic, image: Image)(using session: AnySession): Boolean = {
-    try {
-      topicPermissionService.checkView(groupService.getGroup(topic.groupId), topic,
-        userService.getUserCached(topic.authorUserId), showDeleted = false)
-
-      if (image.deleted) {
+      if image.deleted then
         topicPermissionService.canViewHistory(topic)
-      } else {
+      else
         true
-      }
-    } catch {
+    catch
       case ex: MessageNotFoundException =>
         logger.info(s"topic ${topic.id} non-visible: ${ex.getMessage}")
         false
       case ex: AccessViolationException =>
         logger.info(s"topic ${topic.id} non-visible: ${ex.getMessage}")
         false
-    }
-  }
-}
+end GalleryPermissionInterceptor
 
-object GalleryPermissionInterceptor {
+object GalleryPermissionInterceptor:
   private val ImagesPattern = "^images/(\\d+)/.*".r
-}

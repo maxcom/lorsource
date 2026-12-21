@@ -16,9 +16,10 @@ package ru.org.linux.tag
 
 import munit.FunSuite
 import org.jsoup.Jsoup
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
+
+import ru.org.linux.test.WebHelper
 
 class TagControllerWebTest extends FunSuite with WebHelper:
   private val TagImgPayload = """"><img src=x onerror=alert(1)>"""

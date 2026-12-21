@@ -14,9 +14,6 @@
  */
 package ru.org.linux.util.image
 
-import munit.FunSuite
-import ru.org.linux.util.BadImageException
-
 import java.awt.Color
 import java.awt.color.{ColorSpace, ICC_Profile}
 import java.awt.image.BufferedImage
@@ -25,6 +22,10 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.util.zip.CRC32
 import javax.imageio.ImageIO
+
+import munit.FunSuite
+
+import ru.org.linux.util.BadImageException
 
 object ImageUtilTest:
   private val MaxDimension = 300
@@ -254,6 +255,7 @@ class ImageUtilTest extends FunSuite:
     out.close()
 
     insertAfterSoi(jpeg, app1.toByteArray)
+  end jpegWithExifOrientation
 
   /** Вставляет XMP APP1-сегмент сразу после SOI. */
   private def jpegWithXmp(jpeg: Array[Byte]): Array[Byte] =
@@ -325,6 +327,7 @@ class ImageUtilTest extends FunSuite:
     System.arraycopy(chunkBytes, 0, result, ihdrEnd, chunkBytes.length)
     System.arraycopy(png, ihdrEnd, result, ihdrEnd + chunkBytes.length, png.length - ihdrEnd)
     result
+  end pngWithTextChunk
 
   private def redCorners(image: BufferedImage): Set[String] =
     val w = image.getWidth
@@ -361,3 +364,4 @@ class ImageUtilTest extends FunSuite:
     finally
       reader.dispose()
       input.close()
+end ImageUtilTest

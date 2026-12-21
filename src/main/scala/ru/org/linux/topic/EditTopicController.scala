@@ -14,6 +14,11 @@
  */
 package ru.org.linux.topic
 
+import java.beans.PropertyEditorSupport
+
+import scala.collection.mutable
+import scala.jdk.CollectionConverters.{ListHasAsScala, MapHasAsJava, SeqHasAsJava, SetHasAsJava}
+
 import com.google.common.base.Strings
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.stereotype.Controller
@@ -23,6 +28,7 @@ import org.springframework.web.bind.WebDataBinder
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.auth.*
 import ru.org.linux.auth.AuthUtil.{AuthorizedOnly, CorrectorOrModerator}
 import ru.org.linux.edithistory.{EditHistoryObjectTypeEnum, EditHistoryService}
@@ -36,10 +42,6 @@ import ru.org.linux.site.BadInputException
 import ru.org.linux.tag.{TagName, TagRef, TagService}
 import ru.org.linux.user.{User, UserErrorException, UserPropertyEditor, UserService}
 import ru.org.linux.util.ExceptionBindingErrorProcessor
-
-import java.beans.PropertyEditorSupport
-import scala.collection.mutable
-import scala.jdk.CollectionConverters.{ListHasAsScala, MapHasAsJava, SeqHasAsJava, SetHasAsJava}
 
 @Controller
 class EditTopicController(
@@ -74,11 +76,13 @@ class EditTopicController(
 
       initForm(preparedTopic, form)
 
-      val mv = new ModelAndView("edit", {
-        val params = prepareModel(preparedTopic)
-        publishParams(topic, preparedTopic, params)
-        params.asJava
-      })
+      val mv =
+        new ModelAndView(
+          "edit", {
+            val params = prepareModel(preparedTopic)
+            publishParams(topic, preparedTopic, params)
+            params.asJava
+          })
 
       mv.getModel.put("commit", true)
       mv.getModel.put("info", "Подтверждение")
@@ -154,6 +158,7 @@ class EditTopicController(
     params.put("modeFormId", messageText.markup.formId)
 
     params
+  end prepareModel
 
   private def initForm(preparedTopic: PreparedTopic, form: EditTopicRequest)(using session: AuthorizedSession): Unit =
     val message = preparedTopic.message
@@ -193,15 +198,12 @@ class EditTopicController(
       form.multiselect = poll.multiSelect
 
     form.uploadedImages =
-      new Array[String](
-        Math.max(
-          0,
-          permissionService.imageLimit(preparedTopic.section) - preparedTopic.images.size()))
+      new Array[String](Math.max(0, permissionService.imageLimit(preparedTopic.section) - preparedTopic.images.size()))
 
     form.deleteImages = new Array[Int](0)
+  end initForm
 
-  /** Отмеченные в форме id сверяются с изображениями самого топика: чужой или уже удалённый id
-    * игнорируется.
+  /** Отмеченные в форме id сверяются с изображениями самого топика: чужой или уже удалённый id игнорируется.
     */
   private def imagesMarkedForDelete(preparedTopic: PreparedTopic, form: EditTopicRequest): Seq[Image] =
     val marked = Option(form.deleteImages).getOrElse(Array.empty[Int]).toSet
@@ -369,31 +371,32 @@ class EditTopicController(
       if doPublish && !preview && !errors.hasErrors then
         publishCheck(preparedTopic).checkOrError(errors)
 
-      val performed = if !preview && !errors.hasErrors then
-        val changed = topicService.updateAndCommit(
-          newMsg = newMsg,
-          oldMsg = topic,
-          user = currentUser.user,
-          newTags = newTags,
-          newText = newText,
-          commit = commit,
-          publish = doPublish,
-          changeGroupId = Option[Integer](changeGroupId).map(_.toInt),
-          bonus = form.bonus,
-          pollVariants = newPoll.map(_.variants),
-          multiselect = form.multiselect,
-          editorBonus = form.editorBonusScala,
-          images = imagePreviews,
-          deleteImages = imagesToDelete
-        )
+      val performed =
+        if !preview && !errors.hasErrors then
+          val changed = topicService.updateAndCommit(
+            newMsg = newMsg,
+            oldMsg = topic,
+            user = currentUser.user,
+            newTags = newTags,
+            newText = newText,
+            commit = commit,
+            publish = doPublish,
+            changeGroupId = Option[Integer](changeGroupId).map(_.toInt),
+            bonus = form.bonus,
+            pollVariants = newPoll.map(_.variants),
+            multiselect = form.multiselect,
+            editorBonus = form.editorBonusScala,
+            images = imagePreviews,
+            deleteImages = imagesToDelete
+          )
 
-        if changed || commit || doPublish then
-          true
+          if changed || commit || doPublish then
+            true
+          else
+            errors.reject(null, "Нет изменений")
+            false
         else
-          errors.reject(null, "Нет изменений")
           false
-      else
-        false
 
       if performed then
         if doPublish && preparedTopic.section.premoderated then
@@ -412,10 +415,12 @@ class EditTopicController(
             newPoll,
             newText,
             imagePreviews,
-            excludeImages = imagesToDelete.map(_.id).toSet)
+            excludeImages = imagesToDelete.map(_.id).toSet
+          )
         )
 
         new ModelAndView("edit", params.asJava)
+      end if
     }
 
   private def buildNewPoll(poll: Poll, form: EditTopicRequest) =
@@ -440,6 +445,7 @@ class EditTopicController(
       }
 
     poll.copy(variants = changed ++ added)
+  end buildNewPoll
 
   @InitBinder(Array("form"))
   def requestValidator(binder: WebDataBinder): Unit =
@@ -457,3 +463,4 @@ class EditTopicController(
 
         override def setAsText(text: String): Unit = setValue(topicService.getById(text.toInt))
     )
+end EditTopicController

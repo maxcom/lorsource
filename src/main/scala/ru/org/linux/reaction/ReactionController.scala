@@ -14,6 +14,8 @@
  */
 package ru.org.linux.reaction
 
+import scala.jdk.CollectionConverters.*
+
 import io.circe.Json
 import io.circe.syntax.*
 import org.springframework.http.HttpStatus
@@ -21,160 +23,181 @@ import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
-import ru.org.linux.auth.AuthUtil.{AuthorizedOnly, MaybeAuthorized}
+
 import ru.org.linux.auth.{AccessViolationException, AuthorizedSession}
+import ru.org.linux.auth.AuthUtil.{AuthorizedOnly, MaybeAuthorized}
 import ru.org.linux.comment.{Comment, CommentDao, CommentPrepareService}
 import ru.org.linux.group.GroupService
 import ru.org.linux.topic.{Topic, TopicDao, TopicPermissionService, TopicPrepareService}
 import ru.org.linux.user.{IgnoreListDao, UserService}
 
-import scala.jdk.CollectionConverters.*
-
-@Controller
-@RequestMapping(path = Array("/reactions"))
-class ReactionController(topicDao: TopicDao, commentDao: CommentDao, permissionService: TopicPermissionService,
-                         groupService: GroupService, userService: UserService, commentPrepareService: CommentPrepareService,
-                         ignoreListDao: IgnoreListDao, topicPrepareService: TopicPrepareService,
-                         reactionService: ReactionService, reactionsDao: ReactionDao) {
+@Controller @RequestMapping(path = Array("/reactions"))
+class ReactionController(
+    topicDao: TopicDao,
+    commentDao: CommentDao,
+    permissionService: TopicPermissionService,
+    groupService: GroupService,
+    userService: UserService,
+    commentPrepareService: CommentPrepareService,
+    ignoreListDao: IgnoreListDao,
+    topicPrepareService: TopicPrepareService,
+    reactionService: ReactionService,
+    reactionsDao: ReactionDao):
   @RequestMapping(params = Array("comment"), method = Array(RequestMethod.GET))
-  def commentReaction(@RequestParam("comment") commentId: Int): ModelAndView = MaybeAuthorized { implicit session =>
-    val comment = commentDao.getById(commentId)
-    val topic = topicDao.getById(comment.topicId)
+  def commentReaction(
+      @RequestParam("comment")
+      commentId: Int): ModelAndView =
+    MaybeAuthorized { implicit session =>
+      val comment = commentDao.getById(commentId)
+      val topic = topicDao.getById(comment.topicId)
 
-    session.opt match {
-      case None =>
-        new ModelAndView(new RedirectView(topic.getLink + "?cid=" + comment.id))
-      case Some(currentUser) =>
-        val group = groupService.getGroup(topic.groupId)
-        val topicAuthor = userService.getUserCached(topic.authorUserId)
+      session.opt match
+        case None =>
+          new ModelAndView(new RedirectView(topic.getLink + "?cid=" + comment.id))
+        case Some(currentUser) =>
+          val group = groupService.getGroup(topic.groupId)
+          val topicAuthor = userService.getUserCached(topic.authorUserId)
 
-        permissionService.checkView(group, topic, topicAuthor, showDeleted = false)
+          permissionService.checkView(group, topic, topicAuthor, showDeleted = false)
 
-        if (comment.deleted || topic.deleted || topic.isCommentsHidden) {
-          throw new AccessViolationException("Сообщение не доступно")
-        }
+          if comment.deleted || topic.deleted || topic.isCommentsHidden then
+            throw new AccessViolationException("Сообщение не доступно")
 
-        val ignoreList = ignoreListDao.get(currentUser.user.id)
-        val reactionLog = reactionsDao.getLogByComment(comment)
+          val ignoreList = ignoreListDao.get(currentUser.user.id)
+          val reactionLog = reactionsDao.getLogByComment(comment)
 
-        new ModelAndView("reaction-comment", Map[String, Any](
-          "topic" -> topic,
-          "preparedComment" ->
-            commentPrepareService.prepareCommentOnly(comment, topic, ignoreList),
-          "reactionList" -> reactionService.prepareReactionList(comment.reactions, reactionLog, ignoreList)
-        ).asJava)
+          new ModelAndView(
+            "reaction-comment",
+            Map[String, Any](
+              "topic" -> topic,
+              "preparedComment" -> commentPrepareService.prepareCommentOnly(comment, topic, ignoreList),
+              "reactionList" -> reactionService.prepareReactionList(comment.reactions, reactionLog, ignoreList)
+            ).asJava
+          )
+      end match
     }
-  }
 
-  private def doSetCommentReaction(topic: Topic, comment: Comment, reactionAction: String,
-                                   currentUser: AuthorizedSession): Int = {
+  private def doSetCommentReaction(
+      topic: Topic,
+      comment: Comment,
+      reactionAction: String,
+      currentUser: AuthorizedSession): Int =
     val Array(reaction, action) = reactionAction.split("-", 2)
 
-    if (!reactionService.allowInteract(Some(currentUser.user), topic, Some(comment))) {
+    if !reactionService.allowInteract(Some(currentUser.user), topic, Some(comment)) then
       throw new AccessViolationException("Сообщение не доступно")
-    }
 
     val set = action == "true"
 
-    if (!ReactionService.AllowedReactions.contains(reaction)) {
+    if !ReactionService.AllowedReactions.contains(reaction) then
       throw new AccessViolationException("unsupported reaction")
-    }
 
     reactionService.setCommentReaction(topic, comment, currentUser.user, reaction, set)
-  }
 
   @RequestMapping(params = Array("comment"), method = Array(RequestMethod.POST))
-  def setCommentReaction(@RequestParam("comment") commentId: Int,
-                         @RequestParam("reaction") reactionAction: String): ModelAndView = AuthorizedOnly { currentUser =>
-    val comment = commentDao.getById(commentId)
-    val topic = topicDao.getById(comment.topicId)
+  def setCommentReaction(
+      @RequestParam("comment")
+      commentId: Int,
+      @RequestParam("reaction")
+      reactionAction: String): ModelAndView =
+    AuthorizedOnly { currentUser =>
+      val comment = commentDao.getById(commentId)
+      val topic = topicDao.getById(comment.topicId)
 
-    doSetCommentReaction(topic, comment, reactionAction, currentUser)
+      doSetCommentReaction(topic, comment, reactionAction, currentUser)
 
-    new ModelAndView(new RedirectView(topic.getLink + "?cid=" + comment.id))
-  }
+      new ModelAndView(new RedirectView(topic.getLink + "?cid=" + comment.id))
+    }
 
-  @RequestMapping(value=Array("/ajax"), params = Array("comment"), method = Array(RequestMethod.POST))
-  @ResponseBody
-  def setCommentReactionAjax(@RequestParam("comment") commentId: Int,
-                             @RequestParam("reaction") reactionAction: String): Json = AuthorizedOnly { currentUser =>
-    val comment = commentDao.getById(commentId)
-    val topic = topicDao.getById(comment.topicId)
+  @RequestMapping(value = Array("/ajax"), params = Array("comment"), method = Array(RequestMethod.POST)) @ResponseBody
+  def setCommentReactionAjax(
+      @RequestParam("comment")
+      commentId: Int,
+      @RequestParam("reaction")
+      reactionAction: String): Json =
+    AuthorizedOnly { currentUser =>
+      val comment = commentDao.getById(commentId)
+      val topic = topicDao.getById(comment.topicId)
 
-    val count = doSetCommentReaction(topic, comment, reactionAction, currentUser)
+      val count = doSetCommentReaction(topic, comment, reactionAction, currentUser)
 
-    Map("count" -> Integer.valueOf(count)).asJson
-  }
-
+      Map("count" -> Integer.valueOf(count)).asJson
+    }
 
   @RequestMapping(params = Array("!comment"), method = Array(RequestMethod.GET))
-  def topicReaction(@RequestParam("topic") topicId: Int): ModelAndView = MaybeAuthorized { implicit currentUserOpt =>
-    val topic = topicDao.getById(topicId)
+  def topicReaction(
+      @RequestParam("topic")
+      topicId: Int): ModelAndView =
+    MaybeAuthorized { implicit currentUserOpt =>
+      val topic = topicDao.getById(topicId)
 
-    currentUserOpt.opt match {
-      case None =>
-        new ModelAndView(new RedirectView(topic.getLink))
-      case Some(currentUser) =>
-        val group = groupService.getGroup(topic.groupId)
-        val topicAuthor = userService.getUserCached(topic.authorUserId)
+      currentUserOpt.opt match
+        case None =>
+          new ModelAndView(new RedirectView(topic.getLink))
+        case Some(currentUser) =>
+          val group = groupService.getGroup(topic.groupId)
+          val topicAuthor = userService.getUserCached(topic.authorUserId)
 
-        permissionService.checkView(group, topic, topicAuthor, showDeleted = false)
+          permissionService.checkView(group, topic, topicAuthor, showDeleted = false)
 
-        if (topic.deleted) {
-          throw new AccessViolationException("Сообщение не доступно")
-        }
+          if topic.deleted then
+            throw new AccessViolationException("Сообщение не доступно")
 
-        val ignoreList = ignoreListDao.get(currentUser.user.id)
-        val reactionLog = reactionsDao.getLogByTopic(topic)
+          val ignoreList = ignoreListDao.get(currentUser.user.id)
+          val reactionLog = reactionsDao.getLogByTopic(topic)
 
-        new ModelAndView("reaction-topic", Map(
-          "topic" -> topic,
-          "preparedTopic" -> topicPrepareService.prepareTopic(topic, ignoreList),
-          "reactionList" -> reactionService.prepareReactionList(topic.reactions, reactionLog, ignoreList)
-        ).asJava)
+          new ModelAndView(
+            "reaction-topic",
+            Map(
+              "topic" -> topic,
+              "preparedTopic" -> topicPrepareService.prepareTopic(topic, ignoreList),
+              "reactionList" -> reactionService.prepareReactionList(topic.reactions, reactionLog, ignoreList)
+            ).asJava
+          )
+      end match
     }
-  }
 
-  private def doSetTopicReaction(topic: Topic, reactionAction: String, currentUser: AuthorizedSession): Int = {
+  private def doSetTopicReaction(topic: Topic, reactionAction: String, currentUser: AuthorizedSession): Int =
     val Array(reaction, action) = reactionAction.split("-", 2)
 
-    if (!reactionService.allowInteract(Some(currentUser.user), topic, None)) {
+    if !reactionService.allowInteract(Some(currentUser.user), topic, None) then
       throw new AccessViolationException("Сообщение не доступно")
-    }
 
     val set = action == "true"
 
-    if (!ReactionService.AllowedReactions.contains(reaction)) {
+    if !ReactionService.AllowedReactions.contains(reaction) then
       throw new AccessViolationException("unsupported reaction")
-    }
 
     reactionService.setTopicReaction(topic, currentUser.user, reaction, set)
-  }
 
   @RequestMapping(params = Array("!comment"), method = Array(RequestMethod.POST))
-  def setTopicReaction(@RequestParam("topic") topicId: Int,
-                       @RequestParam("reaction") reactionAction: String): ModelAndView = AuthorizedOnly { currentUser =>
-    val topic = topicDao.getById(topicId)
+  def setTopicReaction(
+      @RequestParam("topic")
+      topicId: Int,
+      @RequestParam("reaction")
+      reactionAction: String): ModelAndView =
+    AuthorizedOnly { currentUser =>
+      val topic = topicDao.getById(topicId)
 
-    doSetTopicReaction(topic, reactionAction, currentUser)
+      doSetTopicReaction(topic, reactionAction, currentUser)
 
-    new ModelAndView(new RedirectView(topic.getLink))
-  }
+      new ModelAndView(new RedirectView(topic.getLink))
+    }
 
-  @RequestMapping(value = Array("/ajax"), params = Array("!comment"), method = Array(RequestMethod.POST))
-  @ResponseBody
-  def setTopicReactionAjax(@RequestParam("topic") topicId: Int,
-                           @RequestParam("reaction") reactionAction: String): Json = AuthorizedOnly { currentUser =>
-    val topic = topicDao.getById(topicId)
+  @RequestMapping(value = Array("/ajax"), params = Array("!comment"), method = Array(RequestMethod.POST)) @ResponseBody
+  def setTopicReactionAjax(
+      @RequestParam("topic")
+      topicId: Int,
+      @RequestParam("reaction")
+      reactionAction: String): Json =
+    AuthorizedOnly { currentUser =>
+      val topic = topicDao.getById(topicId)
 
-    val count = doSetTopicReaction(topic, reactionAction, currentUser)
+      val count = doSetTopicReaction(topic, reactionAction, currentUser)
 
-    Map("count" -> Integer.valueOf(count)).asJson
-  }
+      Map("count" -> Integer.valueOf(count)).asJson
+    }
 
-  @ExceptionHandler(Array(classOf[ReactionRateLimitException]))
-  @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
-  def handleRateLimit = new ModelAndView(
-    "errors/good-penguin",
-    Map("msgHeader" -> "Попробуйте позже").asJava)
-}
+  @ExceptionHandler(Array(classOf[ReactionRateLimitException])) @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+  def handleRateLimit = new ModelAndView("errors/good-penguin", Map("msgHeader" -> "Попробуйте позже").asJava)
+end ReactionController

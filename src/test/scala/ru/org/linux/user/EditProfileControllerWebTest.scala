@@ -19,12 +19,13 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
-import ru.org.linux.markup.MarkupType
-import ru.org.linux.scalikejdbc.SpringDB
-import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
+
+import ru.org.linux.markup.MarkupType
+import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.test.{SpringTestSupport, WebHelper}
 
 object EditProfileControllerWebTest:
   private val MAXCOM_NAME = "Максим Валянский"
@@ -49,9 +50,12 @@ object EditProfileControllerWebTest:
   // ниже порога EditProfileChecker.checkLoadUserpic
   private val LowUserpicScore = 10
   private val LowUserpicScoreReason = "низкий score < 45"
+end EditProfileControllerWebTest
 
-@ContextHierarchy(Array(new ContextConfiguration(value = Array("classpath:database.xml")),
-  new ContextConfiguration(classes = Array(classOf[SimpleIntegrationTestConfiguration]))))
+@ContextHierarchy(
+  Array(
+    new ContextConfiguration(value = Array("classpath:database.xml")),
+    new ContextConfiguration(classes = Array(classOf[SimpleIntegrationTestConfiguration]))))
 class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTestSupport:
   import EditProfileControllerWebTest.*
 
@@ -66,24 +70,45 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
 
   private def rescueMaxcom(): Unit =
     val user = userDao.getUser(userDao.findUserId("maxcom"))
-    userService.updateUser(user, MAXCOM_NAME, MAXCOM_URL, Some(MAXCOM_EMAIL), MAXCOM_TOWN, Some(MAXCOM_PASS), MAXCOM_INFO, MarkupType.Lorcode, "127.0.0.1")
-    springDB.localTx { userDao.acceptNewEmail(user, MAXCOM_EMAIL) }
+    userService.updateUser(
+      user,
+      MAXCOM_NAME,
+      MAXCOM_URL,
+      Some(MAXCOM_EMAIL),
+      MAXCOM_TOWN,
+      Some(MAXCOM_PASS),
+      MAXCOM_INFO,
+      MarkupType.Lorcode,
+      "127.0.0.1")
+    springDB.localTx {
+      userDao.acceptNewEmail(user, MAXCOM_EMAIL)
+    }
 
   private def rescueJB(): Unit =
     val user = userDao.getUser(userDao.findUserId("JB"))
-    userService.updateUser(user, JB_NAME, JB_URL, Some(JB_EMAIL), JB_TOWN, Some(JB_PASS), JB_INFO, MarkupType.Lorcode, "127.0.0.1")
-    springDB.localTx { userDao.acceptNewEmail(user, JB_EMAIL) }
-    springDB.localTx { userDao.unblock(user) }
+    userService.updateUser(
+      user,
+      JB_NAME,
+      JB_URL,
+      Some(JB_EMAIL),
+      JB_TOWN,
+      Some(JB_PASS),
+      JB_INFO,
+      MarkupType.Lorcode,
+      "127.0.0.1")
+    springDB.localTx {
+      userDao.acceptNewEmail(user, JB_EMAIL)
+    }
+    springDB.localTx {
+      userDao.unblock(user)
+    }
 
   private def setScore(user: User, score: Int): Unit =
     springDB.run:
       sql"UPDATE users SET score=$score WHERE id=${user.id}".update.apply()
 
   private def fetchPage(auth: String, path: String*): Document =
-    val cr = basicRequest
-      .get(MainUrl.addPath(path))
-      .cookie(AuthCookie, auth)
-      .send(backend)
+    val cr = basicRequest.get(MainUrl.addPath(path)).cookie(AuthCookie, auth).send(backend)
 
     assertEquals(cr.code, StatusCode.Ok, "status code")
 
@@ -110,10 +135,7 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
   test("Вводим те же данные которые и были изначально. После изменений должен быть redirect в профиль"):
     val auth = doLogin("JB", JB_PASS)
 
-    val cr = basicRequest
-      .get(MainUrl.addPath("people", "JB", "edit"))
-      .cookie(AuthCookie, auth)
-      .send(backend)
+    val cr = basicRequest.get(MainUrl.addPath("people", "JB", "edit")).cookie(AuthCookie, auth).send(backend)
 
     assertEquals(cr.code, StatusCode.Ok, "status code")
 
@@ -158,10 +180,7 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
   test("ChangePassword"):
     val auth = doLogin("maxcom", MAXCOM_PASS)
 
-    val cr = basicRequest
-      .get(MainUrl.addPath("people", "maxcom", "edit"))
-      .cookie(AuthCookie, auth)
-      .send(backend)
+    val cr = basicRequest.get(MainUrl.addPath("people", "maxcom", "edit")).cookie(AuthCookie, auth).send(backend)
 
     assertEquals(StatusCode.Ok, cr.code, "status code")
 
@@ -190,7 +209,8 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
           ("infoMarkup", "lorcode"),
           ("oldpass", "passwd"),
           ("password", "newpassword10"),
-          ("password2", "newpassword10")))
+          ("password2", "newpassword10")
+        ))
       .post(MainUrl.addPath("people", "maxcom", "edit"))
       .cookie(AuthCookie, auth)
       .followRedirects(false)
@@ -203,10 +223,7 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
 
     val location = Uri.unsafeParse(cr2.header(HeaderNames.Location).get)
 
-    val cr3 = basicRequest
-      .get(MainUrl.resolve(location))
-      .cookie(AuthCookie, newAuth)
-      .send(backend)
+    val cr3 = basicRequest.get(MainUrl.resolve(location)).cookie(AuthCookie, newAuth).send(backend)
 
     assertEquals(StatusCode.Ok, cr3.code, "status code")
 
@@ -219,9 +236,10 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
           ("town", town),
           ("info", info),
           ("infoMarkup", "lorcode"),
-("oldpass", "newpassword10"),
-           ("password", "longpassword1"),
-           ("password2", "longpassword1")))
+          ("oldpass", "newpassword10"),
+          ("password", "longpassword1"),
+          ("password2", "longpassword1")
+        ))
       .post(MainUrl.addPath("people", "maxcom", "edit"))
       .cookie(AuthCookie, newAuth)
       .followRedirects(false)
@@ -233,20 +251,14 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
 
     val location2 = Uri.unsafeParse(cr4.header(HeaderNames.Location).get)
 
-    val cr5 = basicRequest
-      .get(MainUrl.resolve(location2))
-      .cookie(AuthCookie, newAuth2)
-      .send(backend)
+    val cr5 = basicRequest.get(MainUrl.resolve(location2)).cookie(AuthCookie, newAuth2).send(backend)
 
     assertEquals(StatusCode.Ok, cr5.code, "status code")
 
   test("Для изменения регистрации нужен ваш пароль"):
     val auth = doLogin("JB", JB_PASS)
 
-    val cr = basicRequest
-      .get(MainUrl.addPath("people", "JB", "edit"))
-      .cookie(AuthCookie, auth)
-      .send(backend)
+    val cr = basicRequest.get(MainUrl.addPath("people", "JB", "edit")).cookie(AuthCookie, auth).send(backend)
 
     assertEquals(StatusCode.Ok, cr.code, "status code")
 
@@ -268,13 +280,7 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
 
     val cr2 = basicRequest
       .body(
-        Map(
-          ("name", name),
-          ("url", url),
-          ("email", email),
-          ("town", town),
-          ("info", info),
-          ("infoMarkup", "lorcode")))
+        Map(("name", name), ("url", url), ("email", email), ("town", town), ("info", info), ("infoMarkup", "lorcode")))
       .post(MainUrl.addPath("people", "JB", "edit"))
       .cookie(AuthCookie, auth)
       .followRedirects(false)
@@ -317,10 +323,7 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
     assertEquals(XSS_NAME, stored.getName, "name stored raw in DB")
     assertEquals(XSS_TOWN, userDao.getUserInfo(stored).town, "town stored raw in DB")
 
-    val whois = basicRequest
-      .get(MainUrl.addPath("people", "maxcom", "profile"))
-      .cookie(AuthCookie, auth)
-      .send(backend)
+    val whois = basicRequest.get(MainUrl.addPath("people", "maxcom", "profile")).cookie(AuthCookie, auth).send(backend)
 
     assertEquals(StatusCode.Ok, whois.code, "profile status code")
 
@@ -348,7 +351,8 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
           ("town", MAXCOM_TOWN),
           ("info", MAXCOM_INFO),
           ("infoMarkup", "lorcode"),
-          ("oldpass", MAXCOM_PASS)))
+          ("oldpass", MAXCOM_PASS)
+        ))
       .post(MainUrl.addPath("people", "maxcom", "edit"))
       .cookie(AuthCookie, auth)
       .followRedirects(false)
@@ -358,8 +362,10 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
 
     val doc = Jsoup.parse(cr.body.merge, cr.request.uri.toString())
 
-    assertEquals(s"Слишком длинное имя (максимум ${RegisterRequestValidator.MaxNameLength} символов)",
-      doc.select("label.error[for=name]").text.trim, "error message")
+    assertEquals(
+      s"Слишком длинное имя (максимум ${RegisterRequestValidator.MaxNameLength} символов)",
+      doc.select("label.error[for=name]").text.trim,
+      "error message")
 
     assertEquals(MAXCOM_NAME, userDao.getUser(userDao.findUserId("maxcom")).getName, "name unchanged in DB")
 
@@ -415,11 +421,9 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
     val editPage = fetchPage(getAuthCookie(response), "people", "maxcom", "edit")
 
     assertEquals("/people/maxcom/edit", editPage.getElementById("editRegForm").attr("action"), "форма правки доступна")
+  end assertPasswordChangeKeepsLoginKind
 
-  private def changePassword(
-      auth: String,
-      oldPassword: String,
-      newPassword: String): Response[Either[String, String]] =
+  private def changePassword(auth: String, oldPassword: String, newPassword: String): Response[Either[String, String]] =
     basicRequest
       .body(
         Map(
@@ -431,11 +435,12 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
           ("infoMarkup", "lorcode"),
           ("oldpass", oldPassword),
           ("password", newPassword),
-          ("password2", newPassword)))
+          ("password2", newPassword)
+        ))
       .post(MainUrl.addPath("people", "maxcom", "edit"))
       .cookie(AuthCookie, auth)
       .followRedirects(false)
       .send(backend)
 
-  private def getAuthCookie(cr: Response[?]): String =
-    cr.unsafeCookies.find(_.name == AuthCookie).map(_.value).orNull
+  private def getAuthCookie(cr: Response[?]): String = cr.unsafeCookies.find(_.name == AuthCookie).map(_.value).orNull
+end EditProfileControllerWebTest

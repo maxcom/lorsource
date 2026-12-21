@@ -14,19 +14,20 @@
  */
 package ru.org.linux.comment
 
+import java.sql.Timestamp
+import java.time.LocalDate
+
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.test.TransactionalTestSupport
 import ru.org.linux.topic.TopicPermissionService.POSTSCORE_HIDE_COMMENTS
 import ru.org.linux.user.UserService
-import scalikejdbc.*
-
-import java.sql.Timestamp
-import java.time.LocalDate
 
 /** Интеграционные тесты окончательного удаления старых удалённых комментариев
   * ([[CommentDao.getDeletableDeletedCommentIds]] и [[CommentDao.purgeDeletedComments]]).
@@ -235,7 +236,9 @@ class DeletedCommentPurgeIntegrationTest extends FunSuite with TransactionalTest
     assert(
       ids.contains(candBlockedRecentDelete),
       "comment of author blocked over 3 years deleted 13 months ago should be a candidate")
-    assert(ids.contains(candNullDates), "comment of author without dates deleted over 10 years ago should be a candidate")
+    assert(
+      ids.contains(candNullDates),
+      "comment of author without dates deleted over 10 years ago should be a candidate")
     assert(
       ids.contains(candRegdateOnly),
       "comment of author with regdate only deleted over 10 years ago should be a candidate")
@@ -420,16 +423,12 @@ class DeletedCommentPurgeIntegrationTest extends FunSuite with TransactionalTest
     val ids = commentDao.getDeletableDeletedCommentIds
 
     assert(ids.contains(candBlocked), "blocked author in deleted topic should be a candidate")
-    assert(
-      ids.contains(candInactive),
-      "inactive author in topic deleted over 10 years ago should be a candidate")
+    assert(ids.contains(candInactive), "inactive author in topic deleted over 10 years ago should be a candidate")
     assert(ids.contains(candNoDates), "author without dates in old deleted topic should be a candidate")
     assert(ids.contains(candBoth), "individually deleted comment in old deleted topic should be a candidate")
     assertEquals(ids.count(_ == candBoth), 1, "comment matching both branches should be listed once")
     assert(ids.contains(candNoDeldateTopic), "comment in old deleted topic without deldate should be a candidate")
-    assert(
-      !ids.contains(ctrlInactive),
-      "inactive author in topic deleted 4 years ago should not be a candidate")
+    assert(!ids.contains(ctrlInactive), "inactive author in topic deleted 4 years ago should not be a candidate")
     assert(!ids.contains(ctrlActive), "active author in deleted topic should not be a candidate")
     assert(
       !ids.contains(ctrlNoDeldateTopicActive),

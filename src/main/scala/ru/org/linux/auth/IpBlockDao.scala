@@ -15,12 +15,13 @@
 
 package ru.org.linux.auth
 
+import java.time.OffsetDateTime
+
 import org.springframework.stereotype.Repository
-import ru.org.linux.scalikejdbc.SpringDB
-import ru.org.linux.scalikejdbc.Transaction.given
 import scalikejdbc.*
 
-import java.time.OffsetDateTime
+import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.scalikejdbc.Transaction.given
 
 @Repository
 class IpBlockDao(springDB: SpringDB):

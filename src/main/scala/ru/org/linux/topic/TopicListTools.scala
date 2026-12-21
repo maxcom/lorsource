@@ -15,17 +15,19 @@
 
 package ru.org.linux.topic
 
-import org.apache.commons.lang3.StringUtils
-import ru.org.linux.site.DateFormats
-
+import java.time.{Instant, Month, ZoneId}
 import java.time.format.{DateTimeFormatter, TextStyle}
 import java.time.temporal.ChronoUnit
-import java.time.{Instant, Month, ZoneId}
+
 import scala.jdk.CollectionConverters.*
 
-object TopicListTools {
+import org.apache.commons.lang3.StringUtils
+
+import ru.org.linux.site.DateFormats
+
+object TopicListTools:
   private val OldYearFormat = DateTimeFormatter.ofPattern("yyyy", DateFormats.RussianLocale)
-  
+
   def partitionOf(date: Instant, timezone: ZoneId, now: Instant): String =
     def startOfToday = now.atZone(timezone).truncatedTo(ChronoUnit.DAYS)
     def startOfYesterday = now.atZone(timezone).truncatedTo(ChronoUnit.DAYS).minusDays(1)
@@ -38,7 +40,9 @@ object TopicListTools {
         "Вчера"
       case date if date.isAfter(yearAgo.toInstant) =>
         val zonedDateTime = date.atZone(timezone)
-        val month = Month.of(zonedDateTime.getMonthValue).getDisplayName(TextStyle.FULL_STANDALONE, DateFormats.RussianLocale)
+        val month = Month
+          .of(zonedDateTime.getMonthValue)
+          .getDisplayName(TextStyle.FULL_STANDALONE, DateFormats.RussianLocale)
 
         s"${StringUtils.capitalize(month)} ${zonedDateTime.getYear}"
       case date =>
@@ -48,46 +52,43 @@ object TopicListTools {
     topics.map: topic =>
       partitionOf(topic.getEffectiveDate, timezone, Instant.now) -> topic
 
-  private def grouped[T](seq: Seq[(String, T)]):java.util.List[(String, java.util.List[T])] = {
+  private def grouped[T](seq: Seq[(String, T)]): java.util.List[(String, java.util.List[T])] =
     val start = (Vector.empty[(String, java.util.List[T])], "", Vector.empty[T])
 
-    val folded = seq.foldLeft(start) { (current, tuple) =>
-      val (acc, currentKey, currentSeq) = current
-      val (newKey, value) = tuple
+    val folded =
+      seq.foldLeft(start) { (current, tuple) =>
+        val (acc, currentKey, currentSeq) = current
+        val (newKey, value) = tuple
 
-      if (newKey == currentKey) {
-        (acc, currentKey, currentSeq :+ value)
-      } else if (currentSeq.nonEmpty) {
-        (acc :+ (currentKey -> currentSeq.asJava), newKey, Vector(value))
-      } else {
-        (acc, newKey, Vector(value))
+        if newKey == currentKey then
+          (acc, currentKey, currentSeq :+ value)
+        else if currentSeq.nonEmpty then
+          (acc :+ (currentKey -> currentSeq.asJava), newKey, Vector(value))
+        else
+          (acc, newKey, Vector(value))
       }
-    }
 
     (folded._1 :+ (folded._2 -> folded._3.asJava)).asJava
-  }
 
-  private def spacers[T](seq: Seq[(String, T)], count: Int):Seq[Option[(String, T)]] = {
-    seq.foldLeft((Vector.empty[Option[(String, T)]], "")) { (current, tuple) =>
-      val (acc, currentKey) = current
-      val (newKey, _) = tuple
+  private def spacers[T](seq: Seq[(String, T)], count: Int): Seq[Option[(String, T)]] =
+    seq
+      .foldLeft((Vector.empty[Option[(String, T)]], "")) { (current, tuple) =>
+        val (acc, currentKey) = current
+        val (newKey, _) = tuple
 
-      if (currentKey!=newKey && currentKey.nonEmpty) {
-        (acc ++ Vector.fill(count)(None) :+ Some(tuple), newKey)
-      } else {
-        (acc :+ Some(tuple), newKey)
+        if currentKey != newKey && currentKey.nonEmpty then
+          (acc ++ Vector.fill(count)(None) :+ Some(tuple), newKey)
+        else
+          (acc :+ Some(tuple), newKey)
       }
-    }._1
-  }
+      ._1
 
-  def split[T](topics: Seq[(String, T)]): java.util.List[java.util.List[(String, java.util.List[T])]] = {
-    if (topics.isEmpty) {
+  def split[T](topics: Seq[(String, T)]): java.util.List[java.util.List[(String, java.util.List[T])]] =
+    if topics.isEmpty then
       Seq().asJava
-    } else {
+    else
       val withSpacers = spacers(topics, 1)
       val (first, second) = withSpacers.splitAt(withSpacers.size / 2 + withSpacers.size % 2)
 
       Seq(grouped(first.flatten), grouped(second.flatten)).asJava
-    }
-  }
-}
+end TopicListTools

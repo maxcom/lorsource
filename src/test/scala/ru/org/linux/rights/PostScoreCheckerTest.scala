@@ -15,19 +15,19 @@
 
 package ru.org.linux.rights
 
+import java.sql.Timestamp
+
 import munit.FunSuite
 import org.mockito.Mockito.mock
+
 import ru.org.linux.group.GroupService
 import ru.org.linux.section.SectionService
 import ru.org.linux.topic.TopicPermissionService.*
 import ru.org.linux.user.User
 
-import java.sql.Timestamp
-
 class PostScoreCheckerTest extends FunSuite:
 
-  private val checker = new PostScoreChecker(
-    mock(classOf[SectionService]), mock(classOf[GroupService]))
+  private val checker = new PostScoreChecker(mock(classOf[SectionService]), mock(classOf[GroupService]))
 
   private def makeUser(
       id: Int = 1,
@@ -53,7 +53,8 @@ class PostScoreCheckerTest extends FunSuite:
       fullName = null,
       unreadEvents = 0,
       frozenUntil = frozenUntil,
-      activated = true)
+      activated = true
+    )
 
   // === POSTSCORE_MOD_AUTHOR (moderator bypass restoration) ===
 
@@ -133,3 +134,4 @@ class PostScoreCheckerTest extends FunSuite:
     val result = checker.postScoreCheckerChain(mod, POSTSCORE_MODERATORS_ONLY, byAuthor = false).seal
 
     assert(result.permitted)
+end PostScoreCheckerTest

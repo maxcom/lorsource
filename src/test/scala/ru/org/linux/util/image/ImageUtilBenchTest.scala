@@ -14,16 +14,16 @@
  */
 package ru.org.linux.util.image
 
-import munit.FunSuite
-
 import java.io.File
+
+import munit.FunSuite
 
 class ImageUtilBenchTest extends FunSuite:
   private def imageCheckTestPass1(): ImageParam =
-    ImageUtil.imageInfo(new File("src/test/resources/images/i_want_to_be_a_hero__apng_animated__by_tamalesyatole-d5ht8eu.png"))
+    ImageUtil.imageInfo(
+      new File("src/test/resources/images/i_want_to_be_a_hero__apng_animated__by_tamalesyatole-d5ht8eu.png"))
 
-  private def imageCheckTestPass2(): ImageParam =
-    ImageUtil.imageInfo(new File("src/main/webapp/img/pcard.jpg"))
+  private def imageCheckTestPass2(): ImageParam = ImageUtil.imageInfo(new File("src/main/webapp/img/pcard.jpg"))
 
   override def beforeAll(): Unit =
     val param1 = imageCheckTestPass1()
@@ -44,3 +44,4 @@ class ImageUtilBenchTest extends FunSuite:
       val param = imageCheckTestPass2()
       assertEquals(param.getHeight, 870)
       assertEquals(param.getWidth, 1241)
+end ImageUtilBenchTest

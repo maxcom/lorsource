@@ -15,11 +15,12 @@
 
 package ru.org.linux.user
 
+import java.time.OffsetDateTime
+
 import org.springframework.stereotype.Service
-import ru.org.linux.scalikejdbc.SpringDB
 import scalikejdbc.*
 
-import java.time.OffsetDateTime
+import ru.org.linux.scalikejdbc.SpringDB
 
 object EmailDomainsBlockDao:
   case class EmailDomainBlock(

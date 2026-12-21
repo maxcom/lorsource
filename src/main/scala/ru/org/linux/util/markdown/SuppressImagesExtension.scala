@@ -15,14 +15,15 @@
 
 package ru.org.linux.util.markdown
 
+import scala.jdk.CollectionConverters.*
+
 import com.vladsch.flexmark.ast.{Image, ImageRef}
-import com.vladsch.flexmark.util.ast.TextCollectingVisitor
 import com.vladsch.flexmark.html.HtmlRenderer
 import com.vladsch.flexmark.html.renderer.{NodeRenderer, NodeRenderingHandler}
+import com.vladsch.flexmark.util.ast.TextCollectingVisitor
 import com.vladsch.flexmark.util.data.MutableDataHolder
-import ru.org.linux.util.URLUtil
 
-import scala.jdk.CollectionConverters.*
+import ru.org.linux.util.URLUtil
 
 class SuppressImagesExtension extends HtmlRenderer.HtmlRendererExtension:
   override def rendererOptions(options: MutableDataHolder): Unit = {}
@@ -51,3 +52,4 @@ class SuppressImagesRenderer extends NodeRenderer:
 
           html.text(altText))
     ).asJava.asInstanceOf[java.util.Set[NodeRenderingHandler[?]]]
+end SuppressImagesRenderer

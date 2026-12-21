@@ -15,20 +15,19 @@
 
 package ru.org.linux.comment
 
+import java.sql.Timestamp
+
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.msgbase.UserAgentDao
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.topic.TopicPermissionService.POSTSCORE_HIDE_COMMENTS
 import ru.org.linux.user.User
-import ru.org.linux.user.UserDao.BlockedAuthorCondition
-import ru.org.linux.user.UserDao.LowScoreBlockedAuthorCondition
-import ru.org.linux.user.UserDao.SpecialUserIds
+import ru.org.linux.user.UserDao.{BlockedAuthorCondition, LowScoreBlockedAuthorCondition, SpecialUserIds}
 import ru.org.linux.util.StringUtil
-import scalikejdbc.*
-
-import java.sql.Timestamp
 
 /** Операции над комментариями
   */
@@ -59,10 +58,7 @@ class CommentDao(springDB: SpringDB):
       sql"""SELECT postdate, topic, userid, comments.id as msgid, comments.title,
             deleted, replyto, edit_count, edit_date, editor_id,
             ua_id, comments.postip, comments.reactions
-            FROM comments WHERE comments.id = $id"""
-        .map(rs => Comment(rs.underlying))
-        .single
-        .apply()
+            FROM comments WHERE comments.id = $id""".map(rs => Comment(rs.underlying)).single.apply()
 
   /** Список комментариев топика
     *
@@ -110,19 +106,19 @@ class CommentDao(springDB: SpringDB):
     * @param count
     *   количество удаленных комментариев
     * @param scoreLossDelta
-    *   приращение topics.score_loss (сумма -bonus по удалённым комментариям
-    *   неанонимных авторов)
+    *   приращение topics.score_loss (сумма -bonus по удалённым комментариям неанонимных авторов)
     */
   def updateStatsAfterDelete(commentId: Int, count: Int, scoreLossDelta: Int = 0)(using Transaction): Unit =
     val topicId = sql"SELECT topic FROM comments WHERE id = $commentId".map(rs => rs.int("topic")).single.apply().get
-    sql"UPDATE topics SET stat1=stat1-$count, lastmod=CURRENT_TIMESTAMP, score_loss=score_loss+$scoreLossDelta WHERE id = $topicId".update
+    sql"UPDATE topics SET stat1=stat1-$count, lastmod=CURRENT_TIMESTAMP, score_loss=score_loss+$scoreLossDelta WHERE id = $topicId"
+      .update
       .apply()
     sql"UPDATE topics SET stat3=stat1 WHERE id = $topicId AND stat3 > stat1".update.apply()
 
   /** Сколько ответов на комментарий
     *
-    * Выполняется в текущей транзакции: для атомарности с удалением вызывается после
-    * блокировки строки комментария ([[lockForUpdate]]).
+    * Выполняется в текущей транзакции: для атомарности с удалением вызывается после блокировки строки комментария
+    * ([[lockForUpdate]]).
     *
     * @param msgid
     *   id комментария
@@ -138,10 +134,9 @@ class CommentDao(springDB: SpringDB):
 
   /** Блокирует строку комментария (FOR UPDATE).
     *
-    * Нужна для атомарности самоудаления комментария с проверкой ответов: вставка ответа
-    * берёт FOR KEY SHARE на строку родителя (FK comments_replyto_fkey), конфликтующую
-    * с FOR UPDATE, поэтому проверка «нет ответов» и удаление сериализуются
-    * с параллельными ответами.
+    * Нужна для атомарности самоудаления комментария с проверкой ответов: вставка ответа берёт FOR KEY SHARE на строку
+    * родителя (FK comments_replyto_fkey), конфликтующую с FOR UPDATE, поэтому проверка «нет ответов» и удаление
+    * сериализуются с параллельными ответами.
     *
     * @param msgid
     *   id комментария
@@ -255,6 +250,7 @@ class CommentDao(springDB: SpringDB):
           ))
         .list
         .apply()
+  end getDeletedComments
 
   def hasDeletedComments(userId: Int): Boolean =
     springDB.run:
@@ -388,4 +384,6 @@ class CommentDao(springDB: SpringDB):
           sql"DELETE FROM comments WHERE id IN ($locked)".update.apply()
 
           locked.size
+        end if
       }
+end CommentDao

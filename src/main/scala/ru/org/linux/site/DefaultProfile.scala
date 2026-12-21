@@ -15,11 +15,12 @@
 
 package ru.org.linux.site
 
+import scala.jdk.CollectionConverters.*
+
 import com.google.common.collect.ImmutableMap
+
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.tracker.TrackerFilterEnum
-
-import scala.jdk.CollectionConverters.*
 
 object DefaultProfile:
   val StyleProperty = "style"
@@ -72,3 +73,4 @@ object DefaultProfile:
 
   def getDefaultTheme: Theme =
     Themes.getOrElse(defaultProfile.get(StyleProperty).asInstanceOf[String], Theme.THEMES.getFirst)
+end DefaultProfile

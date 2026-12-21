@@ -21,13 +21,14 @@ import org.mockito.Mockito.{mock, when}
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.auth.{AuthorizedSession, IpBlockInfo}
 import ru.org.linux.msgbase.DeleteInfoDao
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
 import ru.org.linux.topic.TopicDao
 import ru.org.linux.user.{Profile, User, UserEventService, UserService}
-import scalikejdbc.*
 
 /** Интеграционные тесты поддержки денормализованного topics.score_loss сервисом удаления/восстановления.
   *

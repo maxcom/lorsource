@@ -14,20 +14,22 @@
  */
 package ru.org.linux.reaction
 
+import java.sql.Timestamp
+
+import scala.beans.BeanProperty
+
 import com.typesafe.scalalogging.StrictLogging
 import io.circe.*
 import io.circe.parser.*
 import io.circe.syntax.*
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.comment.Comment
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.topic.Topic
 import ru.org.linux.user.User
-import scalikejdbc.*
-
-import java.sql.Timestamp
-import scala.beans.BeanProperty
 
 case class Reactions(reactions: Map[Int, String])
 
@@ -99,15 +101,11 @@ class ReactionDao(springDB: SpringDB):
 
   def recentReactionCount(origin: User)(using Transaction): Int =
     sql"""SELECT count(*) FROM reactions_log WHERE origin_user=${origin.id}
-          AND set_date > CURRENT_TIMESTAMP - '10 minutes'::interval"""
-      .map(rs => rs.int(1))
-      .single
-      .apply()
-      .getOrElse(0)
+          AND set_date > CURRENT_TIMESTAMP - '10 minutes'::interval""".map(rs => rs.int(1)).single.apply().getOrElse(0)
 
   /** Атомарная проверка лимита реакций (check-then-act TOCTOU): транзакционный advisory-lock по пользователю
-    * сериализует конкурирующие запросы одного автора, и при READ COMMITTED последующий COUNT видит коммиты
-    * предыдущих владельцев блокировки. Блокировка освобождается автоматически при commit/rollback.
+    * сериализует конкурирующие запросы одного автора, и при READ COMMITTED последующий COUNT видит коммиты предыдущих
+    * владельцев блокировки. Блокировка освобождается автоматически при commit/rollback.
     */
   def checkRateLimit(origin: User)(using Transaction): Unit =
     sql"SELECT pg_advisory_xact_lock(hashtext('reactions-rate-limit'), ${origin.id})".execute.apply()
@@ -205,3 +203,5 @@ class ReactionDao(springDB: SpringDB):
               LEFT JOIN comments ON comment_id = comments.id
               WHERE origin_user=${originUser.id} $notDeleted
               ORDER BY set_date DESC OFFSET $offset LIMIT $size""".map(toView).list.apply()
+      end if
+end ReactionDao

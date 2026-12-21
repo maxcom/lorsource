@@ -15,10 +15,11 @@
 package ru.org.linux.topic
 
 import munit.FunSuite
-import ru.org.linux.group.Group
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
+
+import ru.org.linux.group.Group
+import ru.org.linux.test.WebHelper
 
 object DeleteTopicReasonXssWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -56,3 +57,4 @@ class DeleteTopicReasonXssWebTest extends FunSuite with WebHelper:
     assertEquals(response.code, StatusCode.Ok, "status code")
 
     assertReasonEscaped(response.body.merge)
+end DeleteTopicReasonXssWebTest

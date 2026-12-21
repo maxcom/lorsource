@@ -15,16 +15,39 @@
 
 package ru.org.linux.sameip
 
-import ru.org.linux.user.User
-
 import java.sql.Timestamp
-import org.jspecify.annotations.Nullable
+
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 
-case class PostListItem(authorId: Int, commentId: Option[Int], topicId: Int, groupTitle: String, title: String,
-                        deleted: Boolean, reason: Option[String], postdate: Timestamp)
-case class PreparedPostListItem(@BeanProperty link: String, @BeanProperty groupTitle: String,
-                                @BeanProperty author: User, @BeanProperty title: String,
-                                @BooleanBeanProperty deleted: Boolean, @BeanProperty textPreview: String,
-                                @BeanProperty @Nullable reason: String, @BeanProperty postdate: Timestamp,
-                                @BooleanBeanProperty comment: Boolean)
+import org.jspecify.annotations.Nullable
+
+import ru.org.linux.user.User
+
+case class PostListItem(
+    authorId: Int,
+    commentId: Option[Int],
+    topicId: Int,
+    groupTitle: String,
+    title: String,
+    deleted: Boolean,
+    reason: Option[String],
+    postdate: Timestamp)
+case class PreparedPostListItem(
+    @BeanProperty
+    link: String,
+    @BeanProperty
+    groupTitle: String,
+    @BeanProperty
+    author: User,
+    @BeanProperty
+    title: String,
+    @BooleanBeanProperty
+    deleted: Boolean,
+    @BeanProperty
+    textPreview: String,
+    @BeanProperty @Nullable
+    reason: String,
+    @BeanProperty
+    postdate: Timestamp,
+    @BooleanBeanProperty
+    comment: Boolean)

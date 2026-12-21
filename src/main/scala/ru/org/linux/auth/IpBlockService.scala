@@ -15,11 +15,11 @@
 
 package ru.org.linux.auth
 
-import com.github.benmanes.caffeine.cache.{Caffeine, LoadingCache}
-import org.springframework.stereotype.Service
-
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
+
+import com.github.benmanes.caffeine.cache.{Caffeine, LoadingCache}
+import org.springframework.stereotype.Service
 
 object IpBlockService:
   private val CacheMaximumSize = 50000L

@@ -18,54 +18,51 @@ package ru.org.linux.auth
 import com.typesafe.scalalogging.StrictLogging
 import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
 import org.springframework.web.servlet.HandlerInterceptor
+
 import ru.org.linux.user.{UserNotFoundException, UserService}
 
-class UserpicPermissionInterceptor(userService: UserService) extends HandlerInterceptor with StrictLogging {
+class UserpicPermissionInterceptor(userService: UserService) extends HandlerInterceptor with StrictLogging:
   private val ImagesPattern = """^photos/(\d+)((?::-?\d+)?\.\w+).*""".r
 
-  override def preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: scala.Any): Boolean = {
+  override def preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: scala.Any): Boolean =
     val uri = request.getRequestURI.drop(1)
 
-    val continue = uri match {
-      case ImagesPattern(userid, suffix) =>
-        try {
-          val user = userService.getUserCached(userid.toInt)
-          val image = s"$userid$suffix"
+    val continue =
+      uri match
+        case ImagesPattern(userid, suffix) =>
+          try
+            val user = userService.getUserCached(userid.toInt)
+            val image = s"$userid$suffix"
 
-          if (image == user.photo) {
-            true
-          } else {
-            val currentUser = Option(AuthUtil.getCurrentUser)
+            if image == user.photo then
+              true
+            else
+              val currentUser = Option(AuthUtil.getCurrentUser)
 
-            val allowed = currentUser.exists(u => u.id == user.id || u.isModerator)
+              val allowed = currentUser.exists(u => u.id == user.id || u.isModerator)
 
-            if (!allowed) {
-              if (user.photo!=null && user.photo.nonEmpty) {
-                logger.debug(s"Redirect $image for ${currentUser.map(_.nick).getOrElse("unauthorized user")} to ${user.photo}")
-                response.sendRedirect(s"/photos/${user.photo}")
-              } else {
-                logger.debug(s"Forbidden access $image for ${currentUser.map(_.nick).getOrElse("unauthorized user")}")
-                response.sendRedirect(UserService.DisabledUserpic.url)
-              }
-            }
+              if !allowed then
+                if user.photo != null && user.photo.nonEmpty then
+                  logger.debug(
+                    s"Redirect $image for ${currentUser.map(_.nick).getOrElse("unauthorized user")} to ${user.photo}")
+                  response.sendRedirect(s"/photos/${user.photo}")
+                else
+                  logger.debug(s"Forbidden access $image for ${currentUser.map(_.nick).getOrElse("unauthorized user")}")
+                  response.sendRedirect(UserService.DisabledUserpic.url)
 
-            allowed
-          }
-        } catch {
-          case _: UserNotFoundException =>
-            logger.warn(s"Invalid image path $uri: user not found")
-            response.sendError(404)
+              allowed
+          catch
+            case _: UserNotFoundException =>
+              logger.warn(s"Invalid image path $uri: user not found")
+              response.sendError(404)
 
-            false
-        }
-      case other =>
-        logger.warn(s"Invalid images path $other forbidden")
-        response.sendError(404)
+              false
+        case other =>
+          logger.warn(s"Invalid images path $other forbidden")
+          response.sendError(404)
 
-        false
-    }
-
+          false
 
     continue
-  }
-}
+  end preHandle
+end UserpicPermissionInterceptor

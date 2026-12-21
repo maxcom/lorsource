@@ -21,9 +21,9 @@ import org.opensearch.client.opensearch.indices.{CreateIndexRequest, ExistsReque
 import org.springframework.stereotype.Service
 
 @Service
-class OpenSearchIndexCreationService(client: OpenSearchClient) extends StrictLogging {
-  def createIndexIfNeeded(): Unit = {
-    if (!client.indices().exists(ExistsRequest.of(_.index(OpenSearchIndexService.MessageIndex))).value()) {
+class OpenSearchIndexCreationService(client: OpenSearchClient) extends StrictLogging:
+  def createIndexIfNeeded(): Unit =
+    if !client.indices().exists(ExistsRequest.of(_.index(OpenSearchIndexService.MessageIndex))).value() then
       logger.info("Creating index {}", OpenSearchIndexService.MessageIndex)
 
       client
@@ -33,6 +33,3 @@ class OpenSearchIndexCreationService(client: OpenSearchClient) extends StrictLog
             _.index(OpenSearchIndexService.MessageIndex)
               .mappings(MessageIndex.mappings)
               .settings(s => s.analysis(MessageIndex.analysis))))
-    }
-  }
-}

@@ -15,23 +15,25 @@
 
 package ru.org.linux.tag
 
+import java.util.concurrent.CompletableFuture
+
+import scala.concurrent.Await
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.apache.pekko.actor.ActorSystem
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{mock, times, verify, when}
-import org.opensearch.client.opensearch.OpenSearchAsyncClient
 import org.opensearch.client.opensearch._types.ShardStatistics
 import org.opensearch.client.opensearch._types.aggregations.{Aggregate, SignificantStringTermsBucket, StringTermsBucket}
+import org.opensearch.client.opensearch.OpenSearchAsyncClient
 import org.opensearch.client.opensearch.core.{CountRequest, CountResponse, SearchRequest, SearchResponse}
 import org.opensearch.client.opensearch.core.search.{Hit, HitsMetadata, TotalHits, TotalHitsRelation}
+
 import ru.org.linux.group.GroupService
 import ru.org.linux.section.{Section, SectionScrollModeEnum, SectionService}
-
-import java.util.concurrent.CompletableFuture
-import scala.concurrent.Await
-import scala.concurrent.duration.*
-import scala.jdk.CollectionConverters.*
 
 class TagServiceTest extends FunSuite:
   private val system = ActorSystem("TagServiceTest")

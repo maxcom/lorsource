@@ -15,19 +15,20 @@
 
 package ru.org.linux.rights
 
+import java.sql.Timestamp
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
 import munit.FunSuite
+
 import ru.org.linux.auth.{AuthorizedSession, IpBlockInfo}
 import ru.org.linux.group.Group
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.reaction.Reactions
 import ru.org.linux.section.{Section, SectionScrollModeEnum}
-import ru.org.linux.topic.TopicPermissionService.*
 import ru.org.linux.topic.{PreparedTopic, Topic}
+import ru.org.linux.topic.TopicPermissionService.*
 import ru.org.linux.user.{Profile, User}
-
-import java.sql.Timestamp
-import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 class EditTopicCheckerTest extends FunSuite:
 
@@ -230,10 +231,7 @@ class EditTopicCheckerTest extends FunSuite:
   test("postscore tightening: corrector cannot edit NO_COMMENTS topic in premoderated section"):
     val someoneElse = makeUser(id = 99)
     val corrector = makeUser(id = 5, corrector = true)
-    val topic = makeTopic(
-      authorUserId = 99,
-      sectionId = Section.Articles,
-      postscore = POSTSCORE_NO_COMMENTS)
+    val topic = makeTopic(authorUserId = 99, sectionId = Section.Articles, postscore = POSTSCORE_NO_COMMENTS)
     val prepared = makePrepared(topic, articlesSection, someoneElse)
     val session = makeSession(corrector, corrector = true)
 
@@ -290,3 +288,4 @@ class EditTopicCheckerTest extends FunSuite:
 
     assert(result.restricted)
     assertEquals(result.reason, "нельзя править чужие топики")
+end EditTopicCheckerTest

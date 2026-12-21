@@ -14,22 +14,24 @@
  */
 package ru.org.linux.topic
 
+import java.io.File
+import java.sql.Timestamp
+
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
-import ru.org.linux.scalikejdbc.SpringDB
-import ru.org.linux.section.Section
-import ru.org.linux.test.{SpringTestSupport, WebHelper}
-import ru.org.linux.user.SimpleIntegrationTestConfiguration
 import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.{Part, StatusCode, Uri}
 
-import java.io.File
-import java.sql.Timestamp
-import scala.jdk.CollectionConverters.*
+import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.section.Section
+import ru.org.linux.test.{SpringTestSupport, WebHelper}
+import ru.org.linux.user.SimpleIntegrationTestConfiguration
 
 /** Изображения топика: слоты загрузки в add.jsp и edit.jsp и удаление отмеченных изображений через форму правки. */
 object TopicImagesWebTest:
@@ -74,9 +76,7 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
 
   private def postEdit(auth: String, topicId: Int, parts: Part[BasicBodyPart]*): Response[Either[String, String]] =
     basicRequest
-      .multipartBody(
-        Seq[Part[BasicBodyPart]](part("msgid", topicId.toString), part("title", TestTitle)) ++
-          parts)
+      .multipartBody(Seq[Part[BasicBodyPart]](part("msgid", topicId.toString), part("title", TestTitle)) ++ parts)
       .cookie(AuthCookie, auth)
       .followRedirects(false)
       .post(MainUrl.addPath("edit.jsp"))
@@ -182,6 +182,7 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
         assert(historyPage.contains(s"images/$first/"), "история правок показывает удалённое изображение")
       finally
         deleteTopic(auth, topicId)
+      end try
 
   authorized().test("edit.jsp: предпросмотр без отмеченного изображения сохраняет отметку и освобождает слот"): auth =>
     val topicId = createGalleryTopic(auth, TestTitle, image, image, image)
@@ -208,6 +209,7 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
       assert(!isDeleted(gone), "предпросмотр ничего не удаляет")
     finally
       deleteTopic(auth, topicId)
+    end try
 
   authorized().test("edit.jsp: отмеченные изображения можно удалить сразу несколько"): auth =>
     val topicId = createGalleryTopic(auth, TestTitle, image, image, image, image)
@@ -285,6 +287,7 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
       rest.foreach(id => assert(!isDeleted(id), s"изображение $id должно остаться"))
     finally
       deleteTopic(auth, topicId)
+    end try
 
   authorized().test("edit.jsp: id чужого изображения игнорируется"): auth =>
     val topicId = createGalleryTopic(auth, TestTitle, image)
@@ -329,6 +332,7 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
       assert(oldImageSets(topicId).isEmpty, "правки не было")
     finally
       deleteTopic(auth, topicId)
+    end try
 
   authorized().test("edit.jsp: вторая картинка, добавленная после предпросмотра, не затирает первую"): auth =>
     val topicId = createGalleryTopic(auth, TestTitle, image)
@@ -361,6 +365,7 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
       assertEquals(activeImageIds(topicId).length, 3, "исходное и оба новых изображения сохранены")
     finally
       deleteTopic(auth, topicId)
+    end try
 
   authorized().test("add.jsp: вторая картинка после предпросмотра не затирает первую"): auth =>
     val preview = form(
@@ -401,3 +406,4 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
     val response = basicRequest.get(uri"${MainUrl}delete_image?id=1").cookie(AuthCookie, auth).send(backend)
 
     assertEquals(response.code, StatusCode.NotFound)
+end TopicImagesWebTest

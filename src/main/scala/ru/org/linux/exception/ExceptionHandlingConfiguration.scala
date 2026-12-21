@@ -15,15 +15,16 @@
 
 package ru.org.linux.exception
 
-import org.apache.pekko.actor.{ActorRef, ActorSystem}
+import java.io.{PrintWriter, StringWriter}
+import java.util.concurrent.Executors
+
 import com.typesafe.scalalogging.StrictLogging
+import org.apache.pekko.actor.{ActorRef, ActorSystem}
 import org.springframework.context.annotation.{Bean, Configuration}
 import org.springframework.scheduling.TaskScheduler
 import org.springframework.scheduling.concurrent.ConcurrentTaskScheduler
-import ru.org.linux.spring.SiteConfig
 
-import java.io.{PrintWriter, StringWriter}
-import java.util.concurrent.Executors
+import ru.org.linux.spring.SiteConfig
 
 @Configuration
 class ExceptionHandlingConfiguration extends StrictLogging:
@@ -47,3 +48,4 @@ class ExceptionHandlingConfiguration extends StrictLogging:
       exceptionMailingActor ! ExceptionMailingActor.Report(ex.getClass, text.toString()))
 
     scheduler
+end ExceptionHandlingConfiguration

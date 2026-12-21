@@ -16,6 +16,7 @@
 package ru.org.linux.tag
 
 import org.springframework.context.annotation.{Bean, Configuration}
+
 import ru.org.linux.scalikejdbc.SpringDB
 
 @Configuration

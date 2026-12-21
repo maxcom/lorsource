@@ -16,10 +16,10 @@
 package ru.org.linux.user
 
 import org.springframework.context.annotation.{Bean, Configuration}
+
 import ru.org.linux.scalikejdbc.SpringDB
 
 @Configuration
-class ProfileDaoIntegrationTestConfiguration {
+class ProfileDaoIntegrationTestConfiguration:
   @Bean
   def profileDao(springDB: SpringDB): ProfileDao = new ProfileDao(springDB)
-}

@@ -15,11 +15,12 @@
 
 package ru.org.linux.user
 
+import java.util as ju
+
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.site.DefaultProfile
 import ru.org.linux.tracker.TrackerFilterEnum
 import ru.org.linux.util.ProfileHashtable
-import java.util as ju
 
 class ProfileBuilder(profile: Profile):
   private var style: String = profile.style
@@ -76,3 +77,4 @@ class ProfileBuilder(profile: Profile):
   def setTrackerMode(trackerMode: TrackerFilterEnum): Unit = this.trackerMode = trackerMode
 
   def setReactionNotification(reactionNotification: Boolean): Unit = this.reactionNotification = reactionNotification
+end ProfileBuilder

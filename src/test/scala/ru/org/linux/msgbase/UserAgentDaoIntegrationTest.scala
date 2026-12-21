@@ -15,16 +15,18 @@
 
 package ru.org.linux.msgbase
 
+import java.util as ju
+
+import scala.jdk.CollectionConverters.MapHasAsJava
+
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
-import ru.org.linux.scalikejdbc.SpringDB
-import ru.org.linux.test.TransactionalTestSupport
 import scalikejdbc.*
 
-import java.util as ju
-import scala.jdk.CollectionConverters.MapHasAsJava
+import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.test.TransactionalTestSupport
 
 /** Интеграционные тесты методов очистки словаря user_agents и новой версии create_user_agent. */
 @ContextConfiguration(classes = Array(classOf[UserAgentDaoIntegrationTestConfiguration]))

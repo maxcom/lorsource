@@ -14,12 +14,12 @@
  */
 package ru.org.linux.auth
 
+import java.util.concurrent.{ConcurrentMap, TimeUnit}
+
+import scala.concurrent.duration.*
+
 import com.github.benmanes.caffeine.cache.Caffeine
 import org.springframework.stereotype.Component
-
-import java.util.concurrent.ConcurrentMap
-import java.util.concurrent.TimeUnit
-import scala.concurrent.duration.*
 
 @Component
 class LoginAttemptCache:
@@ -78,6 +78,7 @@ class LoginAttemptCache:
           null
         else
           current)
+end LoginAttemptCache
 
 object LoginAttemptCache:
   private val MaxEntries = 1_000_000

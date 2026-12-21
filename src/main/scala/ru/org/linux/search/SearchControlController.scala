@@ -14,55 +14,61 @@
  */
 package ru.org.linux.search
 
+import java.util.Calendar
+
 import org.springframework.stereotype.Controller
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestMethod
+import org.springframework.web.bind.annotation.{RequestMapping, RequestMethod}
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.auth.AuthUtil.AdministratorOnly
 import ru.org.linux.topic.TopicDao
 
-import java.util.Calendar
-
 @Controller
-class SearchControlController(searchQueueSender: SearchQueueSender, topicDao: TopicDao) {
-  @RequestMapping(value = Array("/admin/search-reindex"), method = Array(RequestMethod.POST), params = Array("action=all"))
-  def reindexAll(): ModelAndView = AdministratorOnly { _ =>
-    val startDate = topicDao.getTimeFirstTopic
+class SearchControlController(searchQueueSender: SearchQueueSender, topicDao: TopicDao):
+  @RequestMapping(
+    value = Array("/admin/search-reindex"),
+    method = Array(RequestMethod.POST),
+    params = Array("action=all"))
+  def reindexAll(): ModelAndView =
+    AdministratorOnly { _ =>
+      val startDate = topicDao.getTimeFirstTopic
 
-    val start = Calendar.getInstance
+      val start = Calendar.getInstance
 
-    start.setTime(startDate)
-    start.set(Calendar.DAY_OF_MONTH, 1)
-    start.set(Calendar.HOUR, 0)
-    start.set(Calendar.MINUTE, 0)
+      start.setTime(startDate)
+      start.set(Calendar.DAY_OF_MONTH, 1)
+      start.set(Calendar.HOUR, 0)
+      start.set(Calendar.MINUTE, 0)
 
-    val i = Calendar.getInstance
+      val i = Calendar.getInstance
 
-    while (i.after(start)) {
-      searchQueueSender.updateMonth(i.get(Calendar.YEAR), i.get(Calendar.MONTH) + 1)
-      i.add(Calendar.MONTH, -1)
+      while i.after(start) do
+        searchQueueSender.updateMonth(i.get(Calendar.YEAR), i.get(Calendar.MONTH) + 1)
+        i.add(Calendar.MONTH, -1)
+
+      searchQueueSender.updateMonth(1970, 1)
+
+      new ModelAndView("action-done", "message", "Scheduled reindex")
     }
 
-    searchQueueSender.updateMonth(1970, 1)
-
-    new ModelAndView("action-done", "message", "Scheduled reindex")
-  }
-
-  @RequestMapping(value = Array("/admin/search-reindex"), method = Array(RequestMethod.POST),
+  @RequestMapping(
+    value = Array("/admin/search-reindex"),
+    method = Array(RequestMethod.POST),
     params = Array("action=current"))
-  def reindexCurrentMonth(): ModelAndView = AdministratorOnly { _ =>
-    val current = Calendar.getInstance
+  def reindexCurrentMonth(): ModelAndView =
+    AdministratorOnly { _ =>
+      val current = Calendar.getInstance
 
-    for (_ <- 0 until 3) {
-      searchQueueSender.updateMonth(current.get(Calendar.YEAR), current.get(Calendar.MONTH) + 1)
-      current.add(Calendar.MONTH, -1)
+      for _ <- 0 until 3 do
+        searchQueueSender.updateMonth(current.get(Calendar.YEAR), current.get(Calendar.MONTH) + 1)
+        current.add(Calendar.MONTH, -1)
+
+      new ModelAndView("action-done", "message", "Scheduled reindex last 3 month")
     }
-
-    new ModelAndView("action-done", "message", "Scheduled reindex last 3 month")
-  }
 
   @RequestMapping(value = Array("/admin/search-reindex"), method = Array(RequestMethod.GET))
-  def reindex = AdministratorOnly { _ =>
-    new ModelAndView("search-reindex")
-  }
-}
+  def reindex =
+    AdministratorOnly { _ =>
+      new ModelAndView("search-reindex")
+    }
+end SearchControlController

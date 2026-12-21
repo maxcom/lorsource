@@ -1,6 +1,21 @@
+/*
+ * Copyright 1998-2026 Linux.org.ru
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
 package ru.org.linux.rights
 
 import org.springframework.stereotype.Service
+
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.section.{Section, SectionService}
 import ru.org.linux.topic.{Topic, TopicPermissionService}
@@ -38,6 +53,8 @@ class PostScoreChecker(sectionService: SectionService, groupService: GroupServic
         Unrestricted.restrict(
           !user.isModerator && !byAuthorNotAnonymous && (user.anonymous || (user.score < postscore)),
           s"только для зарегистрированных, score>=$postscore")
+    end match
+  end postScoreCheckerChain
 
   def topicRestrictionScore(section: Section): Int = section.topicsRestriction
 
@@ -102,6 +119,7 @@ class PostScoreChecker(sectionService: SectionService, groupService: GroupServic
       100
     else
       POSTSCORE_UNRESTRICTED
+end PostScoreChecker
 
 object PostScoreChecker:
   def getPostScoreInfo(postscore: Int): String =
@@ -124,3 +142,4 @@ object PostScoreChecker:
         "<b>Ограничение на отправку комментариев</b>: только для зарегистрированных пользователей"
       case _ =>
         "<b>Ограничение на отправку комментариев</b>: только для зарегистрированных пользователей, score>=" + postscore
+end PostScoreChecker

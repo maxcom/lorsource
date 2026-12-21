@@ -14,16 +14,17 @@
  */
 package ru.org.linux.poll
 
+import scala.jdk.CollectionConverters.*
+
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.auth.AuthUtil
 import ru.org.linux.boxlets.AbstractBoxlet
 import ru.org.linux.rights.VoteChecker
 import ru.org.linux.topic.TopicService
-
-import scala.jdk.CollectionConverters.*
 
 @Controller
 class PollBoxlet(pollDao: PollDao, topicService: TopicService) extends AbstractBoxlet:
@@ -49,5 +50,12 @@ class PollBoxlet(pollDao: PollDao, topicService: TopicService) extends AbstractB
     result.addObject("votedVariants", results.asJava)
     result.addObject("votingAllowed", votingCheck.permitted)
     // «уже голосовал» — не ограничение, а нормальный исход: причину не показываем
-    result.addObject("votingNotAllowedReason", if userVoted then "" else votingCheck.reason)
+    result.addObject(
+      "votingNotAllowedReason",
+      if userVoted then
+        ""
+      else
+        votingCheck.reason)
     result
+  end getData
+end PollBoxlet

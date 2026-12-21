@@ -14,19 +14,21 @@
  */
 package ru.org.linux.reaction
 
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
+
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.mockito.Mockito.*
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.comment.Comment
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.SpringTestSupport
 import ru.org.linux.topic.Topic
 import ru.org.linux.user.User
-import scalikejdbc.*
-
-import java.util.concurrent.{CountDownLatch, ConcurrentLinkedQueue, TimeUnit}
-import scala.jdk.CollectionConverters.*
 
 /** Регрессионный тест TOCTOU лимита реакций (5 за 10 минут): параллельные транзакции одного автора сериализуются
   * advisory-блокировкой внутри checkRateLimit, поэтому burst из BurstSize конкурентных реакций по разным целям даёт

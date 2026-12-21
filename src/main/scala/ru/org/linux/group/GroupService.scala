@@ -14,11 +14,12 @@
  */
 package ru.org.linux.group
 
+import java.util.concurrent.TimeUnit
+
 import com.github.benmanes.caffeine.cache.{Cache, Caffeine}
 import org.springframework.stereotype.Service
-import ru.org.linux.section.Section
 
-import java.util.concurrent.TimeUnit
+import ru.org.linux.section.Section
 
 @Service
 class GroupService(groupDao: GroupDao):
@@ -108,3 +109,4 @@ class GroupService(groupDao: GroupDao):
       urlName: String): Unit =
     groupDao.setParams(group, title, info, longInfo, resolvable, urlName)
     groupCache.invalidate(group.id)
+end GroupService

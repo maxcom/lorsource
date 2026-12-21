@@ -14,7 +14,11 @@
  */
 package ru.org.linux.rights
 
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
 import org.springframework.stereotype.Service
+
 import ru.org.linux.auth.{AnySession, AuthorizedSession}
 import ru.org.linux.comment.Comment
 import ru.org.linux.rights.ViewDeletedCommentChecker.ScoreLossLimit
@@ -22,9 +26,6 @@ import ru.org.linux.site.DeleteInfo
 import ru.org.linux.topic.Topic
 import ru.org.linux.topic.TopicPermissionService.{POSTSCORE_HIDE_COMMENTS, POSTSCORE_MODERATORS_ONLY,
   POSTSCORE_NO_COMMENTS, ViewAfterDeleteDays, ViewDeletedScore}
-
-import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 @Service
 class ViewDeletedCommentChecker(slowModeChecker: SlowModeChecker):
@@ -68,6 +69,7 @@ class ViewDeletedCommentChecker(slowModeChecker: SlowModeChecker):
         s"комментарий удален более $ViewAfterDeleteDays дней назад"
       )
       .seal
+end ViewDeletedCommentChecker
 
 object ViewDeletedCommentChecker:
   private val ScoreLossLimit = 150

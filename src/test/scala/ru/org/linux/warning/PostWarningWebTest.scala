@@ -16,10 +16,11 @@
 package ru.org.linux.warning
 
 import munit.FunSuite
-import ru.org.linux.group.Group
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.{StatusCode, Uri}
+
+import ru.org.linux.group.Group
+import ru.org.linux.test.WebHelper
 
 object PostWarningWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -81,6 +82,7 @@ class PostWarningWebTest extends FunSuite with WebHelper:
       assert(!moderatorHtml.contains(Marker), "moderator should not see deleted comment body in warning form")
     finally
       deleteTopic(auth, topicId)
+    end try
 
   test("deleted comment body is not disclosed via post-warning form error re-render"):
     val auth = doLogin()
@@ -101,3 +103,4 @@ class PostWarningWebTest extends FunSuite with WebHelper:
       assert(html.contains("Заполните комментарий"), "form error should be shown")
     finally
       deleteTopic(auth, topicId)
+end PostWarningWebTest

@@ -50,3 +50,4 @@ object MarkupType:
         throw new IllegalArgumentException(s"Unsupported markup type $other")
 
   val AllFormIds: Set[String] = values.view.map(_.formId).toSet
+end MarkupType

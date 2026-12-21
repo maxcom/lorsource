@@ -16,18 +16,19 @@
 package ru.org.linux.exception
 
 import java.util.Date
-import jakarta.mail.internet.{AddressException, InternetAddress}
-import jakarta.mail.{Message, Transport}
-
-import org.apache.pekko.actor.{Actor, ActorLogging, Props, Timers}
-import ru.org.linux.email.EmailService
-import ru.org.linux.exception.ExceptionMailingActor.*
-import ru.org.linux.spring.SiteConfig
 
 import scala.concurrent.duration.*
 import scala.util.control.NonFatal
 
-class ExceptionMailingActor(siteConfig: SiteConfig) extends Actor with ActorLogging with Timers {
+import jakarta.mail.{Message, Transport}
+import jakarta.mail.internet.{AddressException, InternetAddress}
+import org.apache.pekko.actor.{Actor, ActorLogging, Props, Timers}
+
+import ru.org.linux.email.EmailService
+import ru.org.linux.exception.ExceptionMailingActor.*
+import ru.org.linux.spring.SiteConfig
+
+class ExceptionMailingActor(siteConfig: SiteConfig) extends Actor with ActorLogging with Timers:
   timers.startTimerAtFixedRate(Reset, Reset, ResetAt)
 
   private var count = 0
@@ -37,28 +38,26 @@ class ExceptionMailingActor(siteConfig: SiteConfig) extends Actor with ActorLogg
     case Report(ex, msg) =>
       count += 1
 
-      if (count < MaxMessages || !currentTypes.contains(ex.toString)) {
+      if count < MaxMessages || !currentTypes.contains(ex.toString) then
         sendErrorMail(s"Linux.org.ru: $ex", msg)
-      } else {
+      else
         log.warning(s"Too many errors; skipped logging of $ex")
-      }
 
       currentTypes = currentTypes + ex.toString
     case Reset =>
-      if (count >= MaxMessages) {
+      if count >= MaxMessages then
         sendErrorMail(s"Linux.org.ru: high exception rate ($count in $ResetAt)", currentTypes.mkString("\n"))
-      }
 
       count = 0
       currentTypes = Set.empty[String]
   }
-  
-  private def sendErrorMail(subject: String, text: String): Boolean = {
+
+  private def sendErrorMail(subject: String, text: String): Boolean =
     val adminEmailAddress = siteConfig.getAdminEmailAddress
 
     val emailMessage = EmailService.createMessage
 
-    try {
+    try
       val mail = new InternetAddress(adminEmailAddress, true)
 
       emailMessage.setFrom(new InternetAddress("no-reply@linux.org.ru"))
@@ -71,18 +70,18 @@ class ExceptionMailingActor(siteConfig: SiteConfig) extends Actor with ActorLogg
       log.info(s"Sent crash report to $adminEmailAddress")
 
       true
-    } catch {
+    catch
       case _: AddressException =>
         log.warning(s"Неправильный e-mail адрес: $adminEmailAddress")
         false
       case NonFatal(e) =>
         log.error(e, "An error occured while sending e-mail!")
         false
-    }
-  }
-}
+    end try
+  end sendErrorMail
+end ExceptionMailingActor
 
-object ExceptionMailingActor {
+object ExceptionMailingActor:
   case class Report(ex: Class[? <: Throwable], msg: String)
   case object Reset
 
@@ -90,4 +89,3 @@ object ExceptionMailingActor {
   val MaxMessages = 5
 
   def props(siteConfig: SiteConfig): Props = Props(new ExceptionMailingActor(siteConfig))
-}

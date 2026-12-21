@@ -14,15 +14,16 @@
  */
 package ru.org.linux.topic
 
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import ru.org.linux.group.Group
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.{StatusCode, Uri}
 
-import scala.jdk.CollectionConverters.*
+import ru.org.linux.group.Group
+import ru.org.linux.test.WebHelper
 
 /** Новый топик форума «Linux-org-ru» оповещает активных модераторов событием GROUP: на странице уведомлений оно
   * показано со значком и названием форума, попадает в фильтр «форумы» и уходит вместе с удалением топика. Проверяются
@@ -79,7 +80,9 @@ class TopicGroupEventWebTest extends FunSuite with WebHelper:
       assert(oldDesignRow.select(s"[title='$GroupEventTitle']").asScala.nonEmpty, "в старом шаблоне — тот же значок")
     finally
       deleteTopic(auth, topicId)
+    end try
 
     assert(
       notificationRow(get(moderatorAuth, uri"${MainUrl}notifications"), title).isEmpty,
       "уведомление удаляется вместе с топиком")
+end TopicGroupEventWebTest

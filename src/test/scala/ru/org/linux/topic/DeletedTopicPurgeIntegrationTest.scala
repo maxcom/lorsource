@@ -14,20 +14,21 @@
  */
 package ru.org.linux.topic
 
+import java.sql.Timestamp
+import java.time.LocalDate
+
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.gallery.ImageDao
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.{SectionDao, SectionDaoImpl, SectionService}
 import ru.org.linux.site.MessageNotFoundException
 import ru.org.linux.test.TransactionalTestSupport
 import ru.org.linux.user.UserService
-import scalikejdbc.*
-
-import java.sql.Timestamp
-import java.time.LocalDate
 
 /** Интеграционные тесты окончательного удаления старых удалённых топиков и черновиков
   * ([[TopicDao.getDeletableDeletedTopicIds]], [[TopicDao.getDeletableDraftTopicIds]] и
@@ -196,9 +197,7 @@ class DeletedTopicPurgeIntegrationTest extends FunSuite with TransactionalTestSu
       ids.contains(candRegdateOnly),
       "topic of author with regdate only deleted over 10 years ago should be a candidate")
     assert(ids.contains(candNoDeldate), "deleted topic without deldate should be a candidate")
-    assert(
-      !ids.contains(ctrlInactiveRecent),
-      "topic of inactive author deleted 4 years ago should not be a candidate")
+    assert(!ids.contains(ctrlInactiveRecent), "topic of inactive author deleted 4 years ago should not be a candidate")
     assert(!ids.contains(ctrlActiveAuthor), "active author should not be a candidate")
     assert(!ids.contains(ctrlBlockedRecent), "blocked author with recent lastlogin should not be a candidate")
     assert(

@@ -17,44 +17,53 @@ package ru.org.linux.auth
 
 import java.sql.Timestamp
 import java.util.Date
+
+import scala.beans.{BeanProperty, BooleanBeanProperty}
+
 import org.jspecify.annotations.Nullable
-import scala.beans.BeanProperty
-import scala.beans.BooleanBeanProperty
 import scalikejdbc.WrappedResultSet
 
 case class IpBlockInfo(
-  @BooleanBeanProperty initialized: Boolean,
-  @BeanProperty ip: String,
-  @BeanProperty @Nullable reason: String,
-  @BeanProperty @Nullable banDate: Timestamp,
-  @BeanProperty @Nullable originalDate: Timestamp,
-  @BeanProperty moderator: Int,
-  allowPosting: Boolean,
-  @BooleanBeanProperty captchaRequired: Boolean
-) {
+    @BooleanBeanProperty
+    initialized: Boolean,
+    @BeanProperty
+    ip: String,
+    @BeanProperty @Nullable
+    reason: String,
+    @BeanProperty @Nullable
+    banDate: Timestamp,
+    @BeanProperty @Nullable
+    originalDate: Timestamp,
+    @BeanProperty
+    moderator: Int,
+    allowPosting: Boolean,
+    @BooleanBeanProperty
+    captchaRequired: Boolean):
   def isBlocked: Boolean = initialized && (banDate == null || banDate.after(new Date))
 
   def isAllowRegisteredPosting: Boolean = !isBlocked || allowPosting
-}
 
-object IpBlockInfo {
-  def apply(ip: String): IpBlockInfo = IpBlockInfo(
-    initialized = false,
-    ip = ip,
-    reason = null,
-    banDate = null,
-    originalDate = null,
-    moderator = 0,
-    allowPosting = false,
-    captchaRequired = false)
+object IpBlockInfo:
+  def apply(ip: String): IpBlockInfo =
+    IpBlockInfo(
+      initialized = false,
+      ip = ip,
+      reason = null,
+      banDate = null,
+      originalDate = null,
+      moderator = 0,
+      allowPosting = false,
+      captchaRequired = false)
 
-  def fromWrappedResultSet(rs: WrappedResultSet): IpBlockInfo = IpBlockInfo(
-    initialized = true,
-    ip = rs.string("ip"),
-    reason = rs.stringOpt("reason").orNull,
-    banDate = rs.timestampOpt("ban_date").orNull,
-    originalDate = rs.timestampOpt("date").orNull,
-    moderator = rs.int("mod_id"),
-    allowPosting = rs.boolean("allow_posting"),
-    captchaRequired = rs.boolean("captcha_required"))
-}
+  def fromWrappedResultSet(rs: WrappedResultSet): IpBlockInfo =
+    IpBlockInfo(
+      initialized = true,
+      ip = rs.string("ip"),
+      reason = rs.stringOpt("reason").orNull,
+      banDate = rs.timestampOpt("ban_date").orNull,
+      originalDate = rs.timestampOpt("date").orNull,
+      moderator = rs.int("mod_id"),
+      allowPosting = rs.boolean("allow_posting"),
+      captchaRequired = rs.boolean("captcha_required")
+    )
+end IpBlockInfo

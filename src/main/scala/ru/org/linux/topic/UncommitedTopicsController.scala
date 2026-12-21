@@ -14,24 +14,26 @@
  */
 package ru.org.linux.topic
 
+import java.time.ZonedDateTime
+
+import scala.jdk.CollectionConverters.SeqHasAsJava
+
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.rights.AddTopicChecker
 import ru.org.linux.section.{Section, SectionNotFoundException, SectionService}
 
-import java.time.ZonedDateTime
-import scala.jdk.CollectionConverters.SeqHasAsJava
-
 @Controller @RequestMapping(value = Array("/view-all.jsp"), method = Array(RequestMethod.GET, RequestMethod.HEAD))
 class UncommitedTopicsController(
-                                  sectionService: SectionService,
-                                  topicListService: TopicListService,
-                                  prepareService: TopicPrepareService,
-                                  addTopicChecker: AddTopicChecker,
-                                  topicService: TopicService):
+    sectionService: SectionService,
+    topicListService: TopicListService,
+    prepareService: TopicPrepareService,
+    addTopicChecker: AddTopicChecker,
+    topicService: TopicService):
   @RequestMapping
   def viewAll(
       @RequestParam(value = "section", required = false, defaultValue = "0")
@@ -49,7 +51,7 @@ class UncommitedTopicsController(
         modelAndView.addObject("section", section)
 
         val postingCheck = addTopicChecker.checkTopicPosting(section)
-        
+
         if postingCheck.permitted then
           modelAndView.addObject("addLink", AddTopicController.getAddUrl(section))
         else
@@ -66,7 +68,7 @@ class UncommitedTopicsController(
       val title = section.map(_.uncommitedName).getOrElse("Просмотр неподтверждённых сообщений")
 
       modelAndView.addObject("title", title)
-      
+
       val messages = topicListService.getUncommitedTopic(section, ZonedDateTime.now().minusMonths(6).toInstant)
 
       val topics = prepareService.prepareTopics(messages, loadUserpics = false)
@@ -91,3 +93,4 @@ class UncommitedTopicsController(
 
   @ExceptionHandler(Array(classOf[SectionNotFoundException])) @ResponseStatus(HttpStatus.NOT_FOUND)
   def handleNotFoundException = new ModelAndView("errors/code404")
+end UncommitedTopicsController

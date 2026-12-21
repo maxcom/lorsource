@@ -14,13 +14,15 @@
  */
 package ru.org.linux.msgbase
 
+import java.util.Optional
+
+import scala.jdk.OptionConverters.RichOption
+
 import org.springframework.stereotype.Repository
-import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
-import ru.org.linux.scalikejdbc.Transaction.given
 import scalikejdbc.*
 
-import java.util.Optional
-import scala.jdk.OptionConverters.RichOption
+import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
+import ru.org.linux.scalikejdbc.Transaction.given
 
 @Repository
 class UserAgentDao(springDB: SpringDB):

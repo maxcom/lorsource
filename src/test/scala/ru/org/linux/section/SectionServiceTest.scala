@@ -16,6 +16,7 @@
 package ru.org.linux.section
 
 import munit.FunSuite
+
 import ru.org.linux.section.stub.TestSectionDaoImpl
 
 class SectionServiceTest extends FunSuite:
@@ -56,3 +57,4 @@ class SectionServiceTest extends FunSuite:
 
     section = sectionService.getSection(5)
     assertEquals(SectionScrollModeEnum.SECTION, section.scrollMode)
+end SectionServiceTest

@@ -16,20 +16,16 @@
 package ru.org.linux.user
 
 import java.sql.ResultSet
+
 import scala.beans.BeanProperty
 
 case class Remark(
-  @BeanProperty id: Int,
-  @BeanProperty refUserId: Int,
-  @BeanProperty text: String
-)
+    @BeanProperty
+    id: Int,
+    @BeanProperty
+    refUserId: Int,
+    @BeanProperty
+    text: String)
 
-object Remark {
-  def apply(rs: ResultSet): Remark = {
-    new Remark(
-      rs.getInt("id"),
-      rs.getInt("ref_user_id"),
-      rs.getString("remark_text")
-    )
-  }
-}
+object Remark:
+  def apply(rs: ResultSet): Remark = new Remark(rs.getInt("id"), rs.getInt("ref_user_id"), rs.getString("remark_text"))

@@ -14,17 +14,41 @@
  */
 package ru.org.linux.comment
 
-import ru.org.linux.user.User
-
 import java.sql.Timestamp
-import org.jspecify.annotations.Nullable
+
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 
-case class CommentsListItem(@BeanProperty gtitle: String, @BeanProperty msgid: Int, @BeanProperty title: String,
-                            @BeanProperty @Nullable reason: String, @BeanProperty @Nullable delDate: Timestamp,
-                            @BeanProperty bonus: Int, @BeanProperty commentId: Int,
-                            @BooleanBeanProperty deleted: Boolean, @BeanProperty postdate: Timestamp,
-                            authorId: Int, @BooleanBeanProperty topicDeleted: Boolean)
+import org.jspecify.annotations.Nullable
 
-case class PreparedCommentsListItem(@BeanProperty comment: CommentsListItem, @BeanProperty author: User,
-                                    @BeanProperty textPreview: String)
+import ru.org.linux.user.User
+
+case class CommentsListItem(
+    @BeanProperty
+    gtitle: String,
+    @BeanProperty
+    msgid: Int,
+    @BeanProperty
+    title: String,
+    @BeanProperty @Nullable
+    reason: String,
+    @BeanProperty @Nullable
+    delDate: Timestamp,
+    @BeanProperty
+    bonus: Int,
+    @BeanProperty
+    commentId: Int,
+    @BooleanBeanProperty
+    deleted: Boolean,
+    @BeanProperty
+    postdate: Timestamp,
+    authorId: Int,
+    @BooleanBeanProperty
+    topicDeleted: Boolean)
+
+case class PreparedCommentsListItem(
+    @BeanProperty
+    comment: CommentsListItem,
+    @BeanProperty
+    author: User,
+    @BeanProperty
+    textPreview: String)

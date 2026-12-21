@@ -51,6 +51,8 @@ object ImageTestUtil:
       markers.result()
     finally
       in.close()
+    end try
+  end jpegMarkers
 
   def jpegMetadataMarkers(file: File): Seq[Int] = jpegMarkers(file).filterNot(PlainJpegMarkers.contains)
 
@@ -78,3 +80,6 @@ object ImageTestUtil:
       types.result()
     finally
       in.close()
+    end try
+  end pngChunkTypes
+end ImageTestUtil

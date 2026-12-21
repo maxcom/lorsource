@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2025 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -15,43 +15,36 @@
 
 package ru.org.linux.search
 
+import scala.concurrent.duration.Deadline
+import scala.jdk.CollectionConverters.*
+
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.stereotype.Component
 
-import scala.jdk.CollectionConverters.*
-import scala.concurrent.duration.Deadline
-
 @Component
-class SearchQueueListener(
-  indexService: OpenSearchIndexService,
-  indexCreationService: OpenSearchIndexCreationService
-) extends StrictLogging {
+class SearchQueueListener(indexService: OpenSearchIndexService, indexCreationService: OpenSearchIndexCreationService)
+    extends StrictLogging:
   private var mappingsSet = false
-  
-  def handleMessage(msgUpdate: SearchQueueSender.UpdateMessage):Unit = {
-    if (!mappingsSet) {
+
+  def handleMessage(msgUpdate: SearchQueueSender.UpdateMessage): Unit =
+    if !mappingsSet then
       createIndex()
-    }
 
     logger.info(s"Indexing ${msgUpdate.getMsgid}")
 
     indexService.reindexMessage(msgUpdate.getMsgid, msgUpdate.isWithComments)
-  }
 
-  def handleMessage(msgUpdate: SearchQueueSender.UpdateComments): Unit = {
-    if (!mappingsSet) {
+  def handleMessage(msgUpdate: SearchQueueSender.UpdateComments): Unit =
+    if !mappingsSet then
       createIndex()
-    }
 
     logger.info(s"Indexing comments ${msgUpdate.getMsgids}")
 
     indexService.reindexComments(msgUpdate.getMsgids.asScala.view.map(x => x.toInt).toVector)
-  }
 
-  def handleMessage(msgUpdate: SearchQueueSender.UpdateMonth): Unit = {
-    if (!mappingsSet) {
+  def handleMessage(msgUpdate: SearchQueueSender.UpdateMonth): Unit =
+    if !mappingsSet then
       createIndex()
-    }
 
     val month = msgUpdate.getMonth
     val year = msgUpdate.getYear
@@ -65,11 +58,9 @@ class SearchQueueListener(
     val endTime = Deadline.now - startTime
 
     logger.info(s"Reindex month $year/$month done, ${endTime.toMillis} millis")
-  }
 
-  private def createIndex():Unit = {
+  private def createIndex(): Unit =
     indexCreationService.createIndexIfNeeded()
 
     mappingsSet = true
-  }
-}
+end SearchQueueListener

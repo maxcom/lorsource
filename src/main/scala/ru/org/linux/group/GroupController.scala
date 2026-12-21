@@ -14,142 +14,176 @@
  */
 package ru.org.linux.group
 
+import java.util
+import java.util.concurrent.CompletionStage
+
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.Future
+import scala.jdk.CollectionConverters.SeqHasAsJava
+import scala.jdk.FutureConverters.FutureOps
+
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.*
-import org.springframework.web.servlet.view.RedirectView
 import org.springframework.web.servlet.{ModelAndView, View}
-import ru.org.linux.auth.AuthUtil.MaybeAuthorized
+import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.auth.{AccessViolationException, AnySession}
+import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.rights.AddTopicChecker
 import ru.org.linux.section.{Section, SectionController, SectionService}
 import ru.org.linux.tag.{TagInfo, TagPageController, TagService}
 import ru.org.linux.topic.{ArchiveDao, TagTopicListController, TopicPrepareService}
 import ru.org.linux.util.ServletParameterBadValueException
 
-import java.util
-import java.util.concurrent.CompletionStage
-import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
-import scala.jdk.CollectionConverters.SeqHasAsJava
-import scala.jdk.FutureConverters.FutureOps
-
-private object GroupController {
+private object GroupController:
   private val MaxOffset = 300
-}
 
 @Controller
-class GroupController(groupService: GroupService, archiveDao: ArchiveDao, sectionService: SectionService,
-                      prepareService: GroupInfoPrepareService, groupPermissionService: GroupPermissionService,
-                      groupListDao: GroupListDao, tagService: TagService, topicPrepareService: TopicPrepareService,
-                      addTopicChecker: AddTopicChecker) {
+class GroupController(
+    groupService: GroupService,
+    archiveDao: ArchiveDao,
+    sectionService: SectionService,
+    prepareService: GroupInfoPrepareService,
+    groupPermissionService: GroupPermissionService,
+    groupListDao: GroupListDao,
+    tagService: TagService,
+    topicPrepareService: TopicPrepareService,
+    addTopicChecker: AddTopicChecker):
   @RequestMapping(path = Array("/group.jsp"))
-  def topics(@RequestParam("group") groupId: Int,
-             @RequestParam(value = "offset", required = false) offsetObject: Integer): View = {
+  def topics(
+      @RequestParam("group")
+      groupId: Int,
+      @RequestParam(value = "offset", required = false)
+      offsetObject: Integer): View =
     val group = groupService.getGroup(groupId)
 
-    if (offsetObject != null) {
+    if offsetObject != null then
       new RedirectView(group.getUrl + "?offset=" + offsetObject)
-    } else {
+    else
       new RedirectView(group.getUrl)
-    }
-  }
 
   @RequestMapping(path = Array("/group-lastmod.jsp"))
-  def topicsLastmod(@RequestParam("group") groupId: Int,
-                    @RequestParam(value = "offset", required = false) offsetObject: Integer): View = {
+  def topicsLastmod(
+      @RequestParam("group")
+      groupId: Int,
+      @RequestParam(value = "offset", required = false)
+      offsetObject: Integer): View =
     val group = groupService.getGroup(groupId)
 
-    if (offsetObject != null) {
+    if offsetObject != null then
       new RedirectView(s"${group.getUrl}?offset=$offsetObject&lastmod=true")
-    } else {
+    else
       new RedirectView(s"${group.getUrl}?lastmod=true")
-    }
-  }
 
   @RequestMapping(path = Array("/forum/{group}/{year:\\d{4}}/{month:\\d+}"))
-  def forumArchive(@PathVariable("group") groupName: String,
-                   @RequestParam(defaultValue = "0", value = "offset") offset: Int,
-                   @PathVariable year: Int, @PathVariable month: Int,
-                   @RequestParam(value = "showignored", defaultValue = "false") showIgnored: Boolean
-                  ): CompletionStage[ModelAndView] = MaybeAuthorized { implicit currentUserOpt =>
-    val section = sectionService.getSection(Section.Forum)
-    val group = groupService.getGroup(section, groupName)
+  def forumArchive(
+      @PathVariable("group")
+      groupName: String,
+      @RequestParam(defaultValue = "0", value = "offset")
+      offset: Int,
+      @PathVariable
+      year: Int,
+      @PathVariable
+      month: Int,
+      @RequestParam(value = "showignored", defaultValue = "false")
+      showIgnored: Boolean): CompletionStage[ModelAndView] =
+    MaybeAuthorized { implicit currentUserOpt =>
+      val section = sectionService.getSection(Section.Forum)
+      val group = groupService.getGroup(section, groupName)
 
-    if (year < 1990 || year > 3000) {
-      throw new ServletParameterBadValueException("year", "указан некорректный год")
+      if year < 1990 || year > 3000 then
+        throw new ServletParameterBadValueException("year", "указан некорректный год")
+
+      if month < 1 || month > 12 then
+        throw new ServletParameterBadValueException("month", "указан некорректный месяц")
+
+      forum(
+        section,
+        group,
+        offset,
+        lastmod = false,
+        Some((year, month)),
+        tagInfo = None,
+        showDeleted = false,
+        showIgnored = showIgnored)
     }
 
-    if (month < 1 || month > 12) {
-      throw new ServletParameterBadValueException("month", "указан некорректный месяц")
-    }
-
-    forum(section, group, offset, lastmod = false, Some((year, month)), tagInfo = None,
-      showDeleted = false, showIgnored = showIgnored)
-  }
-
-  private def isFirstPage(offset: Int): Boolean = {
-    if (offset != 0) {
-      if (offset < 0) {
+  private def isFirstPage(offset: Int): Boolean =
+    if offset != 0 then
+      if offset < 0 then
         throw new ServletParameterBadValueException("offset", "offset не может быть отрицательным")
-      }
 
       false
-    } else {
+    else
       true
-    }
-  }
 
   @RequestMapping(path = Array("/forum/{group}", "/forum/{group}/"))
-  def forum(@PathVariable("group") groupName: String, @RequestParam(defaultValue = "0", value = "offset") offset: Int,
-             @RequestParam(defaultValue = "false") lastmod: Boolean, @RequestParam(required = false) tag: String,
-             @RequestParam(defaultValue = "false") showDeleted: Boolean,
-             @RequestParam(value = "showignored", defaultValue = "false") showIgnored: Boolean,
-             request: HttpServletRequest): CompletionStage[ModelAndView] = MaybeAuthorized { implicit session =>
-    val section = sectionService.getSection(Section.Forum)
-    val group = groupService.getGroup(section, groupName)
+  def forum(
+      @PathVariable("group")
+      groupName: String,
+      @RequestParam(defaultValue = "0", value = "offset")
+      offset: Int,
+      @RequestParam(defaultValue = "false")
+      lastmod: Boolean,
+      @RequestParam(required = false)
+      tag: String,
+      @RequestParam(defaultValue = "false")
+      showDeleted: Boolean,
+      @RequestParam(value = "showignored", defaultValue = "false")
+      showIgnored: Boolean,
+      request: HttpServletRequest): CompletionStage[ModelAndView] =
+    MaybeAuthorized { implicit session =>
+      val section = sectionService.getSection(Section.Forum)
+      val group = groupService.getGroup(section, groupName)
 
-    if (showDeleted) {
-      if !session.authorized then
-        throw new AccessViolationException("Вы не авторизованы")
+      if showDeleted then
+        if !session.authorized then
+          throw new AccessViolationException("Вы не авторизованы")
 
-      if !groupPermissionService.canViewAllDeletedTopics then
-        throw new AccessViolationException("Вы не можете смотреть удаленные сообщения")
+        if !groupPermissionService.canViewAllDeletedTopics then
+          throw new AccessViolationException("Вы не можете смотреть удаленные сообщения")
+
+      if showDeleted && !("POST" == request.getMethod) then
+        Future.successful(new ModelAndView(new RedirectView(group.getUrl))).asJava
+      else if !isFirstPage(offset) && offset > GroupController.MaxOffset then
+        Future.successful(new ModelAndView(new RedirectView(s"${group.getUrl}archive"))).asJava
+      else
+        val tagOpt = Option(tag)
+        val tagInfo: Option[TagInfo] = tagOpt.flatMap(v => tagService.getTagInfo(v, skipZero = true))
+
+        if tagOpt.isDefined && tagInfo.isEmpty then
+          Future.successful(new ModelAndView("errors/code404")).asJava
+        else
+          forum(section, group, offset, lastmod, None, tagInfo, showDeleted = showDeleted, showIgnored = showIgnored)
     }
 
-    if (showDeleted && !("POST" == request.getMethod)) {
-      Future.successful(new ModelAndView(new RedirectView(group.getUrl))).asJava
-    } else if (!isFirstPage(offset) && offset > GroupController.MaxOffset) {
-      Future.successful(new ModelAndView(new RedirectView(s"${group.getUrl}archive"))).asJava
-    } else {
-      val tagOpt = Option(tag)
-      val tagInfo: Option[TagInfo] = tagOpt.flatMap(v => tagService.getTagInfo(v, skipZero = true))
-
-      if (tagOpt.isDefined && tagInfo.isEmpty) {
-        Future.successful(new ModelAndView("errors/code404")).asJava
-      } else {
-        forum(section, group, offset, lastmod, None, tagInfo, showDeleted = showDeleted,
-          showIgnored = showIgnored)
-      }
-    }
-  }
-
-  private def forum(section: Section, group: Group, offset: Int, lastmod: Boolean,
-                     yearMonth: Option[(Int, Int)], tagInfo: Option[TagInfo], showDeleted: Boolean,
-                     showIgnored: Boolean)(using currentUser: AnySession): CompletionStage[ModelAndView] = {
+  private def forum(
+      section: Section,
+      group: Group,
+      offset: Int,
+      lastmod: Boolean,
+      yearMonth: Option[(Int, Int)],
+      tagInfo: Option[TagInfo],
+      showDeleted: Boolean,
+      showIgnored: Boolean)(using currentUser: AnySession): CompletionStage[ModelAndView] =
     val deadline = TagPageController.Timeout.fromNow
 
     val firstPage = isFirstPage(offset)
 
-    val activeTagsF = tagService.getActiveTopTags(section, Some(group), None, deadline).map { tags =>
-      tags.map(tag => tag.copy(url = Some(TagTopicListController.tagListUrl(tag.name, section))))
-    }
+    val activeTagsF = tagService
+      .getActiveTopTags(section, Some(group), None, deadline)
+      .map { tags =>
+        tags.map(tag => tag.copy(url = Some(TagTopicListController.tagListUrl(tag.name, section))))
+      }
 
     val params = new util.HashMap[String, AnyRef]
 
     params.put("showDeleted", Boolean.box(showDeleted))
-    params.put("showDeletedButton", Boolean.box(!lastmod && yearMonth.isEmpty && groupPermissionService.canViewAllDeletedTopics))
+    params.put(
+      "showDeletedButton",
+      Boolean.box(!lastmod && yearMonth.isEmpty && groupPermissionService.canViewAllDeletedTopics))
 
     params.put("groupList", SectionController.groupsSorted(groupService.getGroups(section)).asJava)
 
@@ -173,53 +207,54 @@ class GroupController(groupService: GroupService, archiveDao: ArchiveDao, sectio
       params.put("tagTitle", t.name.capitalize)
     }
 
-    val mainTopics = (if (!lastmod) {
-      groupListDao.getGroupListTopics(group.id, offset, showIgnored, showDeleted, yearMonth, tagId)
-    } else {
-      groupListDao.getGroupTrackerTopics(group.id, offset, tagId)
-    }).map(topicPrepareService.prepareListItem)
+    val mainTopics =
+      (
+        if !lastmod then
+          groupListDao.getGroupListTopics(group.id, offset, showIgnored, showDeleted, yearMonth, tagId)
+        else
+          groupListDao.getGroupTrackerTopics(group.id, offset, tagId)
+      ).map(topicPrepareService.prepareListItem)
 
-    yearMonth match {
+    yearMonth match
       case Some((year, month)) =>
         params.put("year", Integer.valueOf(year))
         params.put("month", Integer.valueOf(month))
         params.put("url", group.getArchiveLink(year, month))
 
-        params.put("hasNext",
+        params.put(
+          "hasNext",
           Boolean.box(offset + currentUser.profile.topics < archiveDao.getArchiveCount(group.id, year, month)))
       case None =>
         params.put("url", group.getUrl)
-        params.put("hasNext",
+        params.put(
+          "hasNext",
           Boolean.box(offset < GroupController.MaxOffset && mainTopics.size == currentUser.profile.topics))
-    }
 
-    if (yearMonth.isEmpty && offset == 0 && !lastmod) {
+    if yearMonth.isEmpty && offset == 0 && !lastmod then
       val stickyTopics = groupListDao.getGroupStickyTopics(group, tagId).map(topicPrepareService.prepareListItem)
 
       params.put("topicsList", (stickyTopics.view ++ mainTopics).toSeq.asJava)
-    } else {
+    else
       params.put("topicsList", mainTopics.asJava)
-    }
 
     val postingCheck = addTopicChecker.checkTopicPosting(group)
-    
+
     params.put("addable", Boolean.box(postingCheck.permitted))
     params.put("addableReason", postingCheck.reason)
 
-    activeTagsF.map { activeTags =>
-      if (activeTags.nonEmpty) {
-        params.put("activeTags", activeTags.asJava)
-      }
+    activeTagsF
+      .map { activeTags =>
+        if activeTags.nonEmpty then
+          params.put("activeTags", activeTags.asJava)
 
-      if (!currentUser.profile.oldTracker) {
-        new ModelAndView("group-new", params)
-      } else {
-        new ModelAndView("group", params)
+        if !currentUser.profile.oldTracker then
+          new ModelAndView("group-new", params)
+        else
+          new ModelAndView("group", params)
       }
-    }.asJava
-  }
+      .asJava
+  end forum
 
-  @ExceptionHandler(Array(classOf[GroupNotFoundException]))
-  @ResponseStatus(HttpStatus.NOT_FOUND)
+  @ExceptionHandler(Array(classOf[GroupNotFoundException])) @ResponseStatus(HttpStatus.NOT_FOUND)
   def handleNotFoundException = new ModelAndView("errors/code404")
-}
+end GroupController

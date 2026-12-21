@@ -15,15 +15,16 @@
 
 package ru.org.linux.auth
 
+import java.sql.Timestamp
+import java.time.OffsetDateTime
+
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.test.TransactionalTestSupport
-
-import java.sql.Timestamp
-import java.time.OffsetDateTime
 
 @ContextConfiguration(classes = Array(classOf[IpBlockDaoAutoBlockIntegrationTestConfiguration]))
 class IpBlockDaoAutoBlockIntegrationTest extends FunSuite with TransactionalTestSupport:

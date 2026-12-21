@@ -15,11 +15,11 @@
 
 package ru.org.linux.util
 
-import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.pattern.after
-
 import scala.concurrent.*
 import scala.concurrent.duration.FiniteDuration
+
+import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.pattern.after
 
 object RichFuture:
   extension [T](future: Future[T])

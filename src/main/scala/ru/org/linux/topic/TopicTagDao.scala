@@ -16,10 +16,11 @@
 package ru.org.linux.topic
 
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.tag.TagInfo
-import scalikejdbc.*
 
 @Repository
 class TopicTagDao(springDB: SpringDB):
@@ -34,8 +35,7 @@ class TopicTagDao(springDB: SpringDB):
 
   def lockTagValues(ids: Seq[Int])(using Transaction): Unit =
     if ids.nonEmpty then
-      sql"SELECT id FROM tags_values WHERE id IN ($ids) ORDER BY id FOR UPDATE"
-        .map(rs => rs.int("id")).list.apply()
+      sql"SELECT id FROM tags_values WHERE id IN ($ids) ORDER BY id FOR UPDATE".map(rs => rs.int("id")).list.apply()
 
   def getTags(msgid: Int): Seq[TagInfo] =
     springDB.run:

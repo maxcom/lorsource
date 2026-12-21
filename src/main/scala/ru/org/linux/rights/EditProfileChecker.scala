@@ -15,13 +15,14 @@
 
 package ru.org.linux.rights
 
+import java.time.Duration
+
 import org.springframework.stereotype.Service
+
 import ru.org.linux.auth.AuthorizedSession
 import ru.org.linux.msgbase.DeleteInfoDao
 import ru.org.linux.rights.EditProfileChecker.MaxUserpicScoreLoss
 import ru.org.linux.user.{UserLogAction, UserLogDao}
-
-import java.time.Duration
 
 @Service
 class EditProfileChecker(userLogDao: UserLogDao, deleteInfoDao: DeleteInfoDao):
@@ -57,6 +58,7 @@ class EditProfileChecker(userLogDao: UserLogDao, deleteInfoDao: DeleteInfoDao):
         deleteInfoDao.getRecentScoreLoss(user) >= MaxUserpicScoreLoss,
         "превышен лимит нарушений правил за последние 3 дня")
       .seal
+end EditProfileChecker
 
 object EditProfileChecker:
   private val MaxUserpicScoreLoss = 20

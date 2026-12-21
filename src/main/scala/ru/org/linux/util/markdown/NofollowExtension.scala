@@ -16,31 +16,25 @@
 package ru.org.linux.util.markdown
 
 import com.vladsch.flexmark.ast.{AutoLink, Link}
-import com.vladsch.flexmark.html.renderer.{AttributablePart, LinkResolverContext}
 import com.vladsch.flexmark.html.{AttributeProvider, HtmlRenderer, IndependentAttributeProviderFactory}
+import com.vladsch.flexmark.html.renderer.{AttributablePart, LinkResolverContext}
 import com.vladsch.flexmark.util.ast.Node
-import com.vladsch.flexmark.util.html.MutableAttributes
 import com.vladsch.flexmark.util.data.MutableDataHolder
+import com.vladsch.flexmark.util.html.MutableAttributes
 
-class NofollowExtension extends HtmlRenderer.HtmlRendererExtension {
+class NofollowExtension extends HtmlRenderer.HtmlRendererExtension:
   override def rendererOptions(options: MutableDataHolder): Unit = {}
 
-  override def extend(rendererBuilder: HtmlRenderer.Builder, rendererType: String): Unit = {
-    rendererBuilder.attributeProviderFactory(new IndependentAttributeProviderFactory {
-      override def apply(context: LinkResolverContext): AttributeProvider =
-        new NofollowAttributeProvider
-    })
-  }
-}
+  override def extend(rendererBuilder: HtmlRenderer.Builder, rendererType: String): Unit =
+    rendererBuilder.attributeProviderFactory(
+      new IndependentAttributeProviderFactory:
+        override def apply(context: LinkResolverContext): AttributeProvider = new NofollowAttributeProvider)
 
-class NofollowAttributeProvider extends AttributeProvider {
-  override def setAttributes(node: Node, part: AttributablePart, attributes: MutableAttributes): Unit = {
-    node match {
+class NofollowAttributeProvider extends AttributeProvider:
+  override def setAttributes(node: Node, part: AttributablePart, attributes: MutableAttributes): Unit =
+    node match
       case _: Link if part == AttributablePart.LINK =>
         attributes.addValue("rel", "nofollow")
       case _: AutoLink if part == AttributablePart.LINK =>
         attributes.addValue("rel", "nofollow")
       case _ =>
-    }
-  }
-}

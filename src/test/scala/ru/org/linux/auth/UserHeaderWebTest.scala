@@ -15,8 +15,9 @@
 package ru.org.linux.auth
 
 import munit.FunSuite
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
+
+import ru.org.linux.test.WebHelper
 
 // CommonContextFilter отдаёт ник в X-Lor-User — nginx логирует его в access.log
 // ($upstream_http_x_lor_user) и прячет от клиента (proxy_hide_header)
@@ -24,16 +25,11 @@ class UserHeaderWebTest extends FunSuite with WebHelper:
   private val UserHeader = "X-Lor-User"
 
   authorized().test("X-Lor-User header contains nick for authorized request"): auth =>
-    val response = basicRequest
-      .cookie(AuthCookie, auth)
-      .get(MainUrl)
-      .send(backend)
+    val response = basicRequest.cookie(AuthCookie, auth).get(MainUrl).send(backend)
 
     assertEquals(response.header(UserHeader), Some(TestUser))
 
   test("X-Lor-User header is absent for anonymous request"):
-    val response = basicRequest
-      .get(MainUrl)
-      .send(backend)
+    val response = basicRequest.get(MainUrl).send(backend)
 
     assert(response.header(UserHeader).isEmpty, s"expected no $UserHeader header for anonymous request")

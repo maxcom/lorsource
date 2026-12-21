@@ -16,10 +16,11 @@
 package ru.org.linux.topic
 
 import munit.FunSuite
-import ru.org.linux.group.Group
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
+
+import ru.org.linux.group.Group
+import ru.org.linux.test.WebHelper
 
 object SectionRssWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -52,3 +53,4 @@ class SectionRssWebTest extends FunSuite with WebHelper:
       assert(body.contains("без talks"), "channel title contains filter name")
     finally
       deleteTopic(auth, topicId)
+end SectionRssWebTest

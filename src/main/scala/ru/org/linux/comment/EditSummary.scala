@@ -15,9 +15,9 @@
 
 package ru.org.linux.comment
 
-import scala.beans.{BeanProperty, BooleanBeanProperty}
-
 import java.sql.Timestamp
+
+import scala.beans.{BeanProperty, BooleanBeanProperty}
 
 case class EditSummary(
     @BeanProperty

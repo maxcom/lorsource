@@ -14,13 +14,14 @@
  */
 package ru.org.linux.search
 
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.mockito.Mockito.{mock, when}
 import org.opensearch.client.opensearch._types.aggregations.{Aggregate, StringTermsAggregate, StringTermsBucket}
+
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.section.{Section, SectionScrollModeEnum, SectionService}
-
-import scala.jdk.CollectionConverters.*
 
 class SearchServiceGroupFacetTest extends FunSuite:
   private val DeadGroup = "linux-install"
@@ -110,3 +111,4 @@ class SearchServiceGroupFacetTest extends FunSuite:
     val facet = makeService(sectionService, groupService).buildGroupFacet(Some(bucket), Some("forum" -> DeadGroup))
 
     assertEquals(facet.map(_.map(_.key)), Some(Seq("", "general")))
+end SearchServiceGroupFacetTest

@@ -17,6 +17,7 @@ package ru.org.linux.section
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.ContextConfiguration
+
 import ru.org.linux.test.SpringTestSupport
 
 @ContextConfiguration(Array("integration-tests-context.xml"))
@@ -93,3 +94,4 @@ class SectionDaoIntegrationTest extends FunSuite with SpringTestSupport:
     val gallery = getSectionById(sectionList, Section.Gallery)
     assert(gallery != null)
     assertEquals("/gallery/archive/2024/5", gallery.getArchiveLink(2024, 5))
+end SectionDaoIntegrationTest

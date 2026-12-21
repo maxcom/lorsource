@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2024 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -15,25 +15,24 @@
 package ru.org.linux.exception
 
 import jakarta.servlet.RequestDispatcher
-import jakarta.servlet.http.HttpServletRequest
-import jakarta.servlet.http.HttpServletResponse
+import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
 
 @Controller
-class ExceptionController(exceptionResolver: ExceptionResolver) {
+class ExceptionController(exceptionResolver: ExceptionResolver):
   @RequestMapping(Array("/ExceptionResolver"))
-  def defaultExceptionHandler(request: HttpServletRequest, response: HttpServletResponse, handler: AnyRef): ModelAndView = {
+  def defaultExceptionHandler(
+      request: HttpServletRequest,
+      response: HttpServletResponse,
+      handler: AnyRef): ModelAndView =
     val ex = request.getAttribute(RequestDispatcher.ERROR_EXCEPTION).asInstanceOf[Throwable]
 
-    if (ex == null) {
+    if ex == null then
       new ModelAndView(new RedirectView("/"))
-    } else if (!ex.isInstanceOf[Exception]) {
+    else if !ex.isInstanceOf[Exception] then
       exceptionResolver.resolveException(request, response, handler, new RuntimeException(ex))
-    } else {
+    else
       exceptionResolver.resolveException(request, response, handler, ex.asInstanceOf[Exception])
-    }
-  }
-}

@@ -14,15 +14,17 @@
  */
 package ru.org.linux.auth
 
+import java.util.Properties
+import java.util.concurrent.{ExecutionException, TimeUnit}
+
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.apache.pekko.actor.Scheduler
 import org.mockito.Mockito
-import ru.org.linux.spring.SiteConfig
 
-import java.util.Properties
-import java.util.concurrent.{ExecutionException, TimeUnit}
-import scala.concurrent.duration.*
-import scala.jdk.CollectionConverters.*
+import ru.org.linux.spring.SiteConfig
 
 class LoginControllerTest extends FunSuite:
   test("safeRedirectUrl keeps same-site relative paths") {
@@ -147,3 +149,4 @@ class LoginControllerTest extends FunSuite:
 
     assertEquals(result.get(5, TimeUnit.SECONDS), 42)
   }
+end LoginControllerTest

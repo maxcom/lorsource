@@ -14,18 +14,19 @@
  */
 package ru.org.linux.auth
 
-import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
+import java.time.ZoneId
+import java.time.zone.ZoneRulesException
+import java.util.Locale
+
 import jakarta.servlet.{FilterChain, ServletRequest, ServletResponse}
+import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
 import org.springframework.beans.factory.InitializingBean
 import org.springframework.web.filter.GenericFilterBean
+
 import ru.org.linux.auth.CommonContextFilter.{BadTimezones, Russian}
 import ru.org.linux.site.Template
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.UserService
-
-import java.time.ZoneId
-import java.time.zone.ZoneRulesException
-import java.util.Locale
 
 object CommonContextFilter:
   private val Russian = Locale.forLanguageTag("ru")
@@ -56,7 +57,7 @@ class CommonContextFilter(siteConfig: SiteConfig, ipBlockService: IpBlockService
 
     request.setAttribute("configuration", siteConfig)
     request.setAttribute("template", new Template)
-    
+
     if currentUser != null then
       request.setAttribute("currentUser", currentUser)
     else
@@ -77,6 +78,7 @@ class CommonContextFilter(siteConfig: SiteConfig, ipBlockService: IpBlockService
       response.setHeader("X-Lor-User", currentUser.nick)
 
     chain.doFilter(req, res)
+  end doFilter
 
   private def getCookies(request: HttpServletRequest): Map[String, String] =
     Option(request.getCookies)
@@ -84,3 +86,4 @@ class CommonContextFilter(siteConfig: SiteConfig, ipBlockService: IpBlockService
         cookies.view.map(c => c.getName -> c.getValue).toMap
       }
       .getOrElse(Map.empty)
+end CommonContextFilter

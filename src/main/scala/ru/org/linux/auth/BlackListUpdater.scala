@@ -14,55 +14,55 @@
  */
 package ru.org.linux.auth
 
+import java.time.OffsetDateTime
+
 import com.google.common.net.InetAddresses
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
-import ru.org.linux.user.EmailDomainsBlockDao
 import sttp.client4.*
 
-import java.time.OffsetDateTime
+import ru.org.linux.user.EmailDomainsBlockDao
 
 @Component
-class BlackListUpdater(@Qualifier("directBackend") httpClient: SyncBackend, dao: IpBlockDao,
-                       emailDomainsBlockDao: EmailDomainsBlockDao) extends StrictLogging {
+class BlackListUpdater(
+    @Qualifier("directBackend")
+    httpClient: SyncBackend,
+    dao: IpBlockDao,
+    emailDomainsBlockDao: EmailDomainsBlockDao)
+    extends StrictLogging:
   @Scheduled(fixedDelay = 60 * 60 * 1000, initialDelay = 30 * 60 * 1000)
-  def updateTor(): Unit = {
-    val response = basicRequest
-      .get(uri"https://www.dan.me.uk/torlist/?exit")
-      .send(httpClient)
+  def updateTor(): Unit =
+    val response = basicRequest.get(uri"https://www.dan.me.uk/torlist/?exit").send(httpClient)
 
-    response.body match {
+    response.body match
       case Right(body) =>
         logger.debug("Updating TOR exit node list")
 
-        val ips = body.linesIterator
-          .map(_.trim)
-          .filter(InetAddresses.isInetAddress)
-          .toVector
+        val ips = body.linesIterator.map(_.trim).filter(InetAddresses.isInetAddress).toVector
 
-        dao.autoBlockIPs(ips, "TOR Exit Node", OffsetDateTime.now().plusMonths(1), allowPosting = true,
+        dao.autoBlockIPs(
+          ips,
+          "TOR Exit Node",
+          OffsetDateTime.now().plusMonths(1),
+          allowPosting = true,
           captchaRequired = false)
         dao.deleteExpiredAutoBlocks
       case Left(error) =>
         logger.warn(s"Can't update TOR exit node list: $error")
-    }
-  }
 
   @Scheduled(fixedDelay = 4 * 60 * 60 * 1000, initialDelay = 60 * 1000)
-  def updateEmails(): Unit = {
+  def updateEmails(): Unit =
     val response = basicRequest
       .get(uri"https://disposable.github.io/disposable-email-domains/domains_mx.txt")
       .send(httpClient)
 
-    response.body match {
+    response.body match
       case Right(body) =>
         logger.debug("Updating disposable email domains list")
 
         emailDomainsBlockDao.blockDomains(body.linesIterator.toVector, OffsetDateTime.now().plusDays(7))
       case Left(error) =>
         logger.warn(s"Can't update disposable email domains list: $error")
-    }
-  }
-}
+end BlackListUpdater

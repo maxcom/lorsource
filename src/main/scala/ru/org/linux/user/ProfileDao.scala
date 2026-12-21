@@ -15,14 +15,15 @@
 
 package ru.org.linux.user
 
+import java.util.HashMap
+
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.scalikejdbc.SpringDB.given
 import ru.org.linux.site.DefaultProfile
 import ru.org.linux.util.ProfileHashtable
-import scalikejdbc.*
-
-import java.util.HashMap
 
 @Repository
 class ProfileDao(springDB: SpringDB):
@@ -44,3 +45,4 @@ class ProfileDao(springDB: SpringDB):
     springDB.run:
       sql"INSERT INTO user_settings (id, settings) VALUES (${user
           .id}, $settings) ON CONFLICT (id) DO UPDATE SET settings=$settings".update.apply()
+end ProfileDao

@@ -17,6 +17,7 @@ package ru.org.linux.topic
 import munit.FunSuite
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{mock, never, times, verify, when}
+
 import ru.org.linux.gallery.{Image, ImageDao, ImageService}
 import ru.org.linux.spring.SiteConfig
 

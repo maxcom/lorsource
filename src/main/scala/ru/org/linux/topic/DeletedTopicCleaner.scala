@@ -17,6 +17,7 @@ package ru.org.linux.topic
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+
 import ru.org.linux.gallery.{ImageDao, ImageService}
 import ru.org.linux.spring.SiteConfig
 
@@ -63,8 +64,8 @@ class DeletedTopicCleaner(siteConfig: SiteConfig, topicDao: TopicDao, imageDao: 
       logger.info(s"DeletedTopicCleaner: deleted $deleted of ${ids.size} $kind")
 
   /** Физически удаляет файлы непрочищенных картинок черновиков батча и помечает их `purged`. Удаляются только файлы
-    * топиков, остающихся черновиками на момент выборки ([[ImageDao.unpurgedImagesOfDrafts]]). Ошибки удаления
-    * отдельных файлов логгируются; соответствующие топики будут пропущены [[TopicDao.purgeDeletedTopics]].
+    * топиков, остающихся черновиками на момент выборки ([[ImageDao.unpurgedImagesOfDrafts]]). Ошибки удаления отдельных
+    * файлов логгируются; соответствующие топики будут пропущены [[TopicDao.purgeDeletedTopics]].
     */
   private def purgeDraftImageFiles(batch: Seq[Int]): Unit =
     val images = imageDao.unpurgedImagesOfDrafts(batch)
@@ -75,6 +76,7 @@ class DeletedTopicCleaner(siteConfig: SiteConfig, topicDao: TopicDao, imageDao: 
       if purged.nonEmpty then
         imageService.markPurged(purged)
         logger.info(s"DeletedTopicCleaner: purged ${purged.size} of ${images.size} draft image files")
+end DeletedTopicCleaner
 
 object DeletedTopicCleaner:
   val BatchSize = 500

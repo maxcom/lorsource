@@ -16,24 +16,26 @@
 package ru.org.linux.user
 
 import java.sql.{ResultSet, Timestamp}
+
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 
 case class MemoriesListItem(
-  @BeanProperty id: Int,
-  @BeanProperty userid: Int,
-  @BeanProperty timestamp: Timestamp,
-  @BeanProperty topic: Int,
-  @BooleanBeanProperty watch: Boolean
-)
+    @BeanProperty
+    id: Int,
+    @BeanProperty
+    userid: Int,
+    @BeanProperty
+    timestamp: Timestamp,
+    @BeanProperty
+    topic: Int,
+    @BooleanBeanProperty
+    watch: Boolean)
 
-object MemoriesListItem {
-  def apply(rs: ResultSet): MemoriesListItem = {
+object MemoriesListItem:
+  def apply(rs: ResultSet): MemoriesListItem =
     new MemoriesListItem(
       rs.getInt("id"),
       rs.getInt("userid"),
       rs.getTimestamp("add_date"),
       rs.getInt("topic"),
-      rs.getBoolean("watch")
-    )
-  }
-}
+      rs.getBoolean("watch"))

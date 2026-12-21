@@ -15,9 +15,9 @@
 
 package ru.org.linux.util
 
-import com.google.common.net.InternetDomainName
-
 import java.util.regex.Pattern
+
+import com.google.common.net.InternetDomainName
 
 object URLUtil:
   private val AllowedLinkSchemes = Set("http", "https", "ftp", "mailto", "news")
@@ -59,3 +59,4 @@ object URLUtil:
     catch
       case _: IllegalArgumentException | _: IllegalStateException | _: LorURIException =>
         None
+end URLUtil

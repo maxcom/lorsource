@@ -15,12 +15,14 @@
 
 package ru.org.linux.topic
 
+import java.util.ArrayList
+
+import scala.jdk.CollectionConverters.*
+
 import com.rometools.rome.feed.synd.{SyndContentImpl, SyndEntry, SyndEntryImpl, SyndFeed}
+
 import ru.org.linux.spring.{AbstractRomeView, SiteConfig}
 import ru.org.linux.util.StringUtil
-
-import java.util.ArrayList
-import scala.jdk.CollectionConverters.*
 
 class SectionRssFeedView(siteConfig: SiteConfig) extends AbstractRomeView:
 

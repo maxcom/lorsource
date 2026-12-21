@@ -14,27 +14,32 @@
  */
 package ru.org.linux.auth
 
+import scala.util.control.NonFatal
+
 import com.typesafe.scalalogging.StrictLogging
 import io.circe.*
 import jakarta.servlet.ServletRequest
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
 import org.springframework.validation.Errors
-import ru.org.linux.spring.SiteConfig
-import sttp.client4.circe.*
 import sttp.client4.*
+import sttp.client4.circe.*
 
-import scala.util.control.NonFatal
+import ru.org.linux.spring.SiteConfig
 
 @Service
-class CaptchaService(@Qualifier("directBackend") httpClient: SyncBackend, siteConfig: SiteConfig) extends StrictLogging {
-  def checkCaptcha(request: ServletRequest, errors: Errors): Unit = {
+class CaptchaService(
+    @Qualifier("directBackend")
+    httpClient: SyncBackend,
+    siteConfig: SiteConfig)
+    extends StrictLogging:
+  def checkCaptcha(request: ServletRequest, errors: Errors): Unit =
     val captchaResponse = request.getParameter("h-captcha-response")
 
-    if (captchaResponse == null) {
+    if captchaResponse == null then
       errors.reject(null, "Код проверки защиты от роботов не указан")
-    } else {
-      try {
+    else
+      try
         val params = Map(
           "secret" -> siteConfig.getCaptchaPrivateKey,
           "response" -> captchaResponse,
@@ -49,23 +54,19 @@ class CaptchaService(@Qualifier("directBackend") httpClient: SyncBackend, siteCo
 
         val apiResponse = response.body.toTry.get
 
-        if (!apiResponse.success) {
+        if !apiResponse.success then
           val errorTexts = apiResponse.errorCodes.toSeq.flatten
 
           errors.reject(null, s"Код проверки защиты от роботов не совпадает (${errorTexts.mkString(",")})")
-        }
-      } catch {
+      catch
         case NonFatal(e) =>
           logger.warn("Unable to check captcha", e)
           errors.reject(null, "Не удалось проверить код защиты от роботов, попробуйте еще раз")
-      }
-    }
-  }
-}
+    end if
+  end checkCaptcha
+end CaptchaService
 
 case class CaptchaResponse(success: Boolean, errorCodes: Option[Seq[String]])
 
-object CaptchaResponse {
-  given Decoder[CaptchaResponse] =
-    Decoder.forProduct2("success", "error-codes")(CaptchaResponse.apply)
-}
+object CaptchaResponse:
+  given Decoder[CaptchaResponse] = Decoder.forProduct2("success", "error-codes")(CaptchaResponse.apply)

@@ -14,10 +14,10 @@
  */
 package ru.org.linux.test
 
+import java.lang.reflect.Method
+
 import munit.FunSuite
 import org.springframework.transaction.annotation.Transactional
-
-import java.lang.reflect.Method
 
 /** Аналог @Transactional для munit-тестов: каждый тест выполняется внутри Spring-транзакции, которая откатывается после
   * теста (TransactionalTestExecutionListener из spring-test).
@@ -29,8 +29,8 @@ import java.lang.reflect.Method
   * flagForCommit()).
   *
   * ВНИМАНИЕ: если тест переопределяет beforeEach/afterEach, он обязан вызвать super.beforeEach(context) /
-  * super.afterEach(context) — иначе тест молча выполнится без транзакции (каждый localTx закоммитится отдельно,
-  * данные утекут между тестами).
+  * super.afterEach(context) — иначе тест молча выполнится без транзакции (каждый localTx закоммитится отдельно, данные
+  * утекут между тестами).
   */
 @Transactional
 trait TransactionalTestSupport extends SpringTestSupport:

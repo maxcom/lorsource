@@ -14,15 +14,16 @@
  */
 package ru.org.linux.topic
 
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.jsoup.Jsoup
-import ru.org.linux.group.Group
-import ru.org.linux.section.Section
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
 
-import scala.jdk.CollectionConverters._
+import ru.org.linux.group.Group
+import ru.org.linux.section.Section
+import ru.org.linux.test.WebHelper
 
 object AddTopicControllerWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -45,10 +46,7 @@ class AddTopicControllerWebTest extends FunSuite with WebHelper:
     assert(doc.text().contains("некорректные"), s"$group: unexpected body: ${doc.text().take(200)}")
 
   authorized().test("post form opens"): auth =>
-    val response = basicRequest
-      .get(uri"${MainUrl}add.jsp?group=${TestGroup}")
-      .cookie(AuthCookie, auth)
-      .send(backend)
+    val response = basicRequest.get(uri"${MainUrl}add.jsp?group=${TestGroup}").cookie(AuthCookie, auth).send(backend)
 
     assertEquals(response.code, StatusCode.Ok, "status code")
 
@@ -78,13 +76,15 @@ class AddTopicControllerWebTest extends FunSuite with WebHelper:
 
   test("post news without auth"):
     val response = basicRequest
-      .body(Map(
-        "nick" -> TestUser,
-        "password" -> TestPassword,
-        "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001",
-        "section" -> Section.News.toString,
-        "group" -> TestGroupNews.toString,
-        "title" -> "Новость без аутентификации"))
+      .body(
+        Map(
+          "nick" -> TestUser,
+          "password" -> TestPassword,
+          "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001",
+          "section" -> Section.News.toString,
+          "group" -> TestGroupNews.toString,
+          "title" -> "Новость без аутентификации"
+        ))
       .post(MainUrl.addPath("add.jsp"))
       .send(backend)
 
@@ -99,10 +99,13 @@ class AddTopicControllerWebTest extends FunSuite with WebHelper:
 
     assert(finalDoc.text().contains("Вы поместили сообщение в защищенный раздел."), "should contain success message")
 
-    val topicLink = finalDoc.select("a[href]").asScala
+    val topicLink = finalDoc
+      .select("a[href]")
+      .asScala
       .find(_.text().contains("Перейти к сообщению"))
       .getOrElse(fail("topic link not found"))
     val topicId = topicLink.attr("href").split("/").last.toInt
 
     val auth = doLogin()
     deleteTopic(auth, topicId)
+end AddTopicControllerWebTest

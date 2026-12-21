@@ -17,14 +17,12 @@ package ru.org.linux.auth
 
 import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
 import org.springframework.web.servlet.HandlerInterceptor
+
 import ru.org.linux.user.UserService
 
-class LastLoginInterceptor(userService: UserService) extends HandlerInterceptor {
-  override def preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: Any) = {
-    if (AuthUtil.isSessionAuthorized) {
+class LastLoginInterceptor(userService: UserService) extends HandlerInterceptor:
+  override def preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: Any) =
+    if AuthUtil.isSessionAuthorized then
       userService.updateLastLogin(AuthUtil.getCurrentUser, force = false, request.getRemoteAddr)
-    }
 
     true
-  }
-}

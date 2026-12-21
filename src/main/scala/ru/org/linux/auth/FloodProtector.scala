@@ -14,15 +14,16 @@
  */
 package ru.org.linux.auth
 
+import java.time.{Duration, Instant}
+
 import com.google.common.cache.{Cache, CacheBuilder}
+import org.jspecify.annotations.Nullable
 import org.springframework.stereotype.Component
 import org.springframework.validation.Errors
+
 import ru.org.linux.rights.SlowModeChecker
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.User
-
-import java.time.{Duration, Instant}
-import org.jspecify.annotations.Nullable
 
 object FloodProtector:
   case class Action(
@@ -54,6 +55,7 @@ object FloodProtector:
       thresholdTrusted = Duration.ofSeconds(2),
       trustedScore = 50,
       checkSlowMode = false)
+end FloodProtector
 
 @Component
 class FloodProtector(siteConfig: SiteConfig, slowModeChecker: SlowModeChecker):
@@ -118,3 +120,4 @@ class FloodProtector(siteConfig: SiteConfig, slowModeChecker: SlowModeChecker):
       errors.reject(
         null,
         s"Следующее сообщение может быть записано не менее чем через ${threshold.toSeconds} секунд после предыдущего"))
+end FloodProtector

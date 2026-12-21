@@ -14,7 +14,12 @@
  */
 package ru.org.linux.comment
 
+import java.time.Duration
+
+import scala.jdk.OptionConverters.*
+
 import org.springframework.stereotype.Service
+
 import ru.org.linux.auth.AnySession
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.markup.MessageTextService
@@ -27,83 +32,95 @@ import ru.org.linux.user.*
 import ru.org.linux.util.StringUtil
 import ru.org.linux.warning.{Warning, WarningService}
 
-import java.time.Duration
-import scala.jdk.OptionConverters.*
-
 @Service
-class CommentPrepareService(textService: MessageTextService, msgbaseDao: MsgbaseDao,
-                            topicPermissionService: TopicPermissionService, userService: UserService,
-                            deleteInfoDao: DeleteInfoDao, userAgentDao: UserAgentDao, remarkDao: RemarkDao,
-                            groupService: GroupService, reactionPrepareService: ReactionService,
-                            warningService: WarningService, addCommentChecker: AddCommentChecker) {
+class CommentPrepareService(
+    textService: MessageTextService,
+    msgbaseDao: MsgbaseDao,
+    topicPermissionService: TopicPermissionService,
+    userService: UserService,
+    deleteInfoDao: DeleteInfoDao,
+    userAgentDao: UserAgentDao,
+    remarkDao: RemarkDao,
+    groupService: GroupService,
+    reactionPrepareService: ReactionService,
+    warningService: WarningService,
+    addCommentChecker: AddCommentChecker):
 
-  private def prepareComment(messageText: MessageText, author: User, remark: Option[String], comment: Comment,
-                             comments: Option[CommentList], topic: Topic, hideSet: Set[Int], samePageComments: Set[Int],
-                             group: Group, ignoreList: Set[Int], filterShow: Boolean, warnings: Seq[Warning])
-                            (using session: AnySession) = {
+  private def prepareComment(
+      messageText: MessageText,
+      author: User,
+      remark: Option[String],
+      comment: Comment,
+      comments: Option[CommentList],
+      topic: Topic,
+      hideSet: Set[Int],
+      samePageComments: Set[Int],
+      group: Group,
+      ignoreList: Set[Int],
+      filterShow: Boolean,
+      warnings: Seq[Warning])(using session: AnySession) =
     val processedMessage = textService.renderCommentText(messageText, !topicPermissionService.followAuthorLinks(author))
 
-    val (answerLink, answerSamepage, answerCount, replyInfo, hasAnswers) = if (comments.isDefined) {
-      val replyInfo: Option[ReplyInfo] = if (comment.replyTo != 0) {
-        comments.get.getNodeOpt(comment.replyTo) match {
-          case None => // ответ на удаленный комментарий
-            Some(new ReplyInfo(comment.replyTo, true))
-          case Some(replyNode) =>
-            val reply = replyNode.comment
-            val samePage = samePageComments.contains(reply.id)
-            val replyAuthor = userService.getUserCached(reply.userid).nick
-            val replyTitle = Option(reply.title).map(_.trim).filter(_.nonEmpty).map(StringUtil.makeTitle).orNull
-            Some(new ReplyInfo(reply.id, replyAuthor, replyTitle, reply.postdate, samePage, false))
-        }
-      } else {
+    val (answerLink, answerSamepage, answerCount, replyInfo, hasAnswers) =
+      if comments.isDefined then
+        val replyInfo: Option[ReplyInfo] =
+          if comment.replyTo != 0 then
+            comments.get.getNodeOpt(comment.replyTo) match
+              case None => // ответ на удаленный комментарий
+                Some(new ReplyInfo(comment.replyTo, true))
+              case Some(replyNode) =>
+                val reply = replyNode.comment
+                val samePage = samePageComments.contains(reply.id)
+                val replyAuthor = userService.getUserCached(reply.userid).nick
+                val replyTitle = Option(reply.title).map(_.trim).filter(_.nonEmpty).map(StringUtil.makeTitle).orNull
+                Some(new ReplyInfo(reply.id, replyAuthor, replyTitle, reply.postdate, samePage, false))
+          else
+            None
+
+        val node = comments.get.getNode(comment.id)
+        val replysFiltered = node.childNodes.filter(commentNode => !hideSet.contains(commentNode.comment.id))
+
+        val answerCount = replysFiltered.size
+
+        if answerCount > 1 then
+          val link =
+            if !filterShow then
+              s"${topic.getLink}/thread/${comment.id}#comments"
+            else
+              s"${topic.getLink}/thread/${comment.id}?filter=show#comments"
+
+          (Some(link), false, answerCount, replyInfo, true)
+        else if answerCount == 1 then
+          val answerSamepage = samePageComments.contains(replysFiltered.head.comment.id)
+
+          val link =
+            if !filterShow then
+              s"${topic.getLink}?cid=${replysFiltered.head.comment.id}"
+            else
+              s"${topic.getLink}?filter=show&cid=${replysFiltered.head.comment.id}"
+
+          (Some(link), answerSamepage, 1, replyInfo, true)
+        else
+          (None, false, 0, replyInfo, false)
+        end if
+      else
+        (None, false, 0, None, false)
+
+    val userpic: Option[Userpic] =
+      if session.profile.showPhotos then
+        Some(userService.getUserpic(author, session.profile.avatarMode, misteryMan = false))
+      else
         None
-      }
-
-      val node = comments.get.getNode(comment.id)
-      val replysFiltered = node.childNodes.filter(commentNode => !hideSet.contains(commentNode.comment.id))
-
-      val answerCount = replysFiltered.size
-
-      if (answerCount > 1) {
-        val link = if (!filterShow) {
-          s"${topic.getLink}/thread/${comment.id}#comments"
-        } else {
-          s"${topic.getLink}/thread/${comment.id}?filter=show#comments"
-        }
-
-        (Some(link), false, answerCount, replyInfo, true)
-      } else if (answerCount == 1) {
-        val answerSamepage = samePageComments.contains(replysFiltered.head.comment.id)
-
-        val link = if (!filterShow) {
-          s"${topic.getLink}?cid=${replysFiltered.head.comment.id}"
-        } else {
-          s"${topic.getLink}?filter=show&cid=${replysFiltered.head.comment.id}"
-        }
-
-        (Some(link), answerSamepage, 1, replyInfo, true)
-      } else {
-        (None, false, 0, replyInfo, false)
-      }
-    } else {
-      (None, false, 0, None, false)
-    }
-
-    val userpic: Option[Userpic] = if (session.profile.showPhotos) {
-      Some(userService.getUserpic(author, session.profile.avatarMode, misteryMan = false))
-    } else {
-      None
-    }
 
     val deleteInfo = loadDeleteInfo(comment)
     val apiDeleteInfo = deleteInfo.map(i => new ApiDeleteInfo(userService.getUserCached(i.userid).nick, i.getReason))
     val editSummary = loadEditSummary(topic, comment)
 
-    val (postIP, userAgent) = if (session != null && session.moderator) {
-      (Option(comment.postIP), userAgentDao.getUserAgentById(comment.userAgentId).toScala)
-    } else {
-      (None, None)
-    }
+    val (postIP, userAgent) =
+      if session != null && session.moderator then
+        (Option(comment.postIP), userAgentDao.getUserAgentById(comment.userAgentId).toScala)
+      else
+        (None, None)
 
     val undeletable = topicPermissionService.isUndeletable(topic, comment, deleteInfo)
     val deletable = topicPermissionService.isCommentDeletableNow(comment, topic, hasAnswers)
@@ -114,22 +131,35 @@ class CommentPrepareService(textService: MessageTextService, msgbaseDao: Msgbase
 
     val preparedWarnings = warningService.prepareWarning(warnings)
 
-    PreparedComment(comment = comment, author = author, processedMessage = processedMessage, reply = replyInfo,
-      deletable = deletable, editable = editable, remark = remark, userpic = userpic, deleteInfo = apiDeleteInfo,
-      editSummary = editSummary, postIP = postIP, userAgent = userAgent, undeletable = undeletable,
-      answerCount = answerCount, answerLink = answerLink, answerSamepage = answerSamepage,
+    PreparedComment(
+      comment = comment,
+      author = author,
+      processedMessage = processedMessage,
+      reply = replyInfo,
+      deletable = deletable,
+      editable = editable,
+      remark = remark,
+      userpic = userpic,
+      deleteInfo = apiDeleteInfo,
+      editSummary = editSummary,
+      postIP = postIP,
+      userAgent = userAgent,
+      undeletable = undeletable,
+      answerCount = answerCount,
+      answerLink = answerLink,
+      answerSamepage = answerSamepage,
       authorReadonly = authorReadonly,
-      reactions = reactionPrepareService.prepare(comment.reactions, ignoreList,topic, Some(comment)),
-      warningsAllowed = warningsAllowed, warnings = preparedWarnings)
-  }
+      reactions = reactionPrepareService.prepare(comment.reactions, ignoreList, topic, Some(comment)),
+      warningsAllowed = warningsAllowed,
+      warnings = preparedWarnings
+    )
+  end prepareComment
 
-  private def loadDeleteInfo(comment: Comment) = {
-    if (comment.deleted) {
+  private def loadDeleteInfo(comment: Comment) =
+    if comment.deleted then
       deleteInfoDao.getDeleteInfo(comment.id)
-    } else {
+    else
       None
-    }
-  }
 
   private def loadEditSummary(topic: Topic, comment: Comment)(using session: AnySession): Option[EditSummary] =
     if comment.editCount > 0 then
@@ -142,57 +172,94 @@ class CommentPrepareService(textService: MessageTextService, msgbaseDao: Msgbase
     else
       None
 
-  def prepareCommentOnly(comment: Comment, topic: Topic, ignoreList: Set[Int])
-                        (using currentUser: AnySession): PreparedComment = {
+  def prepareCommentOnly(comment: Comment, topic: Topic, ignoreList: Set[Int])(using
+      currentUser: AnySession): PreparedComment =
     assert(comment.topicId == topic.id)
 
     val messageText = msgbaseDao.getMessageText(comment.id)
     val author = userService.getUserCached(comment.userid)
     val group = groupService.getGroup(topic.groupId)
 
-    prepareComment(messageText = messageText, author = author, remark = None, comment = comment, comments = None,
-      topic = topic, hideSet = Set.empty, samePageComments = Set.empty, group = group,
-      ignoreList = ignoreList, filterShow = false, warnings = Seq.empty)
-  }
+    prepareComment(
+      messageText = messageText,
+      author = author,
+      remark = None,
+      comment = comment,
+      comments = None,
+      topic = topic,
+      hideSet = Set.empty,
+      samePageComments = Set.empty,
+      group = group,
+      ignoreList = ignoreList,
+      filterShow = false,
+      warnings = Seq.empty
+    )
+  end prepareCommentOnly
 
-  /**
-   * Подготовить комментарий для последующего редактирования
-   * в комментарии не используется автор и не важно существует ли ответ и автор ответа
-   *
-   * @param comment Редактируемый комментарий
-   * @param message Тело комментария
-   * @return подготовленный коментарий
-   */
-  def prepareCommentForEdit(comment: Comment, message: MessageText): PreparedComment = {
+  /** Подготовить комментарий для последующего редактирования в комментарии не используется автор и не важно существует
+    * ли ответ и автор ответа
+    *
+    * @param comment
+    *   Редактируемый комментарий
+    * @param message
+    *   Тело комментария
+    * @return
+    *   подготовленный коментарий
+    */
+  def prepareCommentForEdit(comment: Comment, message: MessageText): PreparedComment =
     val author = userService.getUserCached(comment.userid)
     val processedMessage = textService.renderCommentText(message, nofollow = false)
 
-    PreparedComment(comment = comment, author = author, reply = None, editable = false, remark = None,
-      userpic = None, deleteInfo = None, editSummary = None, postIP = None, userAgent = None, undeletable = false,
-      answerCount = 0, answerLink = None, answerSamepage = false, authorReadonly = false,
-      processedMessage = processedMessage, deletable = false, reactions = PreparedReactions.emptyDisabled,
-      warningsAllowed = false, warnings = Seq.empty)
-  }
+    PreparedComment(
+      comment = comment,
+      author = author,
+      reply = None,
+      editable = false,
+      remark = None,
+      userpic = None,
+      deleteInfo = None,
+      editSummary = None,
+      postIP = None,
+      userAgent = None,
+      undeletable = false,
+      answerCount = 0,
+      answerLink = None,
+      answerSamepage = false,
+      authorReadonly = false,
+      processedMessage = processedMessage,
+      deletable = false,
+      reactions = PreparedReactions.emptyDisabled,
+      warningsAllowed = false,
+      warnings = Seq.empty
+    )
+  end prepareCommentForEdit
 
-  def prepareCommentList(comments: CommentList, list: Seq[Comment], topic: Topic, hideSet: Set[Int],
-                         ignoreList: Set[Int], filterShow: Boolean)
-                        (using currentUser: AnySession): Seq[PreparedComment] = {
-    if (list.isEmpty) {
+  def prepareCommentList(
+      comments: CommentList,
+      list: Seq[Comment],
+      topic: Topic,
+      hideSet: Set[Int],
+      ignoreList: Set[Int],
+      filterShow: Boolean)(using currentUser: AnySession): Seq[PreparedComment] =
+    if list.isEmpty then
       Seq.empty
-    } else {
+    else
       val texts = msgbaseDao.getMessageText(list.map(_.id))
       val users = userService.getUsersCachedMap(list.map(_.userid))
       val group = groupService.getGroup(topic.groupId)
 
-      val allWarnings: Map[Int, Seq[Warning]] = if (!topic.expired && currentUser.moderator) {
-        warningService.load(list)
-      } else {
-        Map.empty
-      }
+      val allWarnings: Map[Int, Seq[Warning]] =
+        if !topic.expired && currentUser.moderator then
+          warningService.load(list)
+        else
+          Map.empty
 
-      val remarks = currentUser.opt.map { user =>
-        remarkDao.getRemarks(user.user, users.values)
-      }.getOrElse(Map.empty[Int, Remark])
+      val remarks = currentUser
+        .opt
+        .map { user =>
+          remarkDao.getRemarks(user.user, users.values)
+        }
+        .getOrElse(Map.empty[Int, Remark])
 
       val samePageComments = list.map(_.id).toSet
 
@@ -202,19 +269,34 @@ class CommentPrepareService(textService: MessageTextService, msgbaseDao: Msgbase
         val remark = remarks.get(author.id)
         val warnings = allWarnings.getOrElse(comment.id, Seq.empty)
 
-        prepareComment(text, author, remark.map(_.text), comment, Option(comments), topic, hideSet,
-          samePageComments, group, ignoreList, filterShow, warnings)
+        prepareComment(
+          text,
+          author,
+          remark.map(_.text),
+          comment,
+          Option(comments),
+          topic,
+          hideSet,
+          samePageComments,
+          group,
+          ignoreList,
+          filterShow,
+          warnings)
       }
-    }
-  }
 
-  def buildDateJumpSet(comments: Seq[Comment], jumpMinDuration: Duration): Set[Int] = {
-    val commentDates = comments.view.map { c =>
-      c.id -> c.postdate.toInstant
-    }
+  def buildDateJumpSet(comments: Seq[Comment], jumpMinDuration: Duration): Set[Int] =
+    val commentDates = comments
+      .view
+      .map { c =>
+        c.id -> c.postdate.toInstant
+      }
 
-    commentDates.view.zip(commentDates.drop(1)).filter { case (first, second) =>
-      Duration.between(first._2, second._2).compareTo(jumpMinDuration) > 0
-    }.map(_._2._1).toSet
-  }
-}
+    commentDates
+      .view
+      .zip(commentDates.drop(1))
+      .filter { case (first, second) =>
+        Duration.between(first._2, second._2).compareTo(jumpMinDuration) > 0
+      }
+      .map(_._2._1)
+      .toSet
+end CommentPrepareService

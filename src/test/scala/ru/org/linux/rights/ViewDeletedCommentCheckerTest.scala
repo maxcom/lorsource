@@ -14,9 +14,14 @@
  */
 package ru.org.linux.rights
 
+import java.sql.Timestamp
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
 import munit.{FunSuite, Location}
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{mock, never, verify, when}
+
 import ru.org.linux.auth.{AccessViolationException, AnySession, AuthorizedSession, IpBlockInfo, NonAuthorizedSession}
 import ru.org.linux.comment.Comment
 import ru.org.linux.reaction.Reactions
@@ -24,10 +29,6 @@ import ru.org.linux.site.DeleteInfo
 import ru.org.linux.topic.Topic
 import ru.org.linux.topic.TopicPermissionService.*
 import ru.org.linux.user.{Profile, User}
-
-import java.sql.Timestamp
-import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 /** Юнит-тесты [[ViewDeletedCommentChecker]]: кто может смотреть удаленные комментарии и какая причина называется. */
 class ViewDeletedCommentCheckerTest extends FunSuite:
@@ -271,3 +272,4 @@ class ViewDeletedCommentCheckerTest extends FunSuite:
 
   test("checkOrThrow: permitted passes"):
     all(makeTopic()).checkOrThrow("вы не можете смотреть удаленные комментарии")
+end ViewDeletedCommentCheckerTest

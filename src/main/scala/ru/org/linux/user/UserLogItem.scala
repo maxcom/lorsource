@@ -16,6 +16,7 @@
 package ru.org.linux.user
 
 import java.time.Instant
+
 import scala.beans.BeanProperty
 
 case class UserLogItem(

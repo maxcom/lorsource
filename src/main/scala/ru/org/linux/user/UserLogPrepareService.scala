@@ -14,64 +14,67 @@
  */
 package ru.org.linux.user
 
+import java.time.{Instant, ZoneId}
+import java.util.Date
+
 import org.springframework.stereotype.Service
+
 import ru.org.linux.msgbase.UserAgentDao
 import ru.org.linux.site.DateFormats
 import ru.org.linux.user.UserLogDao.*
 import ru.org.linux.util.StringUtil.escapeHtml
 
-import java.time.{Instant, ZoneId}
-import java.util.Date
-
-object UserLogPrepareService {
+object UserLogPrepareService:
   private val OptionDescription: Map[String, String] =
-    Map(OptionBonus -> "Изменение score",
-        OptionNewEmail -> "Новый email",
-        OptionNewUserpic -> "Новая фотография",
-        OptionOldEmail -> "Старый email",
-        OptionOldInfo -> "Старый текст информации",
-        OptionOldUserpic -> "Старая фотография",
-        OptionReason -> "Причина",
-        OptionUntil -> "Срок действия")
-}
+    Map(
+      OptionBonus -> "Изменение score",
+      OptionNewEmail -> "Новый email",
+      OptionNewUserpic -> "Новая фотография",
+      OptionOldEmail -> "Старый email",
+      OptionOldInfo -> "Старый текст информации",
+      OptionOldUserpic -> "Старая фотография",
+      OptionReason -> "Причина",
+      OptionUntil -> "Срок действия"
+    )
 
 @Service
-class UserLogPrepareService(userService: UserService, userAgentDao: UserAgentDao) {
-  def prepare(items: Seq[UserLogItem], timezone: ZoneId): Seq[PreparedUserLogItem] = {
-    items.view.map((item: UserLogItem) => {
-      val options = for ((rawKey, rawValue) <- item.options) yield {
-        val key = UserLogPrepareService.OptionDescription.getOrElse(rawKey, escapeHtml(rawKey))
+class UserLogPrepareService(userService: UserService, userAgentDao: UserAgentDao):
+  def prepare(items: Seq[UserLogItem], timezone: ZoneId): Seq[PreparedUserLogItem] =
+    items
+      .view
+      .map((item: UserLogItem) =>
+        val options =
+          for (rawKey, rawValue) <- item.options
+          yield
+            val key = UserLogPrepareService.OptionDescription.getOrElse(rawKey, escapeHtml(rawKey))
 
-        val value = rawKey match {
-          case OptionOldUserpic | OptionNewUserpic =>
-            s"<a href=\"/photos/${escapeHtml(rawValue)}\">${escapeHtml(rawValue)}</a>"
-          case OptionIp =>
-            s"<a href=\"/sameip.jsp?ip=${escapeHtml(rawValue)}\">${escapeHtml(rawValue)}</a>"
-          case OptionInvitedBy =>
-            val user = userService.getUserCached(rawValue.toInt)
-            s"<a href=\"/people/${user.nick}/profile\">${user.nick}</a>"
-          case OptionUserAgent =>
-            val id = rawValue.toInt
-            val ip = item.options.getOrElse(OptionIp, "")
+            val value =
+              rawKey match
+                case OptionOldUserpic | OptionNewUserpic =>
+                  s"<a href=\"/photos/${escapeHtml(rawValue)}\">${escapeHtml(rawValue)}</a>"
+                case OptionIp =>
+                  s"<a href=\"/sameip.jsp?ip=${escapeHtml(rawValue)}\">${escapeHtml(rawValue)}</a>"
+                case OptionInvitedBy =>
+                  val user = userService.getUserCached(rawValue.toInt)
+                  s"<a href=\"/people/${user.nick}/profile\">${user.nick}</a>"
+                case OptionUserAgent =>
+                  val id = rawValue.toInt
+                  val ip = item.options.getOrElse(OptionIp, "")
 
-            if (id != 0) {
-              val userAgent = escapeHtml(userAgentDao.getUserAgentById(id).orElse("<не найден>"))
-              s"<a href=\"/sameip.jsp?ua=$id&ip=${escapeHtml(ip)}&mask=0\">$userAgent</a>"
-            } else {
-              escapeHtml("<нет>")
-            }
-          case OptionUntil =>
-            val until = Instant.parse(rawValue)
+                  if id != 0 then
+                    val userAgent = escapeHtml(userAgentDao.getUserAgentById(id).orElse("<не найден>"))
+                    s"<a href=\"/sameip.jsp?ua=$id&ip=${escapeHtml(ip)}&mask=0\">$userAgent</a>"
+                  else
+                    escapeHtml("<нет>")
+                case OptionUntil =>
+                  val until = Instant.parse(rawValue)
 
-            DateFormats.formatDefault(timezone, Date.from(until))
-          case _ =>
-            escapeHtml(rawValue)
-        }
+                  DateFormats.formatDefault(timezone, Date.from(until))
+                case _ =>
+                  escapeHtml(rawValue)
 
-        key -> value
-      }
+            key -> value
 
-      PreparedUserLogItem(item, userService.getUserCached(item.actionUser), options)
-    }).toVector
-  }
-}
+        PreparedUserLogItem(item, userService.getUserCached(item.actionUser), options))
+      .toVector
+end UserLogPrepareService

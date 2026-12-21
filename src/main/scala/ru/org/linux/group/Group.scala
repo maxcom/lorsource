@@ -14,24 +14,23 @@
  */
 package ru.org.linux.group
 
+import java.sql.{ResultSet, SQLException}
+
+import scala.beans.{BeanProperty, BooleanBeanProperty}
+
 import ru.org.linux.section.Section
 import ru.org.linux.topic.TopicPermissionService
 
-import java.sql.ResultSet
-import java.sql.SQLException
-import scala.beans.{BeanProperty, BooleanBeanProperty}
-
-object Group {
+object Group:
   /** Форум обратной связи «Linux-org-ru»: новые топики в нём всегда оповещают модераторов */
   final val LinuxOrgRu = 4068
 
   @throws[SQLException]
-  def buildGroup(rs: ResultSet): Group = {
+  def buildGroup(rs: ResultSet): Group =
     var restrict_topics = rs.getInt("restrict_topics")
 
-    if (rs.wasNull) {
+    if rs.wasNull then
       restrict_topics = TopicPermissionService.POSTSCORE_UNRESTRICTED
-    }
 
     new Group(
       premoderated = rs.getBoolean("moderate"),
@@ -48,16 +47,39 @@ object Group {
       resolvable = rs.getBoolean("resolvable"),
       title = rs.getString("title"),
       info = rs.getString("info"),
-      longInfo = rs.getString("longinfo"))
-  }
-}
+      longInfo = rs.getString("longinfo")
+    )
+  end buildGroup
+end Group
 
-case class Group(@BooleanBeanProperty premoderated: Boolean, @BooleanBeanProperty pollPostAllowed: Boolean,
-                 @BooleanBeanProperty linksAllowed: Boolean, @BeanProperty sectionId: Int,
-                 defaultLinkText: String, @BeanProperty urlName: String, @BeanProperty image: String,
-                 topicRestriction: Int, commentsRestriction: Int, @BeanProperty id: Int, @BeanProperty stat3: Int,
-                 @BooleanBeanProperty resolvable: Boolean, @BeanProperty title: String, @BeanProperty info: String,
-                 @BeanProperty longInfo: String) {
+case class Group(
+    @BooleanBeanProperty
+    premoderated: Boolean,
+    @BooleanBeanProperty
+    pollPostAllowed: Boolean,
+    @BooleanBeanProperty
+    linksAllowed: Boolean,
+    @BeanProperty
+    sectionId: Int,
+    defaultLinkText: String,
+    @BeanProperty
+    urlName: String,
+    @BeanProperty
+    image: String,
+    topicRestriction: Int,
+    commentsRestriction: Int,
+    @BeanProperty
+    id: Int,
+    @BeanProperty
+    stat3: Int,
+    @BooleanBeanProperty
+    resolvable: Boolean,
+    @BeanProperty
+    title: String,
+    @BeanProperty
+    info: String,
+    @BeanProperty
+    longInfo: String):
   def getSectionLink: String = Section.getSectionLink(sectionId)
 
   def getUrl: String = getSectionLink + urlName + '/'
@@ -66,4 +88,4 @@ case class Group(@BooleanBeanProperty premoderated: Boolean, @BooleanBeanPropert
 
   def updated(newTitle: String, newInfo: String, newLongInfo: String): Group =
     this.copy(title = newTitle, info = newInfo, longInfo = newLongInfo)
-}
+end Group

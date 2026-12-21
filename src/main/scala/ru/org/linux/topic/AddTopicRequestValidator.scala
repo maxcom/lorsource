@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2024 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -17,78 +17,63 @@ package ru.org.linux.topic
 import com.google.common.base.Strings
 import org.jdom2.Verifier
 import org.springframework.stereotype.Component
-import org.springframework.validation.Errors
-import org.springframework.validation.Validator
+import org.springframework.validation.{Errors, Validator}
+
 import ru.org.linux.tag.TagName
 import ru.org.linux.topic.AddTopicRequestValidator.{validateMsg, validateTags, validateTitle, validateUrl}
 import ru.org.linux.util.URLUtil
 
-object AddTopicRequestValidator {
+object AddTopicRequestValidator:
   private val MaxTitleLength = 140
   private val MaxUrlLength = 255
 
-  def validateUrl(url: String, linktext: String, errors: Errors): Unit = {
-    if (!Strings.isNullOrEmpty(url)) {
-      if (url.length > AddTopicRequestValidator.MaxUrlLength) {
+  def validateUrl(url: String, linktext: String, errors: Errors): Unit =
+    if !Strings.isNullOrEmpty(url) then
+      if url.length > AddTopicRequestValidator.MaxUrlLength then
         errors.rejectValue("url", null, "Слишком длинный URL")
-      }
 
-      if (!URLUtil.isUrl(url)) {
+      if !URLUtil.isUrl(url) then
         errors.rejectValue("url", null, "Некорректный URL")
-      }
 
-      if (linktext == null || linktext.isEmpty) {
+      if linktext == null || linktext.isEmpty then
         errors.rejectValue("linktext", null, "URL указан без текста ссылки")
-      }
-    }
-  }
 
-  def validateTitle(title: String, errors: Errors): Unit = {
-    if (title != null) {
-      if (title.trim.isEmpty) {
+  def validateTitle(title: String, errors: Errors): Unit =
+    if title != null then
+      if title.trim.isEmpty then
         errors.rejectValue("title", null, "заголовок сообщения не может быть пустым")
-      }
 
-      if (title.length > AddTopicRequestValidator.MaxTitleLength) {
+      if title.length > AddTopicRequestValidator.MaxTitleLength then
         errors.rejectValue("title", null, "Слишком большой заголовок")
-      }
 
-      if (title.trim.startsWith("[")) {
-        errors.rejectValue("title", null, "Не добавляйте теги в заголовки, используйте предназначенное для тегов поле ввода")
-      }
-    }
-  }
+      if title.trim.startsWith("[") then
+        errors.rejectValue(
+          "title",
+          null,
+          "Не добавляйте теги в заголовки, используйте предназначенное для тегов поле ввода")
 
-  def validateMsg(msg: String, errors: Errors): Unit = {
-    if (msg != null) {
+  def validateMsg(msg: String, errors: Errors): Unit =
+    if msg != null then
       val error = Verifier.checkCharacterData(msg)
-      if (error != null) {
+      if error != null then
         errors.rejectValue("msg", null, error)
-      }
-    }
-  }
 
-  def validateTags(tags: String, errors: Errors): Unit = {
-    if (tags != null) {
+  def validateTags(tags: String, errors: Errors): Unit =
+    if tags != null then
       TagName.parseAndValidateTags(tags, errors, TagName.MaxTagsPerTopic)
-    }
-  }
-}
+end AddTopicRequestValidator
 
 @Component
-class AddTopicRequestValidator extends Validator {
+class AddTopicRequestValidator extends Validator:
   override def supports(clazz: Class[?]): Boolean = classOf[AddTopicRequest] == clazz
 
-  override def validate(target: AnyRef, errors: Errors): Unit = {
+  override def validate(target: AnyRef, errors: Errors): Unit =
     val form = target.asInstanceOf[AddTopicRequest]
 
-    if (form.group == null) {
+    if form.group == null then
       errors.rejectValue("group", null, "Группа не задана")
-    }
 
     validateTitle(form.title, errors)
     validateMsg(form.msg, errors)
     validateUrl(form.url, form.linktext, errors)
     validateTags(form.tags, errors)
-  }
-}

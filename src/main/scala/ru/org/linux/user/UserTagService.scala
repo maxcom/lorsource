@@ -14,176 +14,185 @@
  */
 package ru.org.linux.user
 
+import scala.jdk.CollectionConverters.*
+
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Service
 import org.springframework.validation.{Errors, MapBindingResult}
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.tag.{TagName, TagNotFoundException, TagService}
 
-import scala.jdk.CollectionConverters.*
-
 @Service
-class UserTagService(userTagDao: UserTagDao, tagService: TagService, springDB: SpringDB) {
-  /**
-    * Добавление тега к пользователю.
+class UserTagService(userTagDao: UserTagDao, tagService: TagService, springDB: SpringDB):
+  /** Добавление тега к пользователю.
     *
-    * @param user    объект пользователя
-    * @param tagName название тега
-    * @return идентификатор избранного тега
+    * @param user
+    *   объект пользователя
+    * @param tagName
+    *   название тега
+    * @return
+    *   идентификатор избранного тега
     */
   @throws[TagNotFoundException]
-  def favoriteAdd(user: User, tagName: String): Int = springDB.localTx:
-    val tagId = tagService.getTagId(tagName, skipZero = true)
+  def favoriteAdd(user: User, tagName: String): Int =
+    springDB.localTx:
+      val tagId = tagService.getTagId(tagName, skipZero = true)
 
-    userTagDao.addTag(user.id, tagId, true)
+      userTagDao.addTag(user.id, tagId, true)
 
-    tagId
+      tagId
 
-  /**
-    * Удаление тега у пользователя.
+  /** Удаление тега у пользователя.
     *
-    * @param user    объект пользователя
-    * @param tagName название тега
-    * @return идентификатор тега
+    * @param user
+    *   объект пользователя
+    * @param tagName
+    *   название тега
+    * @return
+    *   идентификатор тега
     */
   @throws[TagNotFoundException]
-  def favoriteDel(user: User, tagName: String): Int = springDB.localTx:
-    val tagId = tagService.getTagId(tagName)
+  def favoriteDel(user: User, tagName: String): Int =
+    springDB.localTx:
+      val tagId = tagService.getTagId(tagName)
 
-    userTagDao.deleteTag(user.id, tagId, true)
+      userTagDao.deleteTag(user.id, tagId, true)
 
-    tagId
+      tagId
 
-  /**
-    * Добавление игнорированного тега к пользователю.
+  /** Добавление игнорированного тега к пользователю.
     *
-    * @param user    объект пользователя
-    * @param tagName название тега
+    * @param user
+    *   объект пользователя
+    * @param tagName
+    *   название тега
     */
   @throws[TagNotFoundException]
-  def ignoreAdd(user: User, tagName: String): Int = springDB.localTx:
-    val tagId = tagService.getTagId(tagName)
+  def ignoreAdd(user: User, tagName: String): Int =
+    springDB.localTx:
+      val tagId = tagService.getTagId(tagName)
 
-    userTagDao.addTag(user.id, tagService.getTagId(tagName), false)
+      userTagDao.addTag(user.id, tagService.getTagId(tagName), false)
 
-    tagId
+      tagId
 
-  /**
-    * Удаление игнорированного тега у пользователя.
+  /** Удаление игнорированного тега у пользователя.
     *
-    * @param user    объект пользователя
-    * @param tagName название тега
+    * @param user
+    *   объект пользователя
+    * @param tagName
+    *   название тега
     */
   @throws[TagNotFoundException]
-  def ignoreDel(user: User, tagName: String): Int = springDB.localTx:
-    val tagId = tagService.getTagId(tagName)
+  def ignoreDel(user: User, tagName: String): Int =
+    springDB.localTx:
+      val tagId = tagService.getTagId(tagName)
 
-    userTagDao.deleteTag(user.id, tagService.getTagId(tagName), false)
+      userTagDao.deleteTag(user.id, tagService.getTagId(tagName), false)
 
-    tagId
+      tagId
 
-  /**
-    * Получение списка тегов пользователя.
+  /** Получение списка тегов пользователя.
     *
-    * @param user объект пользователя
-    * @return список тегов пользователя
+    * @param user
+    *   объект пользователя
+    * @return
+    *   список тегов пользователя
     */
-  def favoritesGet(user: User): java.util.List[String] = {
-    userTagDao.getTags(user.id, true).asJava
-  }
+  def favoritesGet(user: User): java.util.List[String] = userTagDao.getTags(user.id, true).asJava
 
-  /**
-    * Получение списка игнорированных тегов пользователя.
+  /** Получение списка игнорированных тегов пользователя.
     *
-    * @param user объект пользователя
-    * @return список игнорированных тегов пользователя
+    * @param user
+    *   объект пользователя
+    * @return
+    *   список игнорированных тегов пользователя
     */
-  def ignoresGet(user: User): java.util.List[String] = {
-    userTagDao.getTags(user.id, false).asJava
-  }
+  def ignoresGet(user: User): java.util.List[String] = userTagDao.getTags(user.id, false).asJava
 
-  /**
-    * Получить список ID пользователей, у которых в профиле есть перечисленные фаворитные теги.
+  /** Получить список ID пользователей, у которых в профиле есть перечисленные фаворитные теги.
     *
-    * @param userid id пользователя, которому не нужно слать оповещение
-    * @param tags   список фаворитных тегов
-    * @return список ID пользователей
+    * @param userid
+    *   id пользователя, которому не нужно слать оповещение
+    * @param tags
+    *   список фаворитных тегов
+    * @return
+    *   список ID пользователей
     */
-  def getUserIdListByTags(userid: Int, tags: Seq[String]): Seq[Int] = {
+  def getUserIdListByTags(userid: Int, tags: Seq[String]): Seq[Int] =
     val tagIds = tags.flatMap(tagService.getTagIdOptWithSynonym).distinct
 
     userTagDao.getUserIdListByTags(userid, tagIds)
-  }
 
-  def getUserIdListByTagsJava(userid: Int, tags: java.util.List[String]): java.util.List[Integer] = {
+  def getUserIdListByTagsJava(userid: Int, tags: java.util.List[String]): java.util.List[Integer] =
     getUserIdListByTags(userid, tags.asScala.toSeq).map(Integer.valueOf).asJava
-  }
 
-  /**
-    * Проверяет, есть ли указанный фаворитный тег у пользователя.
+  /** Проверяет, есть ли указанный фаворитный тег у пользователя.
     *
-    * @param user    объект пользователя
-    * @param tagName название тега
-    * @return true если у пользователя есть тег
+    * @param user
+    *   объект пользователя
+    * @param tagName
+    *   название тега
+    * @return
+    *   true если у пользователя есть тег
     */
   def hasFavoriteTag(user: User, tagName: String): Boolean = favoritesGet(user).contains(tagName)
 
-  /**
-    * Проверяет, есть ли указанный игнорируемый тег у пользователя.
+  /** Проверяет, есть ли указанный игнорируемый тег у пользователя.
     *
-    * @param user    объект пользователя
-    * @param tagName название тега
-    * @return true если у пользователя есть тег
+    * @param user
+    *   объект пользователя
+    * @param tagName
+    *   название тега
+    * @return
+    *   true если у пользователя есть тег
     */
-  def hasIgnoreTag(user: User, tagName: String): Boolean = {
-    ignoresGet(user).contains(tagName)
-  }
+  def hasIgnoreTag(user: User, tagName: String): Boolean = ignoresGet(user).contains(tagName)
 
-  /**
-    * Добавление нескольких тегов из строки, разделённых запятой.
+  /** Добавление нескольких тегов из строки, разделённых запятой.
     *
-    * @param user       объект пользователя
-    * @param tagsStr    строка, содержащая разделённые запятой теги
-    * @param isFavorite добавлять фаворитные теги (true) или игнорируемые (false)
-    * @return null если не было ошибок; строка если были ошибки при добавлении.
+    * @param user
+    *   объект пользователя
+    * @param tagsStr
+    *   строка, содержащая разделённые запятой теги
+    * @param isFavorite
+    *   добавлять фаворитные теги (true) или игнорируемые (false)
+    * @return
+    *   null если не было ошибок; строка если были ошибки при добавлении.
     */
-  def addMultiplyTags(user: User, tagsStr: String, isFavorite: Boolean): java.util.List[String] = {
+  def addMultiplyTags(user: User, tagsStr: String, isFavorite: Boolean): java.util.List[String] =
     val errors = new MapBindingResult(Map.empty.asJava, "")
     val tagList = TagName.parseAndValidateTags(tagsStr, errors, Integer.MAX_VALUE)
 
-    for (tag <- tagList) {
-      try {
-        if (isFavorite) {
+    for tag <- tagList do
+      try
+        if isFavorite then
           favoriteAdd(user, tag)
-        } else {
+        else
           ignoreAdd(user, tag)
-        }
-      } catch {
+      catch
         case e: TagNotFoundException =>
           errors.reject(s"${e.getMessage}: '$tag'")
         case _: DuplicateKeyException =>
           errors.reject(s"Тег уже добавлен: '$tag")
-      }
-    }
 
     errorsToStringList(errors).asJava
-  }
 
   def countFavs(id: Int): Int = userTagDao.countFavs(id)
 
   def countIgnore(id: Int): Int = userTagDao.countIgnore(id)
 
-  /**
-    * Преобразование ошибок в массив строк.
+  /** Преобразование ошибок в массив строк.
     *
-    * @param errors объект ошибок
-    * @return массив строк, содержащий описания ошибок
+    * @param errors
+    *   объект ошибок
+    * @return
+    *   массив строк, содержащий описания ошибок
     */
-  private def errorsToStringList(errors: Errors): Seq[String] = {
-    if (errors.hasErrors) {
+  private def errorsToStringList(errors: Errors): Seq[String] =
+    if errors.hasErrors then
       errors.getAllErrors.asScala.map(_.getCode).toSeq
-    } else {
+    else
       Seq.empty
-    }
-  }
-}
+end UserTagService

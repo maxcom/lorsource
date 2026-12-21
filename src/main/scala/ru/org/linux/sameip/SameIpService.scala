@@ -16,18 +16,21 @@
 package ru.org.linux.sameip
 
 import org.springframework.stereotype.Service
+
 import ru.org.linux.markup.MessageTextService
 import ru.org.linux.msgbase.MsgbaseDao
 import ru.org.linux.user.UserService
 
 @Service
-class SameIpService(userService: UserService, msgbaseDao: MsgbaseDao, textService: MessageTextService,
-                    sameIpDao: SameIpDao) {
-  def getPosts(ip: Option[String], userAgent: Option[Int], score: Option[Int], limit: Int): Seq[PreparedPostListItem] = {
+class SameIpService(
+    userService: UserService,
+    msgbaseDao: MsgbaseDao,
+    textService: MessageTextService,
+    sameIpDao: SameIpDao):
+  def getPosts(ip: Option[String], userAgent: Option[Int], score: Option[Int], limit: Int): Seq[PreparedPostListItem] =
     prepareCommentList(sameIpDao.getComments(ip = ip, userAgent = userAgent, score = score, limit = limit))
-  }
 
-  private def prepareCommentList(items: Seq[PostListItem]): Seq[PreparedPostListItem] = {
+  private def prepareCommentList(items: Seq[PostListItem]): Seq[PreparedPostListItem] =
     val users = userService.getUsersCachedMap(items.map(_.authorId))
     val texts = msgbaseDao.getMessageText(items.map(i => i.commentId.getOrElse(i.topicId)))
 
@@ -36,9 +39,12 @@ class SameIpService(userService: UserService, msgbaseDao: MsgbaseDao, textServic
       val textPreview = MessageTextService.trimPlainText(plainText, 250, encodeHtml = false)
 
       PreparedPostListItem(
-        link = item.commentId.map { commentId =>
-          s"jump-message.jsp?msgid=${item.topicId}&amp;cid=$commentId"
-        }.getOrElse(s"jump-message.jsp?msgid=${item.topicId}"),
+        link = item
+          .commentId
+          .map { commentId =>
+            s"jump-message.jsp?msgid=${item.topicId}&amp;cid=$commentId"
+          }
+          .getOrElse(s"jump-message.jsp?msgid=${item.topicId}"),
         groupTitle = item.groupTitle,
         author = users(item.authorId),
         title = item.title,
@@ -46,7 +52,8 @@ class SameIpService(userService: UserService, msgbaseDao: MsgbaseDao, textServic
         textPreview = textPreview,
         reason = item.reason.orNull,
         postdate = item.postdate,
-        comment = item.commentId.isDefined)
+        comment = item.commentId.isDefined
+      )
     }
-  }
-}
+  end prepareCommentList
+end SameIpService

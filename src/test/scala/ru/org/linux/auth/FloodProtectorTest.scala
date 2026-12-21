@@ -15,16 +15,17 @@
 
 package ru.org.linux.auth
 
+import java.time.Duration
+import java.util.Properties
+
 import munit.FunSuite
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{mock, when}
 import org.springframework.validation.BeanPropertyBindingResult
-import ru.org.linux.rights.{Permitted, Permission, Restricted, SlowModeChecker}
+
+import ru.org.linux.rights.{Permission, Permitted, Restricted, SlowModeChecker}
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.User
-
-import java.time.Duration
-import java.util.Properties
 
 class FloodProtectorTest extends FunSuite:
 
@@ -146,3 +147,4 @@ class FloodProtectorTest extends FunSuite:
       errors.getAllErrors.get(0).getDefaultMessage,
       "Следующее сообщение может быть записано не менее чем через 30 секунд после предыдущего")
   }
+end FloodProtectorTest

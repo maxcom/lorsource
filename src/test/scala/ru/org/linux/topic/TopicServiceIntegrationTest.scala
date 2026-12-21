@@ -14,9 +14,13 @@
  */
 package ru.org.linux.topic
 
+import java.sql.Timestamp
+
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.PekkoConfiguration
 import ru.org.linux.gallery.Image
 import ru.org.linux.group.GroupService
@@ -26,13 +30,10 @@ import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.scalikejdbc.Transaction.given
 import ru.org.linux.test.TransactionalTestSupport
 import ru.org.linux.user.{User, UserErrorException, UserService}
-import scalikejdbc.*
 
-import java.sql.Timestamp
-
-/** Raw-заголовок топика хранится в БД без типографики; Topic.title (makeTitle) — только для отображения.
-  * Заголовок из формы не должен сравниваться с типографированным значением и не должен писаться
-  * в БД в типографированном виде (см. TopicService.modifyTopic и TopicDao.saveNewMessage).
+/** Raw-заголовок топика хранится в БД без типографики; Topic.title (makeTitle) — только для отображения. Заголовок из
+  * формы не должен сравниваться с типографированным значением и не должен писаться в БД в типографированном виде (см.
+  * TopicService.modifyTopic и TopicDao.saveNewMessage).
   */
 @ContextConfiguration(classes = Array(classOf[TopicIntegrationTestConfiguration], classOf[PekkoConfiguration]))
 class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport:
@@ -79,7 +80,9 @@ class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport
   private def oldTitles(msgid: Int): List[String] =
     springDB.run:
       sql"select oldtitle from edit_info where msgid = $msgid and oldtitle is not null"
-        .map(rs => rs.string("oldtitle")).list.apply()
+        .map(rs => rs.string("oldtitle"))
+        .list
+        .apply()
 
   test("topic creation stores raw title without typography"):
     val id = createTopic(RawTitle)
@@ -108,7 +111,8 @@ class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport
       multiselect = false,
       editorBonus = Map.empty,
       images = Seq.empty,
-      deleteImages = Seq.empty)
+      deleteImages = Seq.empty
+    )
 
     assert(changed, "изменился только текст")
     assertEquals(topicDao.getById(id).rawTitle, RawTitle)
@@ -135,7 +139,8 @@ class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport
       multiselect = false,
       editorBonus = Map.empty,
       images = Seq.empty,
-      deleteImages = Seq.empty)
+      deleteImages = Seq.empty
+    )
 
     assert(changed, "изменился только заголовок")
     assertEquals(topicDao.getById(id).rawTitle, newTitle)
@@ -145,7 +150,10 @@ class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport
     val id = createTopic(RawTitle)
     val imageId = springDB.localTx:
       sql"INSERT INTO images (topic, extension, main) VALUES ($id, 'jpg', false) RETURNING id"
-        .map(rs => rs.int(1)).single.apply().get
+        .map(rs => rs.int(1))
+        .single
+        .apply()
+        .get
 
     val oldMsg = topicDao.getById(id)
     val form = new EditTopicRequest(msgid = oldMsg, title = RawTitle)
@@ -165,7 +173,8 @@ class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport
       multiselect = false,
       editorBonus = Map.empty,
       images = Seq.empty,
-      deleteImages = Seq(Image(imageId, id, s"images/$imageId/original.jpg", deleted = false)))
+      deleteImages = Seq(Image(imageId, id, s"images/$imageId/original.jpg", deleted = false))
+    )
 
     assert(changed, "изменился только набор изображений")
 
@@ -200,8 +209,10 @@ class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport
         multiselect = false,
         editorBonus = Map.empty,
         images = Seq.empty,
-        deleteImages = Seq.empty)
+        deleteImages = Seq.empty
+      )
       ()
+    end commitTopic
 
     commitTopic(5)
 
@@ -227,5 +238,7 @@ class TopicServiceIntegrationTest extends FunSuite with TransactionalTestSupport
 
       val after = topicDao.getById(id)
       assert(!after.commited)
-      assert(after.lastModified.after(Timestamp.valueOf("2001-01-01 00:00:00")),
+      assert(
+        after.lastModified.after(Timestamp.valueOf("2001-01-01 00:00:00")),
         "uncommit должен обновлять lastmod на текущее время")
+end TopicServiceIntegrationTest

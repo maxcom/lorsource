@@ -14,6 +14,12 @@
  */
 package ru.org.linux.search
 
+import java.beans.PropertyEditorSupport
+import java.time.ZoneId
+
+import scala.collection.immutable.VectorMap
+import scala.jdk.CollectionConverters.*
+
 import com.google.common.base.Strings
 import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
 import org.springframework.http.HttpStatus
@@ -24,20 +30,13 @@ import org.springframework.web.bind.WebDataBinder
 import org.springframework.web.bind.annotation.{ExceptionHandler, InitBinder, ModelAttribute, RequestAttribute,
   RequestMapping, RequestMethod, ResponseStatus}
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.group.GroupService
-import ru.org.linux.search.SearchEnums.SearchInterval
-import ru.org.linux.search.SearchEnums.SearchRange
+import ru.org.linux.search.SearchEnums.{SearchInterval, SearchRange}
 import ru.org.linux.section.SectionService
-import ru.org.linux.user.User
-import ru.org.linux.user.UserPropertyEditor
-import ru.org.linux.user.UserService
+import ru.org.linux.user.{User, UserPropertyEditor, UserService}
 import ru.org.linux.util.ExceptionBindingErrorProcessor
-
-import java.beans.PropertyEditorSupport
-import java.time.ZoneId
-import scala.collection.immutable.VectorMap
-import scala.jdk.CollectionConverters.*
 
 @Controller
 class SearchController(
@@ -116,8 +115,10 @@ class SearchController(
 
           if query.offset - SearchService.SearchRows >= 0 then
             params.put("prevLink", "/search.jsp?" + query.getQuery(query.offset - SearchService.SearchRows))
+        end if
 
         "search"
+      end if
     }
 
   @ExceptionHandler(Array(classOf[SearchRateLimitException])) @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
@@ -184,3 +185,5 @@ class SearchController(
 
     binder.registerCustomEditor(classOf[User], new UserPropertyEditor(userService))
     binder.setBindingErrorProcessor(new ExceptionBindingErrorProcessor)
+  end initBinder
+end SearchController

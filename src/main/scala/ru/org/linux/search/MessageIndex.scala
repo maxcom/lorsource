@@ -15,15 +15,15 @@
 
 package ru.org.linux.search
 
-import org.opensearch.client.opensearch._types.analysis.SnowballLanguage.{English, Russian}
+import scala.jdk.CollectionConverters.MapHasAsJava
+
 import org.opensearch.client.opensearch._types.analysis.*
+import org.opensearch.client.opensearch._types.analysis.SnowballLanguage.{English, Russian}
 import org.opensearch.client.opensearch._types.mapping.TermVectorOption.WithPositionsOffsets
 import org.opensearch.client.opensearch._types.mapping.TypeMapping
 import org.opensearch.client.opensearch.indices.IndexSettingsAnalysis
 
-import scala.jdk.CollectionConverters.MapHasAsJava
-
-object MessageIndex {
+object MessageIndex:
   private val textAnalyzer: CustomAnalyzer =
     CustomAnalyzer.of(
       _.tokenizer("text_tokenizer")
@@ -67,4 +67,4 @@ object MessageIndex {
               .termVector(WithPositionsOffsets))
         )
         .properties(OpenSearchIndexService.COLUMN_TOPIC_AWAITS_COMMIT, _.boolean_(b => b)))
-}
+end MessageIndex

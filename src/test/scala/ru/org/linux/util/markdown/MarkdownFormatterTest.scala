@@ -17,13 +17,13 @@ package ru.org.linux.util.markdown
 
 import munit.FunSuite
 import org.mockito.Mockito.{mock, when}
+
 import ru.org.linux.comment.CommentDao
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.topic.TopicDao
-import ru.org.linux.util.LorURI
 import ru.org.linux.user.UserService
+import ru.org.linux.util.{LorURI, URLUtil}
 import ru.org.linux.util.formatter.ToHtmlFormatter
-import ru.org.linux.util.URLUtil
 
 class MarkdownFormatterTest extends FunSuite:
   private val Text1 =
@@ -136,11 +136,7 @@ class MarkdownFormatterTest extends FunSuite:
       assertEquals("<p>alt</p>\n", rendered)
 
   test("testUnsafeLinkSchemeDoubleEntityEncodedInImageSuppressed"):
-    for url <- Seq(
-        "javascript&amp;#58;alert(1)",
-        "javascript&amp;#x3a;alert(1)",
-        "javascript&amp;colon;alert(1)")
-    do
+    for url <- Seq("javascript&amp;#58;alert(1)", "javascript&amp;#x3a;alert(1)", "javascript&amp;colon;alert(1)") do
       val rendered = markdownFormatter.renderToHtml(s"![alt]($url)", false)
 
       assert(!rendered.contains("<a"), s"expected no anchor for $url: $rendered")
@@ -153,11 +149,7 @@ class MarkdownFormatterTest extends FunSuite:
     assertEquals("<p>x</p>\n", rendered)
 
   test("testNonAllowlistedSchemeInReferenceLinkSuppressed"):
-    for url <- Seq(
-        "file:///etc/passwd",
-        "tel:+79990001100",
-        "magnet:?xt=urn:btih:deadbeef")
-    do
+    for url <- Seq("file:///etc/passwd", "tel:+79990001100", "magnet:?xt=urn:btih:deadbeef") do
       val rendered = markdownFormatter.renderToHtml(s"[x][r]\n\n[r]: $url", false)
 
       assert(!rendered.contains("<a"), s"expected no anchor for $url: $rendered")
@@ -169,7 +161,8 @@ class MarkdownFormatterTest extends FunSuite:
         "javascript&colon;alert(1)",
         "jav&NewLine;ascript:alert(1)",
         "java&#115;cript:alert(origin)",
-        "&#106;avascript:alert(document.domain)")
+        "&#106;avascript:alert(document.domain)"
+      )
     do
       val rendered = markdownFormatter.renderToHtml(s"[x]($url)", false)
 
@@ -182,7 +175,8 @@ class MarkdownFormatterTest extends FunSuite:
         "javascript&amp;#x3a;alert(1)",
         "javascript&amp;colon;alert(1)",
         "java&amp;#115;cript:alert(1)",
-        "java&amp;#10;script:alert(1)")
+        "java&amp;#10;script:alert(1)"
+      )
     do
       val rendered = markdownFormatter.renderToHtml(s"[x]($url)", false)
 
@@ -196,10 +190,7 @@ class MarkdownFormatterTest extends FunSuite:
     assertEquals("<p>x</p>\n", rendered)
 
   test("testUnsafeLinkSchemeDoubleEntityEncodedInReferenceLinkSuppressed"):
-    for url <- Seq(
-        "javascript&amp;#58;alert(1)",
-        "javascript&amp;colon;alert(1)")
-    do
+    for url <- Seq("javascript&amp;#58;alert(1)", "javascript&amp;colon;alert(1)") do
       val rendered = markdownFormatter.renderToHtml(s"[x][r]\n\n[r]: $url", false)
 
       assert(!rendered.contains("<a"), s"expected no anchor for $url: $rendered")
@@ -239,10 +230,7 @@ class MarkdownFormatterTest extends FunSuite:
       assert(!rendered.contains("javascript") && !rendered.contains("data:"), s"unexpected scheme in $url: $rendered")
 
   test("testLinksWithAmpersandInQueryAllowed"):
-    for url <- Seq(
-        "https://example.com/?a=1&b=2",
-        "/forum?a=b&c=d")
-    do
+    for url <- Seq("https://example.com/?a=1&b=2", "/forum?a=b&c=d") do
       val rendered = markdownFormatter.renderToHtml(s"[x]($url)", false)
 
       assert(rendered.contains("<a href="), s"expected anchor for $url: $rendered")
@@ -297,3 +285,4 @@ class MarkdownFormatterTest extends FunSuite:
       count += 1
       idx += needle.length
     count
+end MarkdownFormatterTest

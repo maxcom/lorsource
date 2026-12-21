@@ -17,6 +17,7 @@ package ru.org.linux.user
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+
 import ru.org.linux.spring.SiteConfig
 
 /** Периодическое удаление неактивных пользователей.
@@ -56,3 +57,4 @@ class InactiveUserCleaner(siteConfig: SiteConfig, userDao: UserDao) extends Stri
         .foreach { batch =>
           logger.info(s"InactiveUserCleaner $category candidates: ${batch.mkString(", ")}")
         }
+end InactiveUserCleaner

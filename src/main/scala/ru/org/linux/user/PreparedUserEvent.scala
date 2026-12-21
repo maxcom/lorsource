@@ -15,72 +15,86 @@
 
 package ru.org.linux.user
 
+import java.sql.Timestamp
+
+import scala.beans.BeanProperty
+import scala.jdk.CollectionConverters.*
+
 import ru.org.linux.group.Group
 import ru.org.linux.reaction.ReactionListItem
 import ru.org.linux.section.Section
 
-import java.sql.Timestamp
-import scala.beans.BeanProperty
-import scala.jdk.CollectionConverters.*
-
-case class PreparedUserEvent(@BeanProperty event: UserEvent, messageText: Option[String], @BeanProperty author: User,
-                             bonus: Option[Int], @BeanProperty section: Section,
-                             @BeanProperty group: Group, tags: Seq[String], @BeanProperty lastId: Int,
-                             @BeanProperty date: Timestamp, commentId: Int, @BeanProperty count: Int = 1,
-                             authors: Set[User], reactions: Seq[ReactionListItem]) {
-  def withSimilarFav(event: UserEvent, author: User): PreparedUserEvent = {
+case class PreparedUserEvent(
+    @BeanProperty
+    event: UserEvent,
+    messageText: Option[String],
+    @BeanProperty
+    author: User,
+    bonus: Option[Int],
+    @BeanProperty
+    section: Section,
+    @BeanProperty
+    group: Group,
+    tags: Seq[String],
+    @BeanProperty
+    lastId: Int,
+    @BeanProperty
+    date: Timestamp,
+    commentId: Int,
+    @BeanProperty
+    count: Int = 1,
+    authors: Set[User],
+    reactions: Seq[ReactionListItem]):
+  def withSimilarFav(event: UserEvent, author: User): PreparedUserEvent =
     assume(this.event.unread == event.unread)
 
-    if (event.unread) {
+    if event.unread then
       copy(count = count + 1, lastId = event.id, authors = authors + author)
-    } else {
-      copy(count = count + 1, lastId = event.id, date = event.eventDate, commentId = event.cid,
+    else
+      copy(
+        count = count + 1,
+        lastId = event.id,
+        date = event.eventDate,
+        commentId = event.cid,
         authors = authors + author)
-    }
-  }
 
-  def withSimilarReaction(similarEvent: UserEvent, originUser: User): PreparedUserEvent = {
+  def withSimilarReaction(similarEvent: UserEvent, originUser: User): PreparedUserEvent =
     assume(event.cid == similarEvent.cid)
     assume(event.topicId == similarEvent.topicId)
     assume(similarEvent.originUserId == originUser.id)
 
-    if (event.unread) {
+    if event.unread then
       copy(reactions = reactions :+ ReactionListItem(originUser, similarEvent.reaction, None), lastId = similarEvent.id)
-    } else {
-      copy(reactions = reactions :+ ReactionListItem(originUser, similarEvent.reaction, None), date = event.eventDate,
+    else
+      copy(
+        reactions = reactions :+ ReactionListItem(originUser, similarEvent.reaction, None),
+        date = event.eventDate,
         lastId = similarEvent.id)
-    }
-  }
 
   def getMessageText: String = messageText.orNull
 
   def getBonus: Int = bonus.getOrElse(0)
 
-  def getTags:java.util.List[String] = tags.asJava
+  def getTags: java.util.List[String] = tags.asJava
 
-  def getLink: String = {
-    if (event.eventType==UserEventFilterEnum.DELETED) {
-      if (commentId > 0) {
+  def getLink: String =
+    if event.eventType == UserEventFilterEnum.DELETED then
+      if commentId > 0 then
         s"/view-deleted?id=$commentId#comment-$commentId"
-      } else {
+      else
         s"${group.getUrl}${event.topicId}"
-      }
-    } else {
-      if (commentId > 0) {
-        s"${group.getUrl}${event.topicId}?cid=$commentId"
-      } else {
-        s"${group.getUrl}${event.topicId}"
-      }
-    }
-  }
+    else if commentId > 0 then
+      s"${group.getUrl}${event.topicId}?cid=$commentId"
+    else
+      s"${group.getUrl}${event.topicId}"
 
-  def getAuthorsText: String = if (authors.sizeIs > 1) {
-    authors.toSeq.map(_.nick).sorted.mkString("Комментарии ", ", ", "")
-  } else {
-    ""
-  }
+  def getAuthorsText: String =
+    if authors.sizeIs > 1 then
+      authors.toSeq.map(_.nick).sorted.mkString("Комментарии ", ", ", "")
+    else
+      ""
 
   def getUnreadDelta: Int = count.max(reactions.size)
 
   def getReactionsList: java.util.List[ReactionListItem] = reactions.asJava
-}
+end PreparedUserEvent

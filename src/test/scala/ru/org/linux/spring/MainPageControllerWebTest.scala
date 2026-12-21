@@ -15,9 +15,10 @@
 package ru.org.linux.spring
 
 import munit.FunSuite
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
+
+import ru.org.linux.test.WebHelper
 
 class MainPageControllerWebTest extends FunSuite with WebHelper:
   test("main page opens with code 200"):

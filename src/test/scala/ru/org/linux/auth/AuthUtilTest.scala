@@ -14,12 +14,13 @@
  */
 package ru.org.linux.auth
 
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.validation.MapBindingResult
-import ru.org.linux.user.User
 
-import scala.jdk.CollectionConverters.*
+import ru.org.linux.user.User
 
 /** [[AuthUtil.postingUser]]: вход по nick/password из формы комментария, отправленной анонимно. */
 class AuthUtilTest extends FunSuite:
@@ -98,3 +99,4 @@ class AuthUtilTest extends FunSuite:
     assertEquals(session, anonymousSession)
     assert(messages.exists(_.contains(WrongPasswordMessage)), messages.toString)
     assert(captchaRequired)
+end AuthUtilTest

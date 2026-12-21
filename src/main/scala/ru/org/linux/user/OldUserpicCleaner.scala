@@ -14,14 +14,16 @@
  */
 package ru.org.linux.user
 
+import java.nio.file.{Files, Path}
+import java.time.{Duration, OffsetDateTime}
+
+import scala.jdk.CollectionConverters.IteratorHasAsScala
+
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
-import ru.org.linux.spring.SiteConfig
 
-import java.nio.file.{Files, Path}
-import java.time.{Duration, OffsetDateTime}
-import scala.jdk.CollectionConverters.IteratorHasAsScala
+import ru.org.linux.spring.SiteConfig
 
 /** Периодическое удаление старых файлов аватарок пользователей.
   *
@@ -122,8 +124,10 @@ class OldUserpicCleaner(siteConfig: SiteConfig, userDao: UserDao, userLogDao: Us
       }
     finally
       stream.close()
+    end try
 
     logger.info(s"OldUserpicCleaner done; processed: $processed; candidates: $candidates; deleted: $deleted")
+  end cleanOldUserpics
 
   /** Проверяет, что mtime файла старее указанного момента. Ошибки чтения атрибутов трактуем как «файл свежий»
     * (пропускаем), чтобы не удалить что-то вслепую.
@@ -146,3 +150,4 @@ class OldUserpicCleaner(siteConfig: SiteConfig, userDao: UserDao, userLogDao: Us
     catch
       case e: java.io.IOException =>
         logger.warn(s"Failed to delete userpic $name: ${e.getMessage}")
+end OldUserpicCleaner

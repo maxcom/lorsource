@@ -19,6 +19,7 @@ import munit.FunSuite
 import org.mockito.Mockito.{mock, when}
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
+
 import ru.org.linux.test.TransactionalTestSupport
 
 object ProfileDaoIntegrationTest:

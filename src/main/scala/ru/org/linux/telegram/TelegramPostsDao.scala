@@ -15,12 +15,13 @@
 package ru.org.linux.telegram
 
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.group.Group
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.telegram.TelegramPostsDao.RequiredActiveUsers
 import ru.org.linux.topic.{Topic, TopicPermissionService}
 import ru.org.linux.warning.WarningService.TopicMaxWarnings
-import scalikejdbc.*
 
 @Repository
 class TelegramPostsDao(springDB: SpringDB):
@@ -65,6 +66,7 @@ class TelegramPostsDao(springDB: SpringDB):
   def storeDeletion(post: Int): Int =
     springDB.run:
       sql"delete from telegram_posts where telegram_id=$post".update.apply()
+end TelegramPostsDao
 
 object TelegramPostsDao:
   val RequiredActiveUsers = 15

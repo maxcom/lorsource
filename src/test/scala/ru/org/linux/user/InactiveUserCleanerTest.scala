@@ -17,6 +17,7 @@ package ru.org.linux.user
 import munit.FunSuite
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{mock, never, times, verify, when}
+
 import ru.org.linux.spring.SiteConfig
 
 /** Юнит-тесты для [[InactiveUserCleaner]] на моках DAO и SiteConfig. */
@@ -95,3 +96,4 @@ class InactiveUserCleanerTest extends FunSuite:
     intercept[RuntimeException] {
       cleaner.deleteInactivated()
     }
+end InactiveUserCleanerTest

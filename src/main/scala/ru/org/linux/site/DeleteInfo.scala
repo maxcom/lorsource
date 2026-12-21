@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2019 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -18,10 +18,13 @@ import java.sql.Timestamp
 
 import scala.beans.BeanProperty
 
-case class DeleteInfo(@BeanProperty userid: Int, reason: String, @BeanProperty delDate: Timestamp, bonus: Option[Int]) {
-  def getReason: String = {
-    reason + bonus.map(b => s" ($b)").getOrElse("")
-  }
+case class DeleteInfo(
+    @BeanProperty
+    userid: Int,
+    reason: String,
+    @BeanProperty
+    delDate: Timestamp,
+    bonus: Option[Int]):
+  def getReason: String = reason + bonus.map(b => s" ($b)").getOrElse("")
 
   def getBonus: Int = bonus.getOrElse(0)
-}

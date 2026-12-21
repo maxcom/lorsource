@@ -17,6 +17,7 @@ package ru.org.linux.gallery
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+
 import ru.org.linux.spring.SiteConfig
 
 /** Периодическое физическое удаление файлов старых удалённых изображений. Запускается раз в день.
@@ -81,3 +82,6 @@ class OldImageCleaner(siteConfig: SiteConfig, imageDao: ImageDao, imageService: 
         logger.info(s"OldImageCleaner marked purged: ${purged.size}")
 
       logger.info(s"OldImageCleaner done; purged files: ${purged.size}")
+    end if
+  end cleanOldImages
+end OldImageCleaner

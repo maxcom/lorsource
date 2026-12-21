@@ -14,16 +14,16 @@
  */
 package ru.org.linux.site
 
-import jakarta.servlet.ServletContext
-import munit.FunSuite
-import org.mockito.ArgumentMatchers.anyString
-import org.mockito.Mockito.{mock, never, times, verify, when}
-
 import java.net.MalformedURLException
 import java.nio.file.{Files, Path}
 import java.nio.file.attribute.FileTime
 import java.time.{Duration, Instant, ZoneOffset}
 import java.time.format.DateTimeFormatter
+
+import jakarta.servlet.ServletContext
+import munit.FunSuite
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.Mockito.{mock, never, times, verify, when}
 
 /** [[AssetVersion]] на моке ServletContext: файлы лежат во временном каталоге, время задаёт тест. */
 class AssetVersionTest extends FunSuite:
@@ -95,3 +95,4 @@ class AssetVersionTest extends FunSuite:
     when(servletContext.getResource("/js/lor.js")).thenThrow(new MalformedURLException("lor.js"))
 
     assertEquals(AssetVersion.get(servletContext, now), stamp(Later))
+end AssetVersionTest

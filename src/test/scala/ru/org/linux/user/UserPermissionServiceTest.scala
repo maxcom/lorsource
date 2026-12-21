@@ -15,6 +15,7 @@
 package ru.org.linux.user
 
 import munit.FunSuite
+
 import ru.org.linux.test.Users
 
 class UserPermissionServiceTest extends FunSuite:
@@ -41,3 +42,4 @@ class UserPermissionServiceTest extends FunSuite:
   test("shouldNotifyLogin: false for anonymous"):
     val user = User.fromResultSet(Users.getAnonymous())
     assertEquals(UserPermissionService.shouldNotifyLogin(user), false)
+end UserPermissionServiceTest

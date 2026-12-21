@@ -16,6 +16,7 @@
 package ru.org.linux.rights
 
 import org.springframework.validation.Errors
+
 import ru.org.linux.auth.{AccessViolationException, AnySession}
 import ru.org.linux.site.MessageNotFoundException
 
@@ -29,7 +30,7 @@ sealed trait PermissionChain:
   def permit(condition: => Boolean): PermissionChain
   def restrict(condition: => Boolean, reason: String): PermissionChain
   def restrict(permission: => RestrictionChain): PermissionChain
-  def concat(other: => PermissionChain): PermissionChain 
+  def concat(other: => PermissionChain): PermissionChain
 
 case object Unrestricted extends PermissionChain with RestrictionChain:
   override def permit(condition: => Boolean): PermissionChain =
@@ -50,8 +51,9 @@ case object Unrestricted extends PermissionChain with RestrictionChain:
         Unrestricted
       case r: Restricted =>
         r
-  
+
   override def concat(other: => PermissionChain): PermissionChain = other
+end Unrestricted
 
 case object Permitted extends PermissionChain with Permission:
   override def permit(condition: => Boolean): Permitted.type = this
@@ -96,8 +98,9 @@ object Permission:
           b.reject(null, s"$prefix: $reason")
         case Permitted =>
 
-    /** Запрет на просмотр скрытого содержимого: неавторизованному — «не найдено» (404),
-      * авторизованному — 403 с причиной. */
+    /** Запрет на просмотр скрытого содержимого: неавторизованному — «не найдено» (404), авторизованному — 403 с
+      * причиной.
+      */
     def checkOrNotFound(id: Int, prefix: String)(using session: AnySession): Unit =
       p match
         case Restricted(reason) =>
@@ -113,10 +116,11 @@ object Permission:
           reason
         case Permitted =>
           ""
-          
+
     def or(other: => Permission): Permission =
       if p.permitted || other.permitted then
         Permitted
-      else 
+      else
         p
-     
+  end extension
+end Permission

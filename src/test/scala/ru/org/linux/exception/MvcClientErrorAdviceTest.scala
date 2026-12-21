@@ -52,3 +52,4 @@ class MvcClientErrorAdviceTest extends FunSuite:
     assert(
       response.getHeader("Allow") != null && response.getHeader("Allow").contains("POST"),
       s"Allow header: ${response.getHeader("Allow")}")
+end MvcClientErrorAdviceTest

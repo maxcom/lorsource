@@ -14,6 +14,17 @@
  */
 package ru.org.linux.auth
 
+import java.time.ZoneId
+import java.util.concurrent.CompletionStage
+
+import scala.concurrent.{blocking, Future, Promise}
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.MapHasAsJava
+import scala.jdk.FutureConverters.FutureOps
+import scala.util.{Random, Try}
+import scala.util.control.NonFatal
+
 import com.typesafe.scalalogging.StrictLogging
 import jakarta.servlet.http.{Cookie, HttpServletRequest, HttpServletResponse}
 import org.apache.pekko.actor.Scheduler
@@ -29,22 +40,13 @@ import org.springframework.web.bind.annotation.{ModelAttribute, RequestAttribute
   RequestParam}
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.auth.LoginController.delayResponse
 import ru.org.linux.email.EmailService
 import ru.org.linux.realtime.RealtimeEventHub
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.{UserDao, UserPermissionService, UserService}
-
-import java.time.ZoneId
-import java.util.concurrent.CompletionStage
-import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.{blocking, Future, Promise}
-import scala.concurrent.duration.*
-import scala.jdk.CollectionConverters.MapHasAsJava
-import scala.jdk.FutureConverters.FutureOps
-import scala.util.{Random, Try}
-import scala.util.control.NonFatal
 
 @Controller
 class LoginController(
@@ -58,7 +60,8 @@ class LoginController(
     scheduler: Scheduler,
     siteConfig: SiteConfig,
     emailService: EmailService,
-    @Qualifier("realtimeHubWS") realtimeHubWS: ActorRef[RealtimeEventHub.Protocol])
+    @Qualifier("realtimeHubWS")
+    realtimeHubWS: ActorRef[RealtimeEventHub.Protocol])
     extends StrictLogging:
 
   @RequestMapping(value = Array("/login_process"), method = Array(RequestMethod.POST))
@@ -121,6 +124,7 @@ class LoginController(
                             logger.warn(s"Login notification email failed for ${user.nick} (ip=$ip): {}", e.toString)
 
                   new ModelAndView(new RedirectView(safeRedirectUrl(form.redirectUrl)))
+                end if
               catch
                 case e: LockedException =>
                   logger.warn("Login of {} failed; remote IP: {}; {}", form.nick, request.getRemoteAddr, e.toString)
@@ -133,17 +137,21 @@ class LoginController(
                     "Ошибка авторизации. Неправильное имя пользователя, e-mail или пароль.")
                   // captcha is required after the first failed attempt (see LoginAttemptCache)
                   loginErrorView(form, bindingResult, requireCaptcha = true)
+            end if
           finally
             attempt.cancel()
+          end try
     }
 
   @RequestMapping(value = Array("/logout"), method = Array(RequestMethod.POST))
   def logout(request: HttpServletRequest, response: HttpServletResponse): ModelAndView =
     val auth = SecurityContextHolder.getContext.getAuthentication
 
-    val userId = Option(auth).flatMap(a => Option(a.getPrincipal)).collect {
-      case user: UserDetailsImpl => user.getUser.id
-    }
+    val userId = Option(auth)
+      .flatMap(a => Option(a.getPrincipal))
+      .collect { case user: UserDetailsImpl =>
+        user.getUser.id
+      }
 
     if auth != null then
       new SecurityContextLogoutHandler().logout(request, response, auth)
@@ -217,6 +225,7 @@ class LoginController(
     result
 
   private def safeRedirectUrl(from: String): String = LoginController.safeRedirectUrl(from)
+end LoginController
 
 object LoginController:
   // Sanitizes the post-login redirect target. `from` is attacker-controllable via the `from`
@@ -252,3 +261,4 @@ object LoginController:
         p.complete(r)
 
       p.future.asJava
+end LoginController

@@ -15,22 +15,21 @@
 
 package ru.org.linux.auth
 
-import com.typesafe.scalalogging.StrictLogging
-import org.springframework.stereotype.Service
-import ru.org.linux.spring.SiteConfig
-import ru.org.linux.util.StringUtil
-
-import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
 import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.sql.Timestamp
 import java.time.Instant
 import java.util.Base64
+import javax.crypto.{Cipher, SecretKeyFactory}
+import javax.crypto.spec.{GCMParameterSpec, PBEKeySpec, SecretKeySpec}
+
 import scala.util.Try
+
+import com.typesafe.scalalogging.StrictLogging
+import org.springframework.stereotype.Service
+
+import ru.org.linux.spring.SiteConfig
+import ru.org.linux.util.StringUtil
 
 @Service
 class SecretTokenService(siteConfig: SiteConfig) extends StrictLogging:
@@ -130,3 +129,4 @@ class SecretTokenService(siteConfig: SiteConfig) extends StrictLogging:
           case other =>
             logger.warn(s"Invalid permit - decrypted: ${other.mkString}")
             false
+end SecretTokenService

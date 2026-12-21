@@ -14,18 +14,18 @@
  */
 package ru.org.linux.topic
 
+import scala.collection.mutable
+
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.auth.AnySession
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.SectionController
-import ru.org.linux.topic.TopicListRequest.CommitMode
+import ru.org.linux.topic.TopicListRequest.{CommitMode, DateLimit}
 import ru.org.linux.topic.TopicListRequest.CommitMode.*
-import ru.org.linux.topic.TopicListRequest.DateLimit
 import ru.org.linux.user.User
 import ru.org.linux.warning.WarningService.TopicMaxWarnings
-import scalikejdbc.*
-
-import scala.collection.mutable
 
 object TopicListDao:
   private def makeConditions(
@@ -104,6 +104,7 @@ object TopicListDao:
       fragments += sqls"AND topics.draft"
 
     SQLSyntax.join(fragments.toSeq, sqls" ")
+  end makeConditions
 
   private def makeSortOrder(topicListRequest: TopicListRequest): SQLSyntax =
     if topicListRequest.userFavs then
@@ -136,6 +137,7 @@ object TopicListDao:
       SQLSyntax.empty
     else
       SQLSyntax.join(parts.toSeq, sqls" ")
+end TopicListDao
 
 @Repository
 class TopicListDao(springDB: SpringDB):
@@ -166,6 +168,7 @@ class TopicListDao(springDB: SpringDB):
             topics.open_warnings, topics.score_loss
             $fromClause
             WHERE $conditions $sort $limitOffset""".map(rs => Topic.fromResultSet(rs.underlying)).list.apply()
+  end getTopics
 
   private val DeletionBlockReason = "Блокировка пользователя с удалением сообщений"
   private val DeletionSpamReason = "4.6 Спам"
@@ -202,6 +205,7 @@ class TopicListDao(springDB: SpringDB):
 
     springDB.run:
       sql"SELECT $query".map(rs => DeletedTopic(rs.underlying)).list.apply()
+  end getDeletedTopics
 
   def getDeletedUserTopics(user: User, topics: Int): Seq[DeletedTopic] =
     springDB.run:
@@ -215,7 +219,10 @@ class TopicListDao(springDB: SpringDB):
     springDB.run:
       sql"""SELECT EXISTS (SELECT 1 FROM topics JOIN del_info ON del_info.msgid=topics.id
             WHERE topics.userid=${user.id} AND topics.deleted AND delDate is not null)"""
-        .map(rs => rs.boolean(1)).single.apply().getOrElse(false)
+        .map(rs => rs.boolean(1))
+        .single
+        .apply()
+        .getOrElse(false)
 
   def getUserSections(user: User): Seq[Int] =
     springDB.run:
@@ -225,3 +232,4 @@ class TopicListDao(springDB: SpringDB):
         .map(rs => rs.int("section"))
         .list
         .apply()
+end TopicListDao

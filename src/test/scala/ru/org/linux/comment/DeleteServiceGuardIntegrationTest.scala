@@ -15,12 +15,16 @@
 
 package ru.org.linux.comment
 
+import java.sql.Timestamp
+
 import munit.FunSuite
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mockito.{mock, when}
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
+import scalikejdbc.*
+
 import ru.org.linux.auth.{AuthorizedSession, FloodProtector, IpBlockInfo}
 import ru.org.linux.edithistory.EditHistoryService
 import ru.org.linux.markup.{MarkupType, MessageTextService}
@@ -29,10 +33,7 @@ import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.site.ScriptErrorException
 import ru.org.linux.test.TransactionalTestSupport
 import ru.org.linux.topic.{TopicDao, TopicPermissionService}
-import ru.org.linux.user.{IgnoreListDao, Profile, User, UserEventService, UserErrorException, UserService}
-import scalikejdbc.*
-
-import java.sql.Timestamp
+import ru.org.linux.user.{IgnoreListDao, Profile, User, UserErrorException, UserEventService, UserService}
 
 /** Интеграционные тесты защиты самоудаления от гонки с параллельным добавлением ответов (sast/final-report.md, находка
   * 42).

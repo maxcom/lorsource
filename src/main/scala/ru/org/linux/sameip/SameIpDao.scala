@@ -16,17 +16,14 @@
 package ru.org.linux.sameip
 
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.util.StringUtil
-import scalikejdbc.*
 
 @Repository
 class SameIpDao(springDB: SpringDB):
-  def getComments(
-      ip: Option[String],
-      userAgent: Option[Int],
-      score: Option[Int],
-      limit: Int): Seq[PostListItem] =
+  def getComments(ip: Option[String], userAgent: Option[Int], score: Option[Int], limit: Int): Seq[PostListItem] =
     val ipQuery = ip.map(v => sqls"AND m.postip <<= ${v}::inet").getOrElse(SQLSyntax.empty)
     val userAgentQuery = userAgent.map(v => sqls"AND m.ua_id=${v}").getOrElse(SQLSyntax.empty)
     val scoreQuery = score
@@ -67,3 +64,5 @@ class SameIpDao(springDB: SpringDB):
         }
         .list
         .apply()
+  end getComments
+end SameIpDao

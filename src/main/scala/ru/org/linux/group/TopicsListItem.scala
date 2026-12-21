@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2025 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -16,7 +16,19 @@ package ru.org.linux.group
 
 import java.sql.Timestamp
 
-case class TopicsListItem(topicAuthor: Int, topicId: Int, commentCount: Int, groupTitle: String, title: String,
-                          lastCommentId: Option[Int], lastCommentBy: Option[Int], resolved: Boolean,
-                          section: Int, groupUrlName: String, postdate: Timestamp, uncommited: Boolean,
-                          deleted: Boolean, sticky: Boolean, topicPostscore: Int)
+case class TopicsListItem(
+    topicAuthor: Int,
+    topicId: Int,
+    commentCount: Int,
+    groupTitle: String,
+    title: String,
+    lastCommentId: Option[Int],
+    lastCommentBy: Option[Int],
+    resolved: Boolean,
+    section: Int,
+    groupUrlName: String,
+    postdate: Timestamp,
+    uncommited: Boolean,
+    deleted: Boolean,
+    sticky: Boolean,
+    topicPostscore: Int)

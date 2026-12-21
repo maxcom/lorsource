@@ -15,6 +15,7 @@
 package ru.org.linux.util.bbcode
 
 import munit.FunSuite
+
 import ru.org.linux.util.bbcode.nodes.RootNode
 
 /** Тесты для [[Parser]]. */
@@ -45,3 +46,4 @@ class ParserTest extends FunSuite:
 
       assert(elapsedMs < 100, s"parseRoot of ${payload.length} chars took $elapsedMs ms")
       assert(clue(rootNode.renderXHtml).contains("[aaaa="))
+end ParserTest

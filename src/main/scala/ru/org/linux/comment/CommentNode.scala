@@ -38,6 +38,7 @@ sealed trait CommentNode:
       child.foreach(f)
 
   private def hideNode(hideSet: mutable.Set[Int]): Unit = foreach(c => hideSet.add(c.id))
+end CommentNode
 
 case class RootCommentNode(childNodes: Vector[ReplyCommentNode]) extends CommentNode:
   override def commentOpt: None.type = None
@@ -57,29 +58,26 @@ object RootCommentNode:
 
     def build: ReplyCommentNode = ReplyCommentNode(comment, childNodes.result().map(_.build))
 
-  def build(comments: Vector[Comment]): RootCommentNode = {
+  def build(comments: Vector[Comment]): RootCommentNode =
     val tempIndex = new mutable.HashMap[Int, ReplyCommentNodeBuilder]()
     val rootBuilder = new RootCommentNodeBuilder
 
-    for (comment <- comments) {
+    for comment <- comments do
       val node = new ReplyCommentNodeBuilder(comment)
 
       tempIndex.put(comment.id, node)
 
-      if (comment.replyTo == 0) {
+      if comment.replyTo == 0 then
         rootBuilder.addChild(node)
-      } else {
-        tempIndex.get(comment.replyTo) match {
+      else
+        tempIndex.get(comment.replyTo) match
           case Some(parent) =>
             parent.addChild(node)
           case None =>
             rootBuilder.addChild(node)
-        }
-      }
-    }
 
     rootBuilder.build
-  }
+end RootCommentNode
 
 case class ReplyCommentNode(comment: Comment, childNodes: Vector[ReplyCommentNode]) extends CommentNode:
   override def commentOpt: Some[Comment] = Some(comment)

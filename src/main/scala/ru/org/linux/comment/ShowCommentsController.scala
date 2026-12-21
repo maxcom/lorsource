@@ -14,15 +14,16 @@
  */
 package ru.org.linux.comment
 
+import scala.jdk.CollectionConverters.SeqHasAsJava
+
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.auth.AuthUtil.ModeratorOnly
 import ru.org.linux.user.{UserErrorException, UserNotFoundException, UserService}
-
-import scala.jdk.CollectionConverters.SeqHasAsJava
 
 @Controller
 class ShowCommentsController(userService: UserService, commentService: CommentReadService):
@@ -99,3 +100,4 @@ class ShowCommentsController(userService: UserService, commentService: CommentRe
     mav.addObject("msgMessage", "")
 
     mav
+end ShowCommentsController

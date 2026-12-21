@@ -15,16 +15,18 @@
 
 package ru.org.linux.user
 
+import java.time.{Duration, Instant, OffsetDateTime}
+import java.util as ju
+
+import scala.jdk.CollectionConverters.*
+
+import org.jspecify.annotations.Nullable
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.SpringDB.given
 import ru.org.linux.scalikejdbc.Transaction.given
-import scalikejdbc.*
-
-import java.time.{Duration, Instant, OffsetDateTime}
-import java.util as ju
-import org.jspecify.annotations.Nullable
-import scala.jdk.CollectionConverters.*
 
 @Repository
 class UserLogDao(springDB: SpringDB):
@@ -229,6 +231,7 @@ class UserLogDao(springDB: SpringDB):
       rs.timestamp("action_date").toInstant,
       UserLogAction.fromDbName(rs.string("action")),
       options)
+end UserLogDao
 
 object UserLogDao:
   val OptionOldUserpic = "old_userpic"

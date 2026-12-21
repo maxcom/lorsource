@@ -15,9 +15,10 @@
 package ru.org.linux.site
 
 import munit.FunSuite
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
+
+import ru.org.linux.test.WebHelper
 
 class CanonicalRedirectWebTest extends FunSuite with WebHelper:
   private def assertRedirect(path: String, location: String): Unit =
@@ -56,6 +57,8 @@ class CanonicalRedirectWebTest extends FunSuite with WebHelper:
 
     assert(
       response.header(HeaderNames.Location).forall(!_.startsWith("//")),
-      s"off-site redirect to ${response.header(HeaderNames.Location)}"
-    )
-    assert(response.code != StatusCode.MovedPermanently, s"unexpected redirect to ${response.header(HeaderNames.Location)}")
+      s"off-site redirect to ${response.header(HeaderNames.Location)}")
+    assert(
+      response.code != StatusCode.MovedPermanently,
+      s"unexpected redirect to ${response.header(HeaderNames.Location)}")
+end CanonicalRedirectWebTest

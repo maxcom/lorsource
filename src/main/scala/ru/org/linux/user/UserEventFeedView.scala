@@ -14,13 +14,14 @@
  */
 package ru.org.linux.user
 
-import com.rometools.rome.feed.synd.{SyndContentImpl, SyndEntryImpl, SyndFeed}
-import ru.org.linux.spring.AbstractRomeView
-import ru.org.linux.spring.SiteConfig
-import ru.org.linux.util.StringUtil
-
 import java.util.ArrayList
+
 import scala.jdk.CollectionConverters.*
+
+import com.rometools.rome.feed.synd.{SyndContentImpl, SyndEntryImpl, SyndFeed}
+
+import ru.org.linux.spring.{AbstractRomeView, SiteConfig}
+import ru.org.linux.util.StringUtil
 
 class UserEventFeedView(siteConfig: SiteConfig) extends AbstractRomeView:
 
@@ -80,3 +81,6 @@ class UserEventFeedView(siteConfig: SiteConfig) extends AbstractRomeView:
         feedEntry.setDescription(message)
 
       entries.add(feedEntry)
+    end for
+  end createFeed
+end UserEventFeedView

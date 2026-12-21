@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2023 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -14,27 +14,24 @@
  */
 package ru.org.linux.spring
 
+import java.nio.charset.StandardCharsets
+
 import io.circe.Json
 import io.circe.parser.*
 import org.springframework.context.annotation.{Bean, Configuration}
-import org.springframework.http.converter.AbstractHttpMessageConverter
 import org.springframework.http.{HttpInputMessage, HttpOutputMessage, MediaType}
+import org.springframework.http.converter.AbstractHttpMessageConverter
 import org.springframework.util.StreamUtils
 
-import java.nio.charset.StandardCharsets
-
 @Configuration
-class JsonConfiguration {
+class JsonConfiguration:
   @Bean(name = Array("circeMessageConverter"))
-  def circeConverter = new AbstractHttpMessageConverter[Json](MediaType.APPLICATION_JSON) {
-    override def supports(clazz: Class[?]): Boolean = classOf[Json].isAssignableFrom(clazz)
+  def circeConverter =
+    new AbstractHttpMessageConverter[Json](MediaType.APPLICATION_JSON):
+      override def supports(clazz: Class[?]): Boolean = classOf[Json].isAssignableFrom(clazz)
 
-    override def readInternal(clazz: Class[? <: Json], inputMessage: HttpInputMessage): Json = {
-      parse(StreamUtils.copyToString(inputMessage.getBody, StandardCharsets.UTF_8)).toTry.get
-    }
+      override def readInternal(clazz: Class[? <: Json], inputMessage: HttpInputMessage): Json =
+        parse(StreamUtils.copyToString(inputMessage.getBody, StandardCharsets.UTF_8)).toTry.get
 
-    override def writeInternal(t: Json, outputMessage: HttpOutputMessage): Unit = {
-      StreamUtils.copy(t.noSpaces, StandardCharsets.UTF_8, outputMessage.getBody)
-    }
-  }
-}
+      override def writeInternal(t: Json, outputMessage: HttpOutputMessage): Unit =
+        StreamUtils.copy(t.noSpaces, StandardCharsets.UTF_8, outputMessage.getBody)

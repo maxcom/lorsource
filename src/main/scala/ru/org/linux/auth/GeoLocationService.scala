@@ -79,3 +79,5 @@ class GeoLocationService(
         case Left(error) =>
           logger.warn(s"IP geolocation request failed for $ip: $error")
           Left(s"Request error: $error")
+      end match
+end GeoLocationService

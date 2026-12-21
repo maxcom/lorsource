@@ -16,10 +16,9 @@ package ru.org.linux.util.markdown
 
 import ru.org.linux.user.User
 
-trait MarkdownFormatter {
+trait MarkdownFormatter:
   def renderToHtml(content: String, nofollow: Boolean): String
   def renderToText(content: String): String
   def renderWithMinimizedCut(content: String, nofollow: Boolean, canonicalUrl: String): String
   def mentions(content: String): Set[User]
   def escapeInlineMarkdown(content: String): String
-}

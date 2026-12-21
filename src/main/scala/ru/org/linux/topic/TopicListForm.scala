@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2023 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -14,19 +14,21 @@
  */
 package ru.org.linux.topic
 
-import ru.org.linux.topic.TopicListController.ForumFilter
-
 import scala.beans.BeanProperty
 
-case class TopicListForm(@BeanProperty offset: Int, yearMonth: Option[(Int, Int)], filter: Option[ForumFilter]) {
+import ru.org.linux.topic.TopicListController.ForumFilter
+
+case class TopicListForm(
+    @BeanProperty
+    offset: Int,
+    yearMonth: Option[(Int, Int)],
+    filter: Option[ForumFilter]):
   def getMonth: Option[Int] = yearMonth.map(_._2)
   def getYear: Option[Int] = yearMonth.map(_._1)
 
   // for jsp
   def getFilter = filter.map(_.id).getOrElse("")
-}
 
-object TopicListForm {
+object TopicListForm:
   def ofOffset(offset: Int): TopicListForm = TopicListForm(TopicListService.fixOffset(offset), None, None)
   def orYearMonth(year: Int, month: Int): TopicListForm = TopicListForm(0, Some((year, month)), None)
-}

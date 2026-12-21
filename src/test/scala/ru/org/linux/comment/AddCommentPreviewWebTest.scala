@@ -17,10 +17,11 @@ package ru.org.linux.comment
 
 import munit.FunSuite
 import org.jsoup.Jsoup
-import ru.org.linux.group.Group
-import ru.org.linux.test.WebHelper
 import sttp.client4.*
 import sttp.model.StatusCode
+
+import ru.org.linux.group.Group
+import ru.org.linux.test.WebHelper
 
 object AddCommentPreviewWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -66,3 +67,5 @@ class AddCommentPreviewWebTest extends FunSuite with WebHelper:
       assert(!second.contains("задан неверно"), second)
     finally
       deleteTopic(auth, topicId)
+    end try
+end AddCommentPreviewWebTest

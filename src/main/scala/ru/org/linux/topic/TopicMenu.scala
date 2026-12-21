@@ -14,17 +14,37 @@
  */
 package ru.org.linux.topic
 
-import ru.org.linux.user.Userpic
-
-import org.jspecify.annotations.Nullable
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 
-case class TopicMenu(@BooleanBeanProperty topicEditable: Boolean, @BooleanBeanProperty tagsEditable: Boolean,
-                     @BooleanBeanProperty resolvable: Boolean, @BooleanBeanProperty commentsAllowed: Boolean,
-                     @BooleanBeanProperty deletable: Boolean, @BooleanBeanProperty undeletable: Boolean,
-                     @BooleanBeanProperty commitable: Boolean, @BeanProperty @Nullable userpic: Userpic,
-                     @BooleanBeanProperty showComments: Boolean, @BooleanBeanProperty warningsAllowed: Boolean,
-                     @BooleanBeanProperty miniEditable: Boolean, @BeanProperty commentsAllowedReason: String) {
+import org.jspecify.annotations.Nullable
+
+import ru.org.linux.user.Userpic
+
+case class TopicMenu(
+    @BooleanBeanProperty
+    topicEditable: Boolean,
+    @BooleanBeanProperty
+    tagsEditable: Boolean,
+    @BooleanBeanProperty
+    resolvable: Boolean,
+    @BooleanBeanProperty
+    commentsAllowed: Boolean,
+    @BooleanBeanProperty
+    deletable: Boolean,
+    @BooleanBeanProperty
+    undeletable: Boolean,
+    @BooleanBeanProperty
+    commitable: Boolean,
+    @BeanProperty @Nullable
+    userpic: Userpic,
+    @BooleanBeanProperty
+    showComments: Boolean,
+    @BooleanBeanProperty
+    warningsAllowed: Boolean,
+    @BooleanBeanProperty
+    miniEditable: Boolean,
+    @BeanProperty
+    commentsAllowedReason: String):
   @BooleanBeanProperty
   val editable: Boolean = tagsEditable || topicEditable || miniEditable
-}
+end TopicMenu

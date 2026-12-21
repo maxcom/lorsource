@@ -15,14 +15,15 @@
 
 package ru.org.linux.util.bbcode
 
+import scala.compiletime.uninitialized
+
 import munit.FunSuite
 import org.mockito.Mockito.{mock, when}
+
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.{User, UserNotFoundException, UserService}
 import ru.org.linux.util.LorURI
 import ru.org.linux.util.formatter.ToHtmlFormatter
-
-import scala.compiletime.uninitialized
 
 class MemberTagTest extends FunSuite:
   private var maxcom: User = uninitialized
@@ -33,23 +34,78 @@ class MemberTagTest extends FunSuite:
   override def beforeEach(context: BeforeEach): Unit =
     val userService = mock(classOf[UserService])
     val splinter = User(
-      nick = "splinter", id = 2, canmod = false, candel = false, anonymous = false,
-      corrector = false, blocked = false, password = "", score = 0, maxScore = 0,
-      photo = null, email = null, fullName = null, unreadEvents = 0, frozenUntil = null,
-      activated = true)
+      nick = "splinter",
+      id = 2,
+      canmod = false,
+      candel = false,
+      anonymous = false,
+      corrector = false,
+      blocked = false,
+      password = "",
+      score = 0,
+      maxScore = 0,
+      photo = null,
+      email = null,
+      fullName = null,
+      unreadEvents = 0,
+      frozenUntil = null,
+      activated = true
+    )
 
-    maxcom = User(nick = "maxcom", id = 1, canmod = true, candel = true, anonymous = false,
-      corrector = false, blocked = false, password = "", score = 0, maxScore = 0,
-      photo = null, email = null, fullName = null, unreadEvents = 0, frozenUntil = null,
-      activated = true)
-    JB = User(nick = "JB", id = 3, canmod = true, candel = false, anonymous = false,
-      corrector = false, blocked = false, password = "", score = 0, maxScore = 0,
-      photo = null, email = null, fullName = null, unreadEvents = 0, frozenUntil = null,
-      activated = true)
-    isden = User(nick = "isden", id = 4, canmod = false, candel = false, anonymous = false,
-      corrector = false, blocked = true, password = "", score = 0, maxScore = 0,
-      photo = null, email = null, fullName = null, unreadEvents = 0, frozenUntil = null,
-      activated = true)
+    maxcom = User(
+      nick = "maxcom",
+      id = 1,
+      canmod = true,
+      candel = true,
+      anonymous = false,
+      corrector = false,
+      blocked = false,
+      password = "",
+      score = 0,
+      maxScore = 0,
+      photo = null,
+      email = null,
+      fullName = null,
+      unreadEvents = 0,
+      frozenUntil = null,
+      activated = true
+    )
+    JB = User(
+      nick = "JB",
+      id = 3,
+      canmod = true,
+      candel = false,
+      anonymous = false,
+      corrector = false,
+      blocked = false,
+      password = "",
+      score = 0,
+      maxScore = 0,
+      photo = null,
+      email = null,
+      fullName = null,
+      unreadEvents = 0,
+      frozenUntil = null,
+      activated = true
+    )
+    isden = User(
+      nick = "isden",
+      id = 4,
+      canmod = false,
+      candel = false,
+      anonymous = false,
+      corrector = false,
+      blocked = true,
+      password = "",
+      score = 0,
+      maxScore = 0,
+      photo = null,
+      email = null,
+      fullName = null,
+      unreadEvents = 0,
+      frozenUntil = null,
+      activated = true
+    )
 
     when(userService.getUserCached("splinter")).thenReturn(splinter)
     when(userService.getUserCached("maxcom")).thenReturn(maxcom)
@@ -68,28 +124,34 @@ class MemberTagTest extends FunSuite:
     toHtmlFormatter.setSiteConfig(siteConfig)
 
     lorCodeService = new LorCodeService(userService, toHtmlFormatter)
+  end beforeEach
 
   test("testExtraLines"):
     assertEquals(
       lorCodeService.parseComment("[user]splinter[/user]", false, LorCodeService.Plain),
-      lorCodeService.parseComment("\n\n[user]\n\nsplinter\n\n[/user]\n\n", false, LorCodeService.Plain))
+      lorCodeService.parseComment("\n\n[user]\n\nsplinter\n\n[/user]\n\n", false, LorCodeService.Plain)
+    )
 
   // http://www.linux.org.ru/forum/linux-org-ru/6448266
   test("splinterTest1"):
     assertEquals(
       "<p><a href=\"http://www.fishing.org/\">http://www.fishing.org/</a> <span style=\"white-space: nowrap\"><img src=\"/img/tuxlor.png\"><a style=\"text-decoration: none\" href=\"http://127.0.0.1:8080/people/splinter/profile\">splinter</a></span></p>",
-      lorCodeService.parseComment("[url=http://www.fishing.org/][user]splinter[/user][/url]", false, LorCodeService.Plain))
+      lorCodeService.parseComment(
+        "[url=http://www.fishing.org/][user]splinter[/user][/url]",
+        false,
+        LorCodeService.Plain)
+    )
 
   test("userTest"):
     assertEquals(
       "<p> <span style=\"white-space: nowrap\"><img src=\"/img/tuxlor.png\"><a style=\"text-decoration: none\" href=\"http://127.0.0.1:8080/people/maxcom/profile\">maxcom</a></span></p>",
-      lorCodeService.parseComment("[user]maxcom[/user]", false, LorCodeService.Plain))
+      lorCodeService.parseComment("[user]maxcom[/user]", false, LorCodeService.Plain)
+    )
     assertEquals(
       "<p> <span style=\"white-space: nowrap\"><img src=\"/img/tuxlor.png\"><s><a style=\"text-decoration: none\" href=\"http://127.0.0.1:8080/people/isden/profile\">isden</a></s></span></p>",
-      lorCodeService.parseComment("[user]isden[/user]", false, LorCodeService.Plain))
-    assertEquals(
-      "<p> <s>hizel</s></p>",
-      lorCodeService.parseComment("[user]hizel[/user]", false, LorCodeService.Plain))
+      lorCodeService.parseComment("[user]isden[/user]", false, LorCodeService.Plain)
+    )
+    assertEquals("<p> <s>hizel</s></p>", lorCodeService.parseComment("[user]hizel[/user]", false, LorCodeService.Plain))
 
   test("parserResultTest"):
     val msg = "[user]hizel[/user][user]JB[/user][user]maxcom[/user]"
@@ -102,13 +164,13 @@ class MemberTagTest extends FunSuite:
   test("userTest2"):
     assertEquals(
       "<p> <span style=\"white-space: nowrap\"><img src=\"/img/tuxlor.png\"><a style=\"text-decoration: none\" href=\"http://127.0.0.1:8080/people/maxcom/profile\">maxcom</a></span></p>",
-      lorCodeService.parseComment("[user]maxcom[/USER]", false, LorCodeService.Plain))
+      lorCodeService.parseComment("[user]maxcom[/USER]", false, LorCodeService.Plain)
+    )
     assertEquals(
       "<p> <span style=\"white-space: nowrap\"><img src=\"/img/tuxlor.png\"><s><a style=\"text-decoration: none\" href=\"http://127.0.0.1:8080/people/isden/profile\">isden</a></s></span></p>",
-      lorCodeService.parseComment("[USER]isden[/USER]", false, LorCodeService.Plain))
-    assertEquals(
-      "<p> <s>hizel</s></p>",
-      lorCodeService.parseComment("[user]hizel[/USER]", false, LorCodeService.Plain))
+      lorCodeService.parseComment("[USER]isden[/USER]", false, LorCodeService.Plain)
+    )
+    assertEquals("<p> <s>hizel</s></p>", lorCodeService.parseComment("[user]hizel[/USER]", false, LorCodeService.Plain))
 
   test("parserResultTest2"):
     val msg = "[user]hizel[/user][USER]JB[/user][user]maxcom[/USER]"
@@ -117,3 +179,4 @@ class MemberTagTest extends FunSuite:
     assert(replier.contains(maxcom))
     assert(replier.contains(JB))
     assert(!replier.contains(isden))
+end MemberTagTest

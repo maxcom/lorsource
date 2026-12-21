@@ -15,20 +15,22 @@
 
 package ru.org.linux.admin
 
+import java.sql.Timestamp
+import java.time.OffsetDateTime
+import java.util.regex.Pattern
+
+import scala.beans.BeanProperty
+import scala.jdk.CollectionConverters.SeqHasAsJava
+
+import org.jspecify.annotations.Nullable
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{RequestMapping, RequestMethod, RequestParam}
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.auth.AuthUtil.ModeratorOnly
 import ru.org.linux.site.BadInputException
 import ru.org.linux.user.{EmailDomainsBlockDao, User, UserService}
-
-import java.sql.Timestamp
-import java.time.OffsetDateTime
-import java.util.regex.Pattern
-import org.jspecify.annotations.Nullable
-import scala.beans.BeanProperty
-import scala.jdk.CollectionConverters.SeqHasAsJava
 
 object EmailDomainsBlockController:
   private val domainRE = Pattern.compile("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")

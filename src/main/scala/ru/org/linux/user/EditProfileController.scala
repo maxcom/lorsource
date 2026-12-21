@@ -16,10 +16,10 @@ package ru.org.linux.user
 
 import com.google.common.base.Strings
 import com.typesafe.scalalogging.StrictLogging
-import jakarta.servlet.http.HttpServletRequest
-import jakarta.servlet.http.HttpServletResponse
-import org.springframework.security.authentication.AuthenticationManager
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import jakarta.mail.internet.{AddressException, InternetAddress}
+import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
+import org.eclipse.angus.mail.smtp.SMTPAddressFailedException
+import org.springframework.security.authentication.{AuthenticationManager, UsernamePasswordAuthenticationToken}
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Controller
 import org.springframework.validation.Errors
@@ -28,28 +28,24 @@ import org.springframework.web.bind.WebDataBinder
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.auth.*
 import ru.org.linux.auth.AuthUtil.AuthorizedOnly
 import ru.org.linux.email.EmailService
 import ru.org.linux.markup.MarkupType
-import ru.org.linux.util.ExceptionBindingErrorProcessor
-import ru.org.linux.util.StringUtil
-import ru.org.linux.util.URLUtil
-import jakarta.mail.internet.AddressException
-import jakarta.mail.internet.InternetAddress
-import org.eclipse.angus.mail.smtp.SMTPAddressFailedException
 import ru.org.linux.rights.{EditProfileChecker, IpBlockChecker}
+import ru.org.linux.util.{ExceptionBindingErrorProcessor, StringUtil, URLUtil}
 
 @Controller @RequestMapping(Array("/people/{nick}/edit"))
 class EditProfileController(
-                             rememberMeServices: GenerationBasedTokenRememberMeServices,
-                             authenticationManager: AuthenticationManager,
-                             userDetailsService: UserDetailsServiceImpl,
-                             userDao: UserDao,
-                             userService: UserService,
-                             emailService: EmailService,
-                             emailDomainsBlockDao: EmailDomainsBlockDao,
-                             editProfileChecker: EditProfileChecker)
+    rememberMeServices: GenerationBasedTokenRememberMeServices,
+    authenticationManager: AuthenticationManager,
+    userDetailsService: UserDetailsServiceImpl,
+    userDao: UserDao,
+    userService: UserService,
+    emailService: EmailService,
+    emailDomainsBlockDao: EmailDomainsBlockDao,
+    editProfileChecker: EditProfileChecker)
     extends StrictLogging:
   private val validator = new EditProfileRequestValidator(emailDomainsBlockDao)
 
@@ -80,7 +76,7 @@ class EditProfileController(
       mv.getModel.put("canLoadUserpic", userpicCheck.permitted)
       mv.getModel.put("canLoadUserpicReason", userpicCheck.reason)
       val editProfileInfoCheck = editProfileChecker.checkEditProfileInfo
-      
+
       mv.getModel.put("canEditInfo", editProfileInfoCheck.permitted)
       mv.getModel.put("canEditInfoReason", editProfileInfoCheck.reason)
 
@@ -213,13 +209,17 @@ class EditProfileController(
             catch
               case ex: SMTPAddressFailedException =>
                 logger.warn("Failed to send email to {}", newEmail, ex)
-                errors.rejectValue("email", null, "Не удалось отправить письмо активации на указанный адрес. " +
-                  "Проверьте корректность e-mail.")
+                errors.rejectValue(
+                  "email",
+                  null,
+                  "Не удалось отправить письмо активации на указанный адрес. " + "Проверьте корректность e-mail.")
                 mv
           case None =>
             new ModelAndView(new RedirectView("/people/" + user.nick + "/profile"))
+        end match
       else
         mv
+      end if
     }
 
   private def updateAuthToken(
@@ -248,3 +248,4 @@ class EditProfileController(
   def requestValidator(binder: WebDataBinder): Unit =
     binder.setValidator(validator)
     binder.setBindingErrorProcessor(new ExceptionBindingErrorProcessor)
+end EditProfileController

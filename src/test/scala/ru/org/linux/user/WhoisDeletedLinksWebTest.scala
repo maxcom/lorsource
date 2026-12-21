@@ -17,12 +17,13 @@ package ru.org.linux.user
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.{ContextConfiguration, ContextHierarchy}
-import ru.org.linux.group.Group
-import ru.org.linux.scalikejdbc.SpringDB
-import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.StatusCode
+
+import ru.org.linux.group.Group
+import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.test.{SpringTestSupport, WebHelper}
 
 /** Ссылки «удаленные» на профиле (/people/<nick>/profile): удалённые топики — владельцу и модератору, удалённые
   * комментарии — только модератору, и лишь когда у пользователя есть что показывать.
@@ -107,3 +108,4 @@ class WhoisDeletedLinksWebTest extends FunSuite with WebHelper with SpringTestSu
       // сутки занимает дневной лимит автора
       try deleteTopic(auth, topicId)
       finally springDB.localTx(markDeletedByAuthor(topicId))
+end WhoisDeletedLinksWebTest

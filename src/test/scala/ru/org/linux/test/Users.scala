@@ -16,6 +16,7 @@
 package ru.org.linux.test
 
 import java.sql.{ResultSet, Timestamp}
+
 import org.mockito.Mockito.{mock, when}
 
 /** ResultSet для разных пользователей */
@@ -41,6 +42,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getMaxcom
 
   def getHizel(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -63,6 +65,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getHizel
 
   def getAnonymous(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -85,6 +88,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getAnonymous
 
   def getModerator(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -107,6 +111,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getModerator
 
   def getUser5star(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -129,6 +134,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getUser5star
 
   def getUser1star(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -151,6 +157,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getUser1star
 
   def getUser45Score(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -173,6 +180,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getUser45Score
 
   def getUser45ScoreBlocked(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -195,6 +203,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getUser45ScoreBlocked
 
   def getUserDefrosted(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -218,6 +227,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(1)
     when(resultSet.getString("freezing_reason")).thenReturn("just because")
     resultSet
+  end getUserDefrosted
 
   def getUserFrozen(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -241,6 +251,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(1)
     when(resultSet.getString("freezing_reason")).thenReturn("just because")
     resultSet
+  end getUserFrozen
 
   def getModeratorLowScore(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -263,6 +274,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getModeratorLowScore
 
   def getAdministratorLowScore(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -285,6 +297,7 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getAdministratorLowScore
 
   def getCorrector(): ResultSet =
     val resultSet = mock(classOf[ResultSet])
@@ -307,3 +320,5 @@ object Users:
     when(resultSet.getInt("frozen_by")).thenReturn(0)
     when(resultSet.getString("freezing_reason")).thenReturn("")
     resultSet
+  end getCorrector
+end Users

@@ -14,13 +14,13 @@
  */
 package ru.org.linux.rights
 
+import java.time.{Duration, Instant, ZoneId}
+
 import ru.org.linux.auth.AnySession
 import ru.org.linux.section.Section
-import ru.org.linux.topic.TopicPermissionService.POSTSCORE_NO_COMMENTS
 import ru.org.linux.topic.{PreparedTopic, Topic}
+import ru.org.linux.topic.TopicPermissionService.POSTSCORE_NO_COMMENTS
 import ru.org.linux.user.UserPermissionService
-
-import java.time.{Duration, Instant, ZoneId}
 
 object EditTopicChecker:
   private val EditPeriod: Duration = Duration.ofDays(14)
@@ -92,4 +92,4 @@ object EditTopicChecker:
       .permit(!topic.commited && preparedTopic.section.premoderated)
       .restrict(editDeadline.isBefore(Instant.now()), "истек срок редактирования топика")
   end checkEditByAuthor
-
+end EditTopicChecker

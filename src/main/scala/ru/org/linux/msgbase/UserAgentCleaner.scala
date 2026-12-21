@@ -17,6 +17,7 @@ package ru.org.linux.msgbase
 import com.typesafe.scalalogging.StrictLogging
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+
 import ru.org.linux.spring.SiteConfig
 
 /** Периодическое удаление неиспользуемых записей словаря user_agents.
@@ -58,6 +59,8 @@ class UserAgentCleaner(siteConfig: SiteConfig, userAgentDao: UserAgentDao) exten
         .foreach { batch =>
           logger.info(s"UserAgentCleaner candidates: ${batch.mkString(", ")}")
         }
+  end cleanUserAgents
+end UserAgentCleaner
 
 object UserAgentCleaner:
   val BatchSize = 500

@@ -15,12 +15,13 @@
 
 package ru.org.linux.rights
 
-import org.springframework.stereotype.Service
-import ru.org.linux.msgbase.DeleteInfoDao
-import ru.org.linux.user.User
-
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+
+import org.springframework.stereotype.Service
+
+import ru.org.linux.msgbase.DeleteInfoDao
+import ru.org.linux.user.User
 
 @Service
 class SlowModeChecker(deleteInfoDao: DeleteInfoDao):

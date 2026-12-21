@@ -16,11 +16,12 @@ package ru.org.linux.comment
 
 import munit.FunSuite
 import org.jsoup.Jsoup
+import sttp.client4.*
+import sttp.model.{HeaderNames, StatusCode, Uri}
+
 import ru.org.linux.group.Group
 import ru.org.linux.section.Section
 import ru.org.linux.test.WebHelper
-import sttp.client4.*
-import sttp.model.{HeaderNames, StatusCode, Uri}
 
 object CommentWebTest:
   private val TestGroup = Group.LinuxOrgRu
@@ -34,46 +35,54 @@ class CommentWebTest extends FunSuite with WebHelper:
 
     var commentId = 0
 
-    try {
-    val postResponse = basicRequest
-      .body(Map(
-        "section" -> Section.Forum.toString,
-        "group" -> TestGroup.toString,
-        "topic" -> topicId.toString,
-        "msg" -> "blah blah blah"))
-      .cookie(AuthCookie, auth)
-      .followRedirects(false)
-      .post(MainUrl.addPath("add_comment.jsp"))
-      .send(backend)
+    try
+      val postResponse = basicRequest
+        .body(
+          Map(
+            "section" -> Section.Forum.toString,
+            "group" -> TestGroup.toString,
+            "topic" -> topicId.toString,
+            "msg" -> "blah blah blah"))
+        .cookie(AuthCookie, auth)
+        .followRedirects(false)
+        .post(MainUrl.addPath("add_comment.jsp"))
+        .send(backend)
 
-    assert(postResponse.code == StatusCode.Ok || postResponse.code == StatusCode.SeeOther, "post should succeed")
+      assert(postResponse.code == StatusCode.Ok || postResponse.code == StatusCode.SeeOther, "post should succeed")
 
-    val postDoc = Jsoup.parse(postResponse.body.merge, MainUrl.toString())
+      val postDoc = Jsoup.parse(postResponse.body.merge, MainUrl.toString())
 
-    assert(postDoc.select(".error").text().isEmpty, "no errors in post")
+      assert(postDoc.select(".error").text().isEmpty, "no errors in post")
 
-    commentId = postResponse.header(HeaderNames.Location).map(Uri.parse).flatMap(_.toOption)
-      .flatMap(_.params.get("cid")).map(_.toInt).getOrElse(0)
+      commentId = postResponse
+        .header(HeaderNames.Location)
+        .map(Uri.parse)
+        .flatMap(_.toOption)
+        .flatMap(_.params.get("cid"))
+        .map(_.toInt)
+        .getOrElse(0)
 
-    val editResponse = basicRequest
-      .body(Map(
-        "section" -> Section.Forum.toString,
-        "group" -> TestGroup.toString,
-        "topic" -> topicId.toString,
-        "original" -> commentId.toString,
-        "msg" -> "not so blah blah blah"))
-      .cookie(AuthCookie, auth)
-      .post(MainUrl.addPath("edit_comment"))
-      .send(backend)
+      val editResponse = basicRequest
+        .body(
+          Map(
+            "section" -> Section.Forum.toString,
+            "group" -> TestGroup.toString,
+            "topic" -> topicId.toString,
+            "original" -> commentId.toString,
+            "msg" -> "not so blah blah blah"
+          ))
+        .cookie(AuthCookie, auth)
+        .post(MainUrl.addPath("edit_comment"))
+        .send(backend)
 
-    assertEquals(editResponse.code, StatusCode.Ok, "edit should succeed")
+      assertEquals(editResponse.code, StatusCode.Ok, "edit should succeed")
 
-    val editDoc = Jsoup.parse(editResponse.body.merge, MainUrl.toString())
+      val editDoc = Jsoup.parse(editResponse.body.merge, MainUrl.toString())
 
-    assert(editDoc.select(".error").text().isEmpty, "no errors in edit")
-    } finally {
-      if (commentId > 0) {
+      assert(editDoc.select(".error").text().isEmpty, "no errors in edit")
+    finally
+      if commentId > 0 then
         deleteComment(auth, commentId)
-      }
       deleteTopic(auth, topicId)
-    }
+    end try
+end CommentWebTest

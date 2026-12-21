@@ -35,3 +35,4 @@ object SearchEnums:
     def getRange: String = range
     def getTitle: String = title
     def getColumn: String = "postdate"
+end SearchEnums

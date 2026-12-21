@@ -14,16 +14,17 @@
  */
 package ru.org.linux.topic
 
+import java.time.{Instant, ZonedDateTime}
+import java.util.{Calendar, Date}
+
 import org.springframework.stereotype.Service
+
 import ru.org.linux.auth.{AnySession, AuthorizedSession}
 import ru.org.linux.group.Group
 import ru.org.linux.section.{Section, SectionService}
 import ru.org.linux.tag.TagService
 import ru.org.linux.topic.TopicListRequest.{CommitMode, DateLimit}
 import ru.org.linux.user.User
-
-import java.time.{Instant, ZonedDateTime}
-import java.util.{Calendar, Date}
 
 @Service
 object TopicListService:
@@ -82,13 +83,10 @@ class TopicListService(tagService: TagService, topicListDao: TopicListDao, secti
           withLimit
 
     topicListDao.getTopics(dto)
+  end getTopicsFeed
 
-  def getUserTopics(
-      user: User,
-      section: Option[Section] = None,
-      offset: Int,
-      favorites: Boolean,
-      watches: Boolean)(using AnySession): Seq[Topic] =
+  def getUserTopics(user: User, section: Option[Section] = None, offset: Int, favorites: Boolean, watches: Boolean)(
+      using AnySession): Seq[Topic] =
     val dto = TopicListRequest(
       limit = Some(20),
       offset = Some(offset),
@@ -111,12 +109,8 @@ class TopicListService(tagService: TagService, topicListDao: TopicListDao, secti
 
     topicListDao.getTopics(dto)
 
-  def getRssTopicsFeed(
-      section: Section,
-      group: Option[Group],
-      fromDate: Instant,
-      noTalks: Boolean,
-      tech: Boolean)(using AnySession): Seq[Topic] =
+  def getRssTopicsFeed(section: Section, group: Option[Group], fromDate: Instant, noTalks: Boolean, tech: Boolean)(using
+      AnySession): Seq[Topic] =
     val commitMode =
       if section.premoderated then
         CommitMode.CommittedOnly
@@ -170,3 +164,4 @@ class TopicListService(tagService: TagService, topicListDao: TopicListDao, secti
   def hasDeletedUserTopics(user: User): Boolean = topicListDao.hasDeletedUserTopics(user)
 
   def getUserSections(user: User): Seq[Section] = topicListDao.getUserSections(user).map(sectionService.idToSection)
+end TopicListService

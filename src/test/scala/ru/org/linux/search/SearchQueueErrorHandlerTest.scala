@@ -14,10 +14,11 @@
  */
 package ru.org.linux.search
 
-import munit.FunSuite
-import ru.org.linux.search.SearchQueueErrorHandler.{LogDecision, Suppressor}
-
 import java.net.ConnectException
+
+import munit.FunSuite
+
+import ru.org.linux.search.SearchQueueErrorHandler.{LogDecision, Suppressor}
 
 class SearchQueueErrorHandlerTest extends FunSuite:
   private val Interval = 5L * 60 * 1000
@@ -80,3 +81,4 @@ class SearchQueueErrorHandlerTest extends FunSuite:
 
     assert(sig.contains("RuntimeException"))
     assert(sig.contains("ConnectException"))
+end SearchQueueErrorHandlerTest

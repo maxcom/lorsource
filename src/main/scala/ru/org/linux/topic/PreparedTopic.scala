@@ -14,6 +14,10 @@
  */
 package ru.org.linux.topic
 
+import scala.beans.BeanProperty
+
+import org.jspecify.annotations.Nullable
+
 import ru.org.linux.group.Group
 import ru.org.linux.markup.MarkupType
 import ru.org.linux.poll.PreparedPoll
@@ -23,9 +27,6 @@ import ru.org.linux.site.DeleteInfo
 import ru.org.linux.tag.TagRef
 import ru.org.linux.user.{Remark, User}
 import ru.org.linux.warning.PreparedWarning
-
-import org.jspecify.annotations.Nullable
-import scala.beans.BeanProperty
 
 case class PreparedTopic(
     @BeanProperty
@@ -72,3 +73,4 @@ case class PreparedTopic(
 
   def committable: Boolean = !message.commited && section.premoderated
   def canBeMini: Boolean = section.id == Section.News
+end PreparedTopic

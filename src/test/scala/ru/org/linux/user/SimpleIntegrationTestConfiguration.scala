@@ -15,23 +15,24 @@
 
 package ru.org.linux.user
 
+import javax.sql.DataSource
+
 import org.apache.pekko.actor.typed.ActorRef
 import org.mockito.Mockito.mock
 import org.springframework.context.annotation.{Bean, Configuration}
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.transaction.PlatformTransactionManager
+
 import ru.org.linux.auth.PasswordEncoderImpl
 import ru.org.linux.msgbase.UserAgentDao
 import ru.org.linux.realtime.RealtimeEventHub
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.spring.SiteConfig
 
-import javax.sql.DataSource
-
 @Configuration
 class SimpleIntegrationTestConfiguration:
   @Bean
-  def springDB(dataSource: DataSource, transactionManager: PlatformTransactionManager): SpringDB = 
+  def springDB(dataSource: DataSource, transactionManager: PlatformTransactionManager): SpringDB =
     SpringDB(dataSource, transactionManager)
 
   @Bean
@@ -64,8 +65,8 @@ class SimpleIntegrationTestConfiguration:
     )
 
   @Bean(Array("realtimeHubWS"))
-  def realtimeHub: ActorRef[RealtimeEventHub.Protocol] =
-    mock(classOf[ActorRef[RealtimeEventHub.Protocol]])
+  def realtimeHub: ActorRef[RealtimeEventHub.Protocol] = mock(classOf[ActorRef[RealtimeEventHub.Protocol]])
 
   @Bean
   def userLogDao: UserLogDao = mock(classOf[UserLogDao])
+end SimpleIntegrationTestConfiguration

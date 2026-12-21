@@ -14,11 +14,19 @@
  */
 package ru.org.linux.topic
 
+import java.beans.PropertyEditorSupport
+import java.nio.charset.StandardCharsets
+
+import scala.beans.{BeanProperty, BooleanBeanProperty}
+import scala.collection.mutable
+import scala.jdk.CollectionConverters.*
+
 import com.google.common.base.Strings
 import jakarta.servlet.ServletContext
 import jakarta.servlet.http.HttpServletRequest
 import org.apache.commons.io.IOUtils
 import org.apache.pekko.actor.typed.ActorRef
+import org.jspecify.annotations.Nullable
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.http.HttpStatus
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -30,30 +38,24 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
 import org.springframework.web.util.UriComponentsBuilder
+
 import ru.org.linux.auth.*
 import ru.org.linux.auth.AuthUtil.{MaybeAuthorized, MaybeAuthorizedCtx}
 import ru.org.linux.gallery.UploadedImagePreview
-import ru.org.linux.group.GroupPermissionService.TopicLimitInfo
 import ru.org.linux.group.{Group, GroupPermissionService, GroupService}
+import ru.org.linux.group.GroupPermissionService.TopicLimitInfo
 import ru.org.linux.msgbase.MessageText
 import ru.org.linux.poll.{Poll, PollVariant}
 import ru.org.linux.realtime.RealtimeEventHub
 import ru.org.linux.rights.{AddTopicChecker, Permission, TopicPublishChecker}
 import ru.org.linux.search.SearchQueueSender
-import ru.org.linux.section.SectionController.NonTech
 import ru.org.linux.section.{Section, SectionNotFoundException, SectionService}
-import ru.org.linux.tag.TagService.tagRef
+import ru.org.linux.section.SectionController.NonTech
 import ru.org.linux.tag.{TagName, TagService}
+import ru.org.linux.tag.TagService.tagRef
 import ru.org.linux.user.{User, UserPropertyEditor, UserService}
 import ru.org.linux.util.{ExceptionBindingErrorProcessor, ServletParameterException}
 import ru.org.linux.util.markdown.MarkdownFormatter
-
-import java.beans.PropertyEditorSupport
-import java.nio.charset.StandardCharsets
-import org.jspecify.annotations.Nullable
-import scala.beans.{BeanProperty, BooleanBeanProperty}
-import scala.collection.mutable
-import scala.jdk.CollectionConverters.*
 
 @Controller
 object AddTopicController:
@@ -109,28 +111,29 @@ object AddTopicController:
     if noinfo then
       builder.queryParam("noinfo", 1)
     builder.build.toUriString
+end AddTopicController
 
 @Controller
 class AddTopicController(
-                          searchQueueSender: SearchQueueSender,
-                          captcha: CaptchaService,
-                          sectionService: SectionService,
-                          tagService: TagService,
-                          userService: UserService,
-                          prepareService: TopicPrepareService,
-                          permissionService: GroupPermissionService,
-                          addTopicRequestValidator: AddTopicRequestValidator,
-                          topicService: TopicService,
-                          @Qualifier("realtimeHubWS")
-                          realtimeHubWS: ActorRef[RealtimeEventHub.Protocol],
-                          renderService: MarkdownFormatter,
-                          groupService: GroupService,
-                          dupeProtector: FloodProtector,
-                          servletContext: ServletContext,
-                          addTopicChecker: AddTopicChecker,
-                          topicPublishChecker: TopicPublishChecker,
-                          passwordEncoder: PasswordEncoder,
-                          loginAttemptCache: LoginAttemptCache):
+    searchQueueSender: SearchQueueSender,
+    captcha: CaptchaService,
+    sectionService: SectionService,
+    tagService: TagService,
+    userService: UserService,
+    prepareService: TopicPrepareService,
+    permissionService: GroupPermissionService,
+    addTopicRequestValidator: AddTopicRequestValidator,
+    topicService: TopicService,
+    @Qualifier("realtimeHubWS")
+    realtimeHubWS: ActorRef[RealtimeEventHub.Protocol],
+    renderService: MarkdownFormatter,
+    groupService: GroupService,
+    dupeProtector: FloodProtector,
+    servletContext: ServletContext,
+    addTopicChecker: AddTopicChecker,
+    topicPublishChecker: TopicPublishChecker,
+    passwordEncoder: PasswordEncoder,
+    loginAttemptCache: LoginAttemptCache):
   @RequestMapping(value = Array("/add.jsp"), method = Array(RequestMethod.GET))
   def add(
       @Validated @ModelAttribute("form")
@@ -152,9 +155,11 @@ class AddTopicController(
       new ModelAndView("add", params.asJava)
     }
 
-  private def prepareModelForm(group: Option[Group], section: Section, topicLimitInfo: TopicLimitInfo,
-                               topicPostingCheck: Permission)
-                              (using AnySession): Map[String, AnyRef] =
+  private def prepareModelForm(
+      group: Option[Group],
+      section: Section,
+      topicLimitInfo: TopicLimitInfo,
+      topicPostingCheck: Permission)(using AnySession): Map[String, AnyRef] =
     prepareModel(group, section) +
       ("topicLimitInfo" -> topicLimitInfo) +
       ("topicPostingAllowed" -> Boolean.box(topicPostingCheck.permitted)) +
@@ -180,8 +185,8 @@ class AddTopicController(
 
     params.result()
 
-  /** Параметр `group` обязателен: раздел, права и лимиты считаются от группы, поэтому форму с ошибками ввода без неё
-    * не показать. Он отсутствует и тогда, когда значение не привелось к группе (не число, несуществующий id).
+  /** Параметр `group` обязателен: раздел, права и лимиты считаются от группы, поэтому форму с ошибками ввода без неё не
+    * показать. Он отсутствует и тогда, когда значение не привелось к группе (не число, несуществующий id).
     */
   @throws[ServletParameterException]
   private def requireGroup(form: AddTopicRequest): Group =
@@ -203,12 +208,25 @@ class AddTopicController(
       val group = requireGroup(form)
       val section = sectionService.getSection(group.sectionId)
 
+      val attempt = AuthUtil.beginCaptchaCheckedAttempt(
+        captcha,
+        loginAttemptCache,
+        sessionUserOpt,
+        form.nick,
+        form.isPreviewMode,
+        captchaRequired,
+        request,
+        errors)
 
-      val attempt = AuthUtil.beginCaptchaCheckedAttempt(captcha, loginAttemptCache, sessionUserOpt, form.nick,
-        form.isPreviewMode, captchaRequired, request, errors)
-
-      val postingUser = AuthUtil.postingUser(sessionUserOpt, Option(form.nick), Option(form.password), errors,
-        passwordEncoder, request, loginAttemptCache, attempt)
+      val postingUser = AuthUtil.postingUser(
+        sessionUserOpt,
+        Option(form.nick),
+        Option(form.password),
+        errors,
+        passwordEncoder,
+        request,
+        loginAttemptCache,
+        attempt)
       val user = postingUser.user
 
       val postingCheck = addTopicChecker.checkTopicPosting(group)(using postingUser)
@@ -218,8 +236,8 @@ class AddTopicController(
       val topicLimitInfo = permissionService.topicLimitInfo(section)(using postingUser)
       val topicPostingCheck = topicPublishChecker.checkPublish(group, topicLimitInfo)(using postingUser)
 
-      val params = prepareModelForm(Some(group), section, topicLimitInfo, topicPostingCheck)
-        (using sessionUserOpt).to(mutable.HashMap)
+      val params = prepareModelForm(Some(group), section, topicLimitInfo, topicPostingCheck)(using sessionUserOpt).to(
+        mutable.HashMap)
 
       if !permissionService.enableAllowAnonymousCheckbox(group)(using postingUser) then
         form.allowAnonymous = true
@@ -258,12 +276,9 @@ class AddTopicController(
             null,
             "Вы не можете создавать новые теги (" + TagService.tagsToString(newTags) + ")")
 
-      val preparedTopic = prepareService.prepareTopicPreview(
-        previewMsg,
-        tagNames.map(tagRef),
-        poll,
-        message,
-        imagePreviews)(using postingUser)
+      val preparedTopic =
+        prepareService.prepareTopicPreview(previewMsg, tagNames.map(tagRef), poll, message, imagePreviews)(using
+          postingUser)
 
       params.put("message", preparedTopic)
 
@@ -277,16 +292,7 @@ class AddTopicController(
         topicPostingCheck.checkOrError(errors)
 
       if !form.isPreviewMode && !errors.hasErrors then
-        createNewTopic(
-          request,
-          form,
-          group,
-          params,
-          section,
-          user,
-          message,
-          imagePreviews,
-          previewMsg)
+        createNewTopic(request, form, group, params, section, user, message, imagePreviews, previewMsg)
       else
         new ModelAndView("add", params.asJava)
     }
@@ -301,14 +307,7 @@ class AddTopicController(
       message: MessageText,
       images: Seq[UploadedImagePreview],
       previewMsg: Topic) =
-    val (msgid, notifyUsers) = topicService.addMessage(
-      request,
-      form,
-      message,
-      group,
-      user,
-      images,
-      previewMsg)
+    val (msgid, notifyUsers) = topicService.addMessage(request, form, message, group, user, images, previewMsg)
 
     if !previewMsg.draft then
       searchQueueSender.updateMessageOnly(msgid)
@@ -322,6 +321,7 @@ class AddTopicController(
       params.put("url", topicUrl)
 
       new ModelAndView("add-done-moderated", params.asJava)
+  end createNewTopic
 
   @RequestMapping(path = Array("/add-section.jsp"), params = Array("section"))
   def showFormWithSection(
@@ -381,11 +381,11 @@ class AddTopicController(
         else
           params.put("groups", groupChoices.asJava)
 
-
         if tag != null then
           params.put("tag", tag)
 
         new ModelAndView("add-section", params.asJava)
+      end if
     }
 
   @RequestMapping(path = Array("/add-section.jsp"), params = Array("!section"))
@@ -448,3 +448,4 @@ class AddTopicController(
   def requestValidator(binder: WebDataBinder): Unit =
     binder.setValidator(addTopicRequestValidator)
     binder.setBindingErrorProcessor(new ExceptionBindingErrorProcessor)
+end AddTopicController

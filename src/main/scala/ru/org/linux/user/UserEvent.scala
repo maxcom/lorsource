@@ -15,20 +15,39 @@
 package ru.org.linux.user
 
 import java.sql.Timestamp
+
 import scala.beans.{BeanProperty, BooleanBeanProperty}
 
-/**
- * Элемент списка уведомлений
- */
-case class UserEvent(@BeanProperty cid: Int, commentAuthor: Int, groupId: Int,
-                     @BeanProperty subj: String, @BeanProperty topicId: Int,
-                     @BeanProperty eventType: UserEventFilterEnum, @BeanProperty eventMessage: String,
-                     @BeanProperty eventDate: Timestamp, @BeanProperty unread: Boolean, topicAuthor: Int,
-                     @BeanProperty id: Int, originUserId: Int, @BeanProperty reaction: String,
-                     @BooleanBeanProperty closedWarning: Boolean, userId: Int) {
+/** Элемент списка уведомлений
+  */
+case class UserEvent(
+    @BeanProperty
+    cid: Int,
+    commentAuthor: Int,
+    groupId: Int,
+    @BeanProperty
+    subj: String,
+    @BeanProperty
+    topicId: Int,
+    @BeanProperty
+    eventType: UserEventFilterEnum,
+    @BeanProperty
+    eventMessage: String,
+    @BeanProperty
+    eventDate: Timestamp,
+    @BeanProperty
+    unread: Boolean,
+    topicAuthor: Int,
+    @BeanProperty
+    id: Int,
+    originUserId: Int,
+    @BeanProperty
+    reaction: String,
+    @BooleanBeanProperty
+    closedWarning: Boolean,
+    userId: Int):
   def isComment: Boolean = cid > 0
-}
+end UserEvent
 
-object UserEvent {
+object UserEvent:
   val NoReaction = "X"
-}

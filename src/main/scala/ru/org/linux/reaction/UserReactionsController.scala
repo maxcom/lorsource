@@ -14,92 +14,100 @@
  */
 package ru.org.linux.reaction
 
+import scala.jdk.CollectionConverters.SeqHasAsJava
+
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.{PathVariable, RequestMapping, RequestParam}
 import org.springframework.web.servlet.ModelAndView
+
 import ru.org.linux.auth.{AccessViolationException, AuthUtil}
 import ru.org.linux.reaction.UserReactionsController.{ItemsPerPage, MaxOffset}
 import ru.org.linux.site.BadParameterException
 import ru.org.linux.user.UserService
-import scala.jdk.CollectionConverters.SeqHasAsJava
 
-@Controller
-@RequestMapping(path = Array("/people/{nick}/reactions","/people/{nick}/reactions/{mode}"))
-class UserReactionsController(reactionService: ReactionService, userService: UserService) {
+@Controller @RequestMapping(path = Array("/people/{nick}/reactions", "/people/{nick}/reactions/{mode}"))
+class UserReactionsController(reactionService: ReactionService, userService: UserService):
   @RequestMapping
-  def reactions(@PathVariable nick: String,
-                @PathVariable(required = false) mode: String,
-                @RequestParam(required = false, defaultValue = "0") offset: Int): ModelAndView = AuthUtil.AuthorizedOnly { currentUser =>
+  def reactions(
+      @PathVariable
+      nick: String,
+      @PathVariable(required = false)
+      mode: String,
+      @RequestParam(required = false, defaultValue = "0")
+      offset: Int): ModelAndView =
+    AuthUtil.AuthorizedOnly { currentUser =>
+      val user = userService.getUserCached(nick)
 
-    val user = userService.getUserCached(nick)
+      if offset > MaxOffset then
+        throw new BadParameterException("offset", "too big")
 
-    if (offset > MaxOffset)
-      throw new BadParameterException("offset", "too big")
+      if !currentUser.moderator && currentUser.user != user then
+        throw new AccessViolationException("можно смотреть только свои реакции")
 
-    if (!currentUser.moderator && currentUser.user != user)
-      throw new AccessViolationException("можно смотреть только свои реакции")
+      val modelAndView = new ModelAndView("user-reactions")
+      // меняется по логике ниже
+      var url = s"/people/${user.nick}/reactions"
 
-    val modelAndView = new ModelAndView("user-reactions")
-    // меняется по логике ниже
-    var url = s"/people/${user.nick}/reactions"
+      modelAndView.addObject("title", "Реакции")
 
-    modelAndView.addObject("title", "Реакции")
+      val title =
+        if user == currentUser.user then
+          "мои реакции"
+        else
+          s"реакции ${user.nick}"
 
-    val title = if (user == currentUser.user)
-      "мои реакции"
-    else
-      s"реакции ${user.nick}"
+      val titleTo =
+        if user == currentUser.user then
+          "на мои сообщения"
+        else
+          s"реакции на ${user.nick}"
 
-    val titleTo = if (user == currentUser.user)
-      "на мои сообщения"
-    else
-      s"реакции на ${user.nick}"
+      modelAndView.addObject("reactionsTitle", titleTo)
+      modelAndView.addObject("meTitle", title)
+      modelAndView.addObject("url", url)
+      modelAndView.addObject("reactionsUrl", s"/people/${user.nick}/reactions/to")
 
-    modelAndView.addObject("reactionsTitle", titleTo)
-    modelAndView.addObject("meTitle", title)
-    modelAndView.addObject("url", url)
-    modelAndView.addObject("reactionsUrl", s"/people/${user.nick}/reactions/to")
+      val showDeleted = currentUser.moderator
 
-    val showDeleted = currentUser.moderator
+      val items =
+        if mode != null then
+          if "to".equalsIgnoreCase(mode) then
+            // признак включения режима "реакции на меня"
+            modelAndView.addObject("modeTo", 1)
+            // переделка url для пагинации
+            url = s"/people/${user.nick}/reactions/to"
+            reactionService.getReactionsView(user, offset, ItemsPerPage + 1, modeTo = true, showDeleted)
+          else
+            throw new BadParameterException("mode", "incorrect")
 
-    val items =if (mode != null) {
-      if ("to".equalsIgnoreCase(mode)) {
-        // признак включения режима "реакции на меня"
-        modelAndView.addObject("modeTo", 1)
-        // переделка url для пагинации
-        url = s"/people/${user.nick}/reactions/to"
-        reactionService.getReactionsView(user, offset, ItemsPerPage + 1, modeTo = true,showDeleted)
-      } else
-        throw new BadParameterException("mode", "incorrect")
+        else
+          // вариант по-умолчанию (мои реакции)
+          reactionService.getReactionsView(user, offset, ItemsPerPage + 1, modeTo = false, showDeleted)
 
-    } else {
-      // вариант по-умолчанию (мои реакции)
-      reactionService.getReactionsView(user, offset, ItemsPerPage + 1, modeTo = false,showDeleted)
+      modelAndView.addObject("items", items.take(ItemsPerPage).asJava)
+
+      val nextUrl =
+        if items.sizeIs == ItemsPerPage + 1 && items.sizeIs < MaxOffset - ItemsPerPage then
+          s"$url?offset=${offset + ItemsPerPage}"
+        else
+          ""
+
+      val prevUrl =
+        if offset == ItemsPerPage then
+          url
+        else if offset > ItemsPerPage then
+          s"$url?offset=${offset - ItemsPerPage}"
+        else
+          ""
+
+      modelAndView.addObject("nextUrl", nextUrl)
+      modelAndView.addObject("prevUrl", prevUrl)
+      modelAndView.addObject("user", user)
+
+      modelAndView
     }
+end UserReactionsController
 
-    modelAndView.addObject("items", items.take(ItemsPerPage).asJava)
-
-    val nextUrl = if (items.sizeIs == ItemsPerPage + 1 && items.sizeIs < MaxOffset - ItemsPerPage)
-      s"$url?offset=${offset + ItemsPerPage}"
-    else
-      ""
-
-    val prevUrl = if (offset == ItemsPerPage)
-      url
-    else if (offset > ItemsPerPage)
-      s"$url?offset=${offset - ItemsPerPage}"
-    else
-      ""
-
-    modelAndView.addObject("nextUrl", nextUrl)
-    modelAndView.addObject("prevUrl", prevUrl)
-    modelAndView.addObject("user", user)
-
-    modelAndView
-  }
-}
-
-object UserReactionsController {
+object UserReactionsController:
   val ItemsPerPage = 50
   val MaxOffset = 10000
-}

@@ -15,43 +15,45 @@
 package ru.org.linux.user
 
 import org.springframework.stereotype.Controller
-import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestMethod
-import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.{PathVariable, RequestMapping, RequestMethod, RequestParam}
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.view.RedirectView
+
 import ru.org.linux.auth.AuthUtil.AuthorizedOnly
 
-@Controller
-@RequestMapping(Array("/people/{nick}/remark"))
-class EditRemarkController(userService: UserService, remarkDao: RemarkDao) {
+@Controller @RequestMapping(Array("/people/{nick}/remark"))
+class EditRemarkController(userService: UserService, remarkDao: RemarkDao):
   @RequestMapping(method = Array(RequestMethod.GET))
-  def showForm(@PathVariable nick: String): ModelAndView = AuthorizedOnly { currentUser =>
-    val refUser = userService.getUserCached(nick)
+  def showForm(
+      @PathVariable
+      nick: String): ModelAndView =
+    AuthorizedOnly { currentUser =>
+      val refUser = userService.getUserCached(nick)
 
-    if (currentUser.user.nick != nick) {
-      val remark = remarkDao.getRemark(currentUser.user, refUser)
+      if currentUser.user.nick != nick then
+        val remark = remarkDao.getRemark(currentUser.user, refUser)
 
-      val mv = new ModelAndView("edit-remark")
+        val mv = new ModelAndView("edit-remark")
 
-      if (remark.isDefined) {
-        mv.getModel.put("remark", remark.get)
-      }
+        if remark.isDefined then
+          mv.getModel.put("remark", remark.get)
 
-      mv
-    } else {
-      throw new UserErrorException("Нельзя оставить заметку самому себе")
+        mv
+      else
+        throw new UserErrorException("Нельзя оставить заметку самому себе")
     }
-  }
 
   @RequestMapping(method = Array(RequestMethod.POST))
-  def editProfile(@RequestParam("text") text: String,
-                  @PathVariable nick: String): ModelAndView = AuthorizedOnly { currentUser =>
-    val refUser = userService.getUserCached(nick)
+  def editProfile(
+      @RequestParam("text")
+      text: String,
+      @PathVariable
+      nick: String): ModelAndView =
+    AuthorizedOnly { currentUser =>
+      val refUser = userService.getUserCached(nick)
 
-    remarkDao.setOrUpdateRemark(currentUser.user, refUser, text.take(255))
+      remarkDao.setOrUpdateRemark(currentUser.user, refUser, text.take(255))
 
-    new ModelAndView(new RedirectView("/people/" + nick + "/profile"))
-  }
-}
+      new ModelAndView(new RedirectView("/people/" + nick + "/profile"))
+    }
+end EditRemarkController

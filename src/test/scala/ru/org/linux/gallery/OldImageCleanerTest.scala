@@ -16,8 +16,9 @@ package ru.org.linux.gallery
 
 import munit.FunSuite
 import org.mockito.{ArgumentCaptor, Mockito}
-import org.mockito.Mockito.{never, verify, when}
 import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.{never, verify, when}
+
 import ru.org.linux.spring.SiteConfig
 
 /** Юнит-тесты для [[OldImageCleaner]] на моках DAO и SiteConfig. */
@@ -137,3 +138,4 @@ class OldImageCleanerTest extends FunSuite:
     verify(imageService).markPurged(purgeCaptor.capture())
     val marked = purgeCaptor.getValue
     assert(marked.size == 2)
+end OldImageCleanerTest

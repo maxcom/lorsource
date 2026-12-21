@@ -15,37 +15,40 @@
 
 package ru.org.linux.monitoring
 
+import java.util.concurrent.TimeUnit
+
+import scala.concurrent.duration.*
+
 import com.google.common.base.Stopwatch
 import com.typesafe.scalalogging.StrictLogging
 import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
 import org.springframework.web.method.HandlerMethod
-import org.springframework.web.servlet.resource.{DefaultServletHttpRequestHandler, ResourceHttpRequestHandler}
 import org.springframework.web.servlet.{HandlerInterceptor, ModelAndView}
+import org.springframework.web.servlet.resource.{DefaultServletHttpRequestHandler, ResourceHttpRequestHandler}
+
 import ru.org.linux.auth.AuthUtil
 import ru.org.linux.monitoring.Perf4jHandlerInterceptor.*
 
-import java.util.concurrent.TimeUnit
-import scala.concurrent.duration.*
-
-object Perf4jHandlerInterceptor {
+object Perf4jHandlerInterceptor:
   private val Attribute = "perf4jStopWatch"
   private val LoggingThreshold = 250.millis
   private val BootDuration = 2.minutes // do not log slow when starting up
 
-  private class Metrics(val name: String, val path: String, val user: Option[String], val query: String,
-                        controller: Stopwatch, view: Stopwatch) {
-    def controllerDone(): Unit = {
-      if (controller.isRunning) {
+  private class Metrics(
+      val name: String,
+      val path: String,
+      val user: Option[String],
+      val query: String,
+      controller: Stopwatch,
+      view: Stopwatch):
+    def controllerDone(): Unit =
+      if controller.isRunning then
         controller.stop()
         view.start()
-      }
-    }
 
-    def complete(): Unit = {
-      if (view.isRunning) {
+    def complete(): Unit =
+      if view.isRunning then
         view.stop()
-      }
-    }
 
     def controllerTime = controller.elapsed(TimeUnit.MILLISECONDS)
 
@@ -55,84 +58,79 @@ object Perf4jHandlerInterceptor {
 
     def viewTimeHuman = view.toString
 
-    def context: String = {
+    def context: String =
       val sb = new StringBuilder
 
-      if (query.nonEmpty) {
+      if query.nonEmpty then
         sb.append('?').append(query)
-      }
 
       user.foreach(nick => sb.append(" user=").append(nick))
 
       sb.toString
-    }
-  }
+  end Metrics
 
-  private object Metrics {
+  private object Metrics:
     def start(name: String, path: String, user: Option[String], query: String) =
       new Metrics(name, path, user, query, Stopwatch.createStarted(), Stopwatch.createUnstarted())
-  }
 
-  private def formatQuery(request: HttpServletRequest): String = {
+  private def formatQuery(request: HttpServletRequest): String =
     val query = request.getQueryString
 
-    if (query == null) {
+    if query == null then
       ""
-    } else {
+    else
       query.split('&').mkString("&")
-    }
-  }
-}
+end Perf4jHandlerInterceptor
 
-class Perf4jHandlerInterceptor extends HandlerInterceptor with StrictLogging {
+class Perf4jHandlerInterceptor extends HandlerInterceptor with StrictLogging:
   private lazy val LogAfter = BootDuration.fromNow
 
-  override def preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: AnyRef): Boolean = {
-    if (LogAfter.hasTimeLeft()) {
+  override def preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: AnyRef): Boolean =
+    if LogAfter.hasTimeLeft() then
       return true
-    }
 
-    if (handler.isInstanceOf[ResourceHttpRequestHandler] || handler.isInstanceOf[DefaultServletHttpRequestHandler]) {
+    if handler.isInstanceOf[ResourceHttpRequestHandler] || handler.isInstanceOf[DefaultServletHttpRequestHandler] then
       return true
-    }
 
-    if (request.getAttribute(Attribute).asInstanceOf[Metrics] == null) {
-      val name = handler match {
-        case method: HandlerMethod => method.getBeanType.getSimpleName
-        case _ => handler.getClass.getSimpleName
-      }
+    if request.getAttribute(Attribute).asInstanceOf[Metrics] == null then
+      val name =
+        handler match
+          case method: HandlerMethod =>
+            method.getBeanType.getSimpleName
+          case _ =>
+            handler.getClass.getSimpleName
 
       val watch = Metrics.start(name, request.getRequestURI, Option(AuthUtil.getNick), formatQuery(request))
       request.setAttribute(Attribute, watch)
-    }
 
     true
-  }
 
-  override def postHandle(request: HttpServletRequest, response: HttpServletResponse, handler: AnyRef,
-                          modelAndView: ModelAndView): Unit = {
+  override def postHandle(
+      request: HttpServletRequest,
+      response: HttpServletResponse,
+      handler: AnyRef,
+      modelAndView: ModelAndView): Unit =
     val stopWatch = request.getAttribute(Attribute).asInstanceOf[Metrics]
 
-    if (stopWatch != null) {
+    if stopWatch != null then
       stopWatch.controllerDone()
-    }
-  }
 
-  override def afterCompletion(request: HttpServletRequest, response: HttpServletResponse,
-                               handler: scala.Any, ex: Exception): Unit = {
+  override def afterCompletion(
+      request: HttpServletRequest,
+      response: HttpServletResponse,
+      handler: scala.Any,
+      ex: Exception): Unit =
     val stopWatch = request.getAttribute(Attribute).asInstanceOf[Metrics]
 
-    if (stopWatch != null) {
+    if stopWatch != null then
       stopWatch.complete()
 
-      if (stopWatch.controllerTime > LoggingThreshold.toMillis) {
-        logger.warn(s"Slow controller ${stopWatch.name} ${stopWatch.path}${stopWatch.context} " +
-          s"took ${stopWatch.controllerTimeHuman}")
-      }
+      if stopWatch.controllerTime > LoggingThreshold.toMillis then
+        logger.warn(
+          s"Slow controller ${stopWatch.name} ${stopWatch.path}${stopWatch.context} " +
+            s"took ${stopWatch.controllerTimeHuman}")
 
-      if (stopWatch.viewTime > LoggingThreshold.toMillis) {
-        logger.warn(s"Slow view ${stopWatch.name} ${stopWatch.path}${stopWatch.context} took ${stopWatch.viewTimeHuman}")
-      }
-    }
-  }
-}
+      if stopWatch.viewTime > LoggingThreshold.toMillis then
+        logger.warn(
+          s"Slow view ${stopWatch.name} ${stopWatch.path}${stopWatch.context} took ${stopWatch.viewTimeHuman}")
+end Perf4jHandlerInterceptor

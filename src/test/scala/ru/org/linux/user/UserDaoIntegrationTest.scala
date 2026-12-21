@@ -14,15 +14,16 @@
  */
 package ru.org.linux.user
 
+import java.sql.Timestamp
+
 import munit.FunSuite
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.{Bean, Configuration, ImportResource}
 import org.springframework.test.context.ContextConfiguration
-import ru.org.linux.scalikejdbc.SpringDB
-import ru.org.linux.test.TransactionalTestSupport
 import scalikejdbc.*
 
-import java.sql.Timestamp
+import ru.org.linux.scalikejdbc.SpringDB
+import ru.org.linux.test.TransactionalTestSupport
 
 object UserDaoIntegrationTest:
   private val TestId = 7806
@@ -101,11 +102,16 @@ class UserDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
     val oldLogin = createUser("test-old-login", blocked = true, lastlogin = Some(ts("2015-01-01")))
     val oldReg = createUser("test-old-reg", blocked = true, regdate = Some(ts("2015-01-01")))
     val noDates = createUser("test-no-dates", blocked = true)
-    val recentLogin = createUser("test-recent-login", blocked = true, lastlogin = Some(ts("2026-01-01")), regdate = Some(ts("2015-01-01")))
+    val recentLogin = createUser(
+      "test-recent-login",
+      blocked = true,
+      lastlogin = Some(ts("2026-01-01")),
+      regdate = Some(ts("2015-01-01")))
 
     springDB.run:
       sql"UPDATE users SET blocked='t' WHERE id=${UserService.AnonymousUserId}".update.apply()
-      sql"""INSERT INTO users (id, nick, blocked, score, max_score) VALUES (${UserService.DeletedUserId}, 'Deleted', 't', 0, 0)
+      sql"""INSERT INTO users (id, nick, blocked, score, max_score) VALUES (${UserService
+          .DeletedUserId}, 'Deleted', 't', 0, 0)
             ON CONFLICT (id) DO UPDATE SET blocked='t'""".update.apply()
       sql"""INSERT INTO ban_info (userid, bandate, reason, ban_by)
             VALUES (${UserService.AnonymousUserId}, ${ts("2015-01-01")}, 'test', ${UserDaoIntegrationTest.TestId})
@@ -130,7 +136,8 @@ class UserDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
     val blockedOldLogin = createUser("test-inactive-blocked", blocked = true, lastlogin = Some(ts("2010-01-01")))
 
     springDB.run:
-      sql"""INSERT INTO users (id, nick, blocked, score, max_score) VALUES (${UserService.DeletedUserId}, 'Deleted', 'f', 0, 0)
+      sql"""INSERT INTO users (id, nick, blocked, score, max_score) VALUES (${UserService
+          .DeletedUserId}, 'Deleted', 'f', 0, 0)
             ON CONFLICT (id) DO UPDATE SET blocked='f'""".update.apply()
 
     val ids = userDao.getDeletableInactiveUserIds
@@ -163,8 +170,7 @@ class UserDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
       "test-unactivated-stale-blocked",
       blocked = true,
       bandate = Some(ts("2026-01-02")),
-      regdate = Some(ts("2026-01-01"))
-    )
+      regdate = Some(ts("2026-01-01")))
     val recentBlocked = createUser("test-unactivated-recent-blocked", blocked = true, regdate = Some(ts("2026-01-01")))
     val activated = createUser("test-unactivated-activated", blocked = false, regdate = Some(ts("2026-01-01")))
 
@@ -179,8 +185,12 @@ class UserDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
 
     assertEquals(deleted, 1)
     assertEquals(deletedBlocked, 1)
-    intercept[UserNotFoundException] { userDao.getUser(stale) }
-    intercept[UserNotFoundException] { userDao.getUser(staleBlocked) }
+    intercept[UserNotFoundException] {
+      userDao.getUser(stale)
+    }
+    intercept[UserNotFoundException] {
+      userDao.getUser(staleBlocked)
+    }
     assert(userDao.getUser(recentBlocked) != null)
     assert(userDao.getUser(activated) != null)
 

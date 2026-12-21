@@ -16,6 +16,7 @@ package ru.org.linux.gallery
 
 import munit.FunSuite
 import org.mockito.Mockito
+
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.user.UserService
@@ -47,3 +48,4 @@ class ImageServiceTest extends FunSuite:
     val prepared = service.prepareImage(image, lazyLoad = true)
 
     assert(prepared.isEmpty, "purged image should not be prepared (lazy)")
+end ImageServiceTest

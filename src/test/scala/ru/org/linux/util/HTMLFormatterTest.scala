@@ -14,8 +14,12 @@
  */
 package ru.org.linux.util
 
+import java.sql.Timestamp
+import java.time.Instant
+
 import munit.FunSuite
 import org.mockito.Mockito.{mock, when}
+
 import ru.org.linux.comment.{Comment, CommentDao}
 import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.markup.{MarkupType, MessageTextService}
@@ -23,15 +27,11 @@ import ru.org.linux.msgbase.MessageText
 import ru.org.linux.reaction.Reactions
 import ru.org.linux.spring.SiteConfig
 import ru.org.linux.topic.{Topic, TopicDao}
-import ru.org.linux.user.User
-import ru.org.linux.user.UserService
+import ru.org.linux.user.{User, UserService}
 import ru.org.linux.util.bbcode.LorCodeService
 import ru.org.linux.util.bbcode.tags.QuoteTag.{citeFooter, citeHeader}
 import ru.org.linux.util.formatter.ToHtmlFormatter
 import ru.org.linux.util.markdown.FlexmarkMarkdownFormatter
-
-import java.sql.Timestamp
-import java.time.Instant
 
 class HTMLFormatterTest extends FunSuite:
   private val Text1 = "Here is www.linux.org.ru, have fun! :-)"
@@ -254,6 +254,7 @@ class HTMLFormatterTest extends FunSuite:
         new FlexmarkMarkdownFormatter(siteConfig, topicDao, commentDao, mock(classOf[UserService]), fmt))
 
     (fmt, fmt20, lcs, ms)
+  end initServices
 
   test("testToHtmlFormatter") {
     assertEquals(toHtmlFormatter.format(Text1, false), Result1)
@@ -708,7 +709,11 @@ class HTMLFormatterTest extends FunSuite:
     // попытка вырваться из [text](url) и подсунуть ссылку на evil
     val linktext = "a](http://evil)[b"
     val snippet = textService.moveInfo(MarkupType.Markdown, "http://example.com", linktext, user, "/forum/talks/")
-    val rendered = textService.renderTopic(MessageText(snippet, MarkupType.Markdown), minimizeCut = false, nofollow = false, "")
+    val rendered = textService.renderTopic(
+      MessageText(snippet, MarkupType.Markdown),
+      minimizeCut = false,
+      nofollow = false,
+      "")
 
     // отдельной ссылки на evil быть не должно
     assert(!rendered.contains("href=\"http://evil"), rendered)
@@ -721,15 +726,28 @@ class HTMLFormatterTest extends FunSuite:
   test("moveInfoMarkdownPreservesNormalLinktext") {
     val user = createUser("maxcom")
     val snippet = textService.moveInfo(MarkupType.Markdown, "http://example.com", "Linux.org.ru", user, "/forum/talks/")
-    val rendered = textService.renderTopic(MessageText(snippet, MarkupType.Markdown), minimizeCut = false, nofollow = false, "")
+    val rendered = textService.renderTopic(
+      MessageText(snippet, MarkupType.Markdown),
+      minimizeCut = false,
+      nofollow = false,
+      "")
 
     assert(rendered.contains("<a href=\"http://example.com\">Linux.org.ru</a>"), rendered)
   }
 
   test("moveInfoHtmlEscapesLinktextAndUrl") {
     val user = createUser("maxcom")
-    val snippet = textService.moveInfo(MarkupType.Html, "http://example.com?a=1&b=2", "<b>bold</b>", user, "/forum/talks/")
-    val rendered = textService.renderTopic(MessageText(snippet, MarkupType.Html), minimizeCut = false, nofollow = false, "")
+    val snippet = textService.moveInfo(
+      MarkupType.Html,
+      "http://example.com?a=1&b=2",
+      "<b>bold</b>",
+      user,
+      "/forum/talks/")
+    val rendered = textService.renderTopic(
+      MessageText(snippet, MarkupType.Html),
+      minimizeCut = false,
+      nofollow = false,
+      "")
 
     assert(rendered.contains("href=\"http://example.com?a=1&amp;b=2\""), rendered)
     assert(rendered.contains("&lt;b&gt;bold&lt;/b&gt;"), rendered)
@@ -739,7 +757,11 @@ class HTMLFormatterTest extends FunSuite:
   test("moveInfoHtmlNullLinktextFallsBackToDefault") {
     val user = createUser("maxcom")
     val snippet = textService.moveInfo(MarkupType.Html, "http://example.com", null, user, "/forum/talks/")
-    val rendered = textService.renderTopic(MessageText(snippet, MarkupType.Html), minimizeCut = false, nofollow = false, "")
+    val rendered = textService.renderTopic(
+      MessageText(snippet, MarkupType.Html),
+      minimizeCut = false,
+      nofollow = false,
+      "")
 
     assert(rendered.contains("<a href=\"http://example.com\">Подробности</a>"), rendered)
   }
@@ -747,7 +769,11 @@ class HTMLFormatterTest extends FunSuite:
   test("moveInfoHtmlEmptyLinktextFallsBackToDefault") {
     val user = createUser("maxcom")
     val snippet = textService.moveInfo(MarkupType.Html, "http://example.com", "", user, "/forum/talks/")
-    val rendered = textService.renderTopic(MessageText(snippet, MarkupType.Html), minimizeCut = false, nofollow = false, "")
+    val rendered = textService.renderTopic(
+      MessageText(snippet, MarkupType.Html),
+      minimizeCut = false,
+      nofollow = false,
+      "")
 
     assert(rendered.contains("<a href=\"http://example.com\">Подробности</a>"), rendered)
   }
@@ -755,7 +781,11 @@ class HTMLFormatterTest extends FunSuite:
   test("moveInfoMarkdownNullLinktextFallsBackToDefault") {
     val user = createUser("maxcom")
     val snippet = textService.moveInfo(MarkupType.Markdown, "http://example.com", null, user, "/forum/talks/")
-    val rendered = textService.renderTopic(MessageText(snippet, MarkupType.Markdown), minimizeCut = false, nofollow = false, "")
+    val rendered = textService.renderTopic(
+      MessageText(snippet, MarkupType.Markdown),
+      minimizeCut = false,
+      nofollow = false,
+      "")
 
     assert(rendered.contains("<a href=\"http://example.com\">Подробности</a>"), rendered)
   }

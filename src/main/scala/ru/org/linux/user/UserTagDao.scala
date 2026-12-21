@@ -15,9 +15,10 @@
 package ru.org.linux.user
 
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.scalikejdbc.{SpringDB, Transaction}
 import ru.org.linux.scalikejdbc.Transaction.given
-import scalikejdbc.*
 
 @Repository
 class UserTagDao(springDB: SpringDB):
@@ -77,3 +78,4 @@ class UserTagDao(springDB: SpringDB):
     sql"delete from user_tags where not exists (select * from tags join topics on topics.id=tags.msgid where tagid=user_tags.tag_id and not deleted)"
       .update
       .apply()
+end UserTagDao

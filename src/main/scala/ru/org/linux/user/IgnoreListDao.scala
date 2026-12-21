@@ -15,9 +15,10 @@
 package ru.org.linux.user
 
 import org.springframework.stereotype.Repository
+import scalikejdbc.*
+
 import ru.org.linux.auth.AccessViolationException
 import ru.org.linux.scalikejdbc.SpringDB
-import scalikejdbc.*
 
 @Repository
 class IgnoreListDao(springDB: SpringDB):
@@ -51,3 +52,4 @@ class IgnoreListDao(springDB: SpringDB):
         .single
         .apply()
         .getOrElse(false)
+end IgnoreListDao

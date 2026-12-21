@@ -14,17 +14,19 @@
  */
 package ru.org.linux.user
 
+import java.sql.{ResultSet, SQLException}
+
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.mockito.ArgumentMatchers.{any, anyBoolean, anyString, eq as eqTo}
 import org.mockito.Mockito.*
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.test.context.ContextConfiguration
+
 import ru.org.linux.tag.{TagDao, TagNotFoundException, TagService}
 import ru.org.linux.test.SpringTestSupport
-
-import java.sql.{ResultSet, SQLException}
-import scala.jdk.CollectionConverters.*
 
 @ContextConfiguration(Array("unit-tests-context.xml"))
 class UserTagServiceTest extends FunSuite with SpringTestSupport:

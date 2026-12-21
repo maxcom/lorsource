@@ -14,9 +14,14 @@
  */
 package ru.org.linux.topic
 
+import java.time.{Duration, Instant}
+
+import scala.jdk.CollectionConverters.MapHasAsJava
+
 import com.google.common.base.Preconditions
 import org.springframework.stereotype.Service
 import org.springframework.validation.{Errors, MapBindingResult}
+
 import ru.org.linux.auth.{AccessViolationException, AnySession, AuthorizedSession}
 import ru.org.linux.comment.{Comment, CommentReadService}
 import ru.org.linux.group.Group
@@ -24,15 +29,11 @@ import ru.org.linux.markup.MarkupType
 import ru.org.linux.msgbase.DeleteInfoDao
 import ru.org.linux.rights.{AddCommentChecker, ViewDeletedCommentChecker, ViewDeletedTopicChecker}
 import ru.org.linux.site.{DeleteInfo, MessageNotFoundException}
+import ru.org.linux.topic.TopicPermissionService.CommentEditPeriod
 import ru.org.linux.user.{User, UserConstants, UserPermissionService}
 import ru.org.linux.warning.WarningService.TopicMaxWarnings
 
-import java.time.{Duration, Instant}
-import ru.org.linux.topic.TopicPermissionService.CommentEditPeriod
-
-import scala.jdk.CollectionConverters.MapHasAsJava
-
-object TopicPermissionService {
+object TopicPermissionService:
   // константы используются в jsp!
   val POSTSCORE_MOD_AUTHOR = 9999
   val POSTSCORE_UNRESTRICTED: Int = -9999
@@ -47,187 +48,171 @@ object TopicPermissionService {
   private val DeletePeriod = Duration.ofHours(3)
   val ViewAfterDeleteDays = 14
   private val CommentEditPeriod = DeletePeriod
-}
 
 @Service
-class TopicPermissionService(commentService: CommentReadService, deleteInfoDao: DeleteInfoDao,
-                             addCommentChecker: AddCommentChecker,
-                             viewDeletedCommentChecker: ViewDeletedCommentChecker,
-                             viewDeletedTopicChecker: ViewDeletedTopicChecker) {
+class TopicPermissionService(
+    commentService: CommentReadService,
+    deleteInfoDao: DeleteInfoDao,
+    addCommentChecker: AddCommentChecker,
+    viewDeletedCommentChecker: ViewDeletedCommentChecker,
+    viewDeletedTopicChecker: ViewDeletedTopicChecker):
   @throws[MessageNotFoundException]
   @throws[AccessViolationException]
-  def checkView(group: Group, message: Topic, topicAuthor: User, showDeleted: Boolean)
-               (using session: AnySession): Unit = {
+  def checkView(group: Group, message: Topic, topicAuthor: User, showDeleted: Boolean)(using
+      session: AnySession): Unit =
     Preconditions.checkArgument(message.groupId == group.id)
     Preconditions.checkArgument(message.authorUserId == topicAuthor.id)
 
-    if (!session.moderator) {
+    if !session.moderator then
       val currentUser = session.userOpt.orNull
 
-      if (showDeleted) {
-        viewDeletedCommentChecker.checkViewAllDeletedComments(message)
+      if showDeleted then
+        viewDeletedCommentChecker
+          .checkViewAllDeletedComments(message)
           .checkOrThrow("вы не можете смотреть удаленные комментарии")
-      }
 
       val viewByAuthor = currentUser != null && currentUser.id == message.authorUserId
 
-      if (message.deleted) {
+      if message.deleted then
         // анонимному — «не найдено» (404), авторизованному — 403 с причиной.
-        viewDeletedTopicChecker.checkViewDeletedTopic(message, topicAuthor)
+        viewDeletedTopicChecker
+          .checkViewDeletedTopic(message, topicAuthor)
           .checkOrNotFound(message.id, "Сообщение удалено")
-      }
 
-      if (message.draft) {
-        if (message.expired) {
+      if message.draft then
+        if message.expired then
           throw new MessageNotFoundException(message.id, "Черновик устарел")
-        }
 
-        if (!viewByAuthor) {
+        if !viewByAuthor then
           throw new MessageNotFoundException(message.id, "Нельзя посмотреть чужой черновик")
-        }
-      }
 
-      if (!session.authorized && message.openWarnings > TopicMaxWarnings) {
+      if !session.authorized && message.openWarnings > TopicMaxWarnings then
         throw new MessageNotFoundException(message.id, "Сообщение скрыто")
-      }
-    }
-  }
+    end if
+  end checkView
 
-  /**
-   * Проверка на права редактирования комментария.
-   */
-  def checkCommentsEditingAllowed(comment: Comment, topic: Topic, errors: Errors, markup: MarkupType)
-                                 (using AnySession): Unit = {
+  /** Проверка на права редактирования комментария.
+    */
+  def checkCommentsEditingAllowed(comment: Comment, topic: Topic, errors: Errors, markup: MarkupType)(using
+      AnySession): Unit =
     Preconditions.checkNotNull(comment)
     Preconditions.checkNotNull(topic)
 
     val haveAnswers = commentService.hasAnswers(comment)
 
     checkCommentEditableNow(comment, haveAnswers, topic, errors, markup)
-  }
 
   def getEditDeadline(comment: Comment): Instant = comment.postdate.toInstant.plus(CommentEditPeriod)
 
-  /**
-   * Проверяем можно ли редактировать комментарий на текущий момент
-   *
-   * @param haveAnswers есть у комменатрия ответы
-   * @return результат
-   */
-  def isCommentEditableNow(comment: Comment, haveAnswers: Boolean, topic: Topic,
-                           markup: MarkupType)(using AnySession): Boolean = {
+  /** Проверяем можно ли редактировать комментарий на текущий момент
+    *
+    * @param haveAnswers
+    *   есть у комменатрия ответы
+    * @return
+    *   результат
+    */
+  def isCommentEditableNow(comment: Comment, haveAnswers: Boolean, topic: Topic, markup: MarkupType)(using
+      AnySession): Boolean =
     val errors = new MapBindingResult(Map.empty.asJava, "obj")
 
     addCommentChecker.checkCommentPosting(topic).checkOrError(errors)
     checkCommentEditableNow(comment, haveAnswers, topic, errors, markup)
 
     !errors.hasErrors
-  }
 
-  /**
-   * Проверяем можно ли редактировать комментарий на текущий момент
-   *
-   * @param haveAnswers есть у комменатрия ответы
-   */
-  private def checkCommentEditableNow(comment: Comment, haveAnswers: Boolean, topic: Topic,
-                                      errors: Errors, markup: MarkupType)(using session: AnySession): Unit = {
-    if (comment.deleted || topic.deleted) {
+  /** Проверяем можно ли редактировать комментарий на текущий момент
+    *
+    * @param haveAnswers
+    *   есть у комменатрия ответы
+    */
+  private def checkCommentEditableNow(
+      comment: Comment,
+      haveAnswers: Boolean,
+      topic: Topic,
+      errors: Errors,
+      markup: MarkupType)(using session: AnySession): Unit =
+    if comment.deleted || topic.deleted then
       errors.reject(null, "Тема или комментарий удалены")
-    }
 
-    if (!session.authorized) {
+    if !session.authorized then
       errors.reject(null, "Анонимный пользователь")
-    }
-    
+
     val editByAuthor = session.authorized && (session.user.id == comment.userid)
 
-    if (editByAuthor) {
+    if editByAuthor then
       /* проверка на то, что время редактирования не вышло */
       val deadline = getEditDeadline(comment)
 
-      if (deadline.isBefore(Instant.now)) {
+      if deadline.isBefore(Instant.now) then
         errors.reject(null, "Истек срок редактирования")
-      }
 
       /* Проверка на то, что у комментария нет ответов */
-      if (haveAnswers) {
+      if haveAnswers then
         errors.reject(null, "Редактирование комментариев с ответами запрещено")
-      }
-      
-      if (!UserPermissionService.legacyEditableFormats(session.user).contains(markup)) {
-        errors.reject(null, "Вы не можете редактировать тексты данного формата")
-      }
-    } else {
-      errors.reject(null, "У вас недостаточно прав для редактирования этого комментария")
-    }
-  }
 
-  /**
-   * Проверяем можно ли удалять комментарий на текущий момент
-   *
-   * @param haveAnswers у комментрия есть ответы?
-   * @return резултат
-   */
-  def isCommentDeletableNow(comment: Comment, topic: Topic, haveAnswers: Boolean)
-                           (using session: AnySession): Boolean = {
+      if !UserPermissionService.legacyEditableFormats(session.user).contains(markup) then
+        errors.reject(null, "Вы не можете редактировать тексты данного формата")
+    else
+      errors.reject(null, "У вас недостаточно прав для редактирования этого комментария")
+  end checkCommentEditableNow
+
+  /** Проверяем можно ли удалять комментарий на текущий момент
+    *
+    * @param haveAnswers
+    *   у комментрия есть ответы?
+    * @return
+    *   резултат
+    */
+  def isCommentDeletableNow(comment: Comment, topic: Topic, haveAnswers: Boolean)(using session: AnySession): Boolean =
     val currentUser = session.userOpt.orNull
 
-    if (comment.deleted || topic.deleted) {
+    if comment.deleted || topic.deleted then
       return false
-    }
 
-    if (currentUser == null || currentUser.anonymous) {
+    if currentUser == null || currentUser.anonymous then
       return false
-    }
 
     val deleteByAuthor = currentUser.id == comment.userid
 
     val deleteDeadline = comment.postdate.toInstant.plus(TopicPermissionService.DeletePeriod)
 
     currentUser.isModerator || (!topic.expired && deleteByAuthor && !haveAnswers && deleteDeadline.isAfter(Instant.now))
-  }
 
-  /**
-   * Follow для ссылок автора
-   *
-   * @param author автор сообщения содержащего ссылку
-   * @return true обычная ссылка, false - добавить rel=nofollow
-   */
-  def followAuthorLinks(author: User): Boolean = {
-    if (author.blocked || author.anonymous || author.isFrozen) {
+  /** Follow для ссылок автора
+    *
+    * @param author
+    *   автор сообщения содержащего ссылку
+    * @return
+    *   true обычная ссылка, false - добавить rel=nofollow
+    */
+  def followAuthorLinks(author: User): Boolean =
+    if author.blocked || author.anonymous || author.isFrozen then
       false
-    } else {
+    else
       author.getScore >= TopicPermissionService.LinkFollowMinScore
-    }
-  }
 
-  /**
-   * follow топиков которые подтверждены и у которых автор не заблокирован и
-   * score > LinkFollowMinScore
-   */
+  /** follow топиков которые подтверждены и у которых автор не заблокирован и score > LinkFollowMinScore
+    */
   def followInTopic(topic: Topic, author: User): Boolean = topic.commited || followAuthorLinks(author)
 
   def isUserCastAllowed(author: User): Boolean = author.getScore >= 0
 
-  def isUndeletable(topic: Topic, comment: Comment, deleteInfo: Option[DeleteInfo])
-                   (using session: AnySession): Boolean = {
-    if (!session.authorized) {
+  def isUndeletable(topic: Topic, comment: Comment, deleteInfo: Option[DeleteInfo])(using
+      session: AnySession): Boolean =
+    if !session.authorized then
       false
-    } else if (topic.deleted || !comment.deleted || !session.moderator || topic.expired) {
+    else if topic.deleted || !comment.deleted || !session.moderator || topic.expired then
       false
-    } else if (comment.userid == deleteInfo.map(_.userid).getOrElse(0)) {
+    else if comment.userid == deleteInfo.map(_.userid).getOrElse(0) then
       false
-    } else {
+    else
       true
-    }
-  }
 
-  def isTopicSearchable(msg: Topic, group: Group): Boolean = {
+  def isTopicSearchable(msg: Topic, group: Group): Boolean =
     Preconditions.checkArgument(msg.groupId == group.id)
 
     !msg.deleted && !msg.draft && !msg.isCommentsHidden &&
-      (!group.premoderated || msg.commited || msg.authorUserId != UserConstants.ANONYMOUS_ID)
-  }
+    (!group.premoderated || msg.commited || msg.authorUserId != UserConstants.ANONYMOUS_ID)
 
   def canViewHistory(msg: Topic)(using session: AnySession): Boolean =
     session.moderator ||
@@ -238,14 +223,16 @@ class TopicPermissionService(commentService: CommentReadService, deleteInfoDao: 
     assert(comment.topicId == topic.id)
 
     session.moderator ||
-      (session.authorized && comment.userid == session.user.id) ||
-      (!comment.deleted && session.authorized && !topic.expired)
+    (session.authorized && comment.userid == session.user.id) ||
+    (!comment.deleted && session.authorized && !topic.expired)
 
-  def canPostWarning(topic: Topic, comment: Option[Comment])(using currentUserOpt: AnySession): Boolean = {
-    !topic.deleted && !topic.expired && !topic.draft && comment.forall(!_.deleted) && currentUserOpt.opt.exists { user =>
-      user.user.getScore >= 50 && !user.user.isFrozen
-    }
-  }
+  def canPostWarning(topic: Topic, comment: Option[Comment])(using currentUserOpt: AnySession): Boolean =
+    !topic.deleted && !topic.expired && !topic.draft && comment.forall(!_.deleted) &&
+      currentUserOpt
+        .opt
+        .exists { user =>
+          user.user.getScore >= 50 && !user.user.isFrozen
+        }
 
   def canShowReplyPreview(comment: Comment, topic: Topic)(using currentUser: AnySession): Boolean =
     if topic.deleted || topic.draft || topic.isCommentsHidden then
@@ -267,4 +254,4 @@ class TopicPermissionService(commentService: CommentReadService, deleteInfoDao: 
         viewDeletedCommentChecker.checkViewDeletedComment(topic, comment, info).permitted
       case None =>
         false
-}
+end TopicPermissionService

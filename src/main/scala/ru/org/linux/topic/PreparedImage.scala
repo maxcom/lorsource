@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2025 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -14,25 +14,42 @@
  */
 package ru.org.linux.topic
 
+import scala.beans.BeanProperty
+
 import ru.org.linux.gallery.{GalleryItem, Image}
 import ru.org.linux.user.User
 import ru.org.linux.util.image.ImageInfo
 
-import scala.beans.BeanProperty
-
-case class PreparedImage(@BeanProperty mediumName: String, @BeanProperty mediumInfo: ImageInfo,
-                         @BeanProperty fullName: String, @BeanProperty fullInfo: ImageInfo, @BeanProperty image: Image,
-                         @BeanProperty lazyLoad: Boolean) {
-  def getSrcset: String = {
-    if (fullInfo.getWidth <= Image.MaxScaledSize) {
+case class PreparedImage(
+    @BeanProperty
+    mediumName: String,
+    @BeanProperty
+    mediumInfo: ImageInfo,
+    @BeanProperty
+    fullName: String,
+    @BeanProperty
+    fullInfo: ImageInfo,
+    @BeanProperty
+    image: Image,
+    @BeanProperty
+    lazyLoad: Boolean):
+  def getSrcset: String =
+    if fullInfo.getWidth <= Image.MaxScaledSize then
       image.getSrcsetUpTo(fullInfo.getWidth) + ", " + fullName + " " + fullInfo.getWidth + "w"
-    } else {
+    else
       image.getSrcset
-    }
-  }
 
-  def getLoadingCode: String = if (lazyLoad) "loading=\"lazy\"" else ""
-}
+  def getLoadingCode: String =
+    if lazyLoad then
+      "loading=\"lazy\""
+    else
+      ""
+end PreparedImage
 
-case class PreparedGalleryItem(@BeanProperty item: GalleryItem, @BeanProperty user: User,
-                               @BeanProperty mediumInfo: ImageInfo)
+case class PreparedGalleryItem(
+    @BeanProperty
+    item: GalleryItem,
+    @BeanProperty
+    user: User,
+    @BeanProperty
+    mediumInfo: ImageInfo)
