@@ -48,6 +48,50 @@ the commit's `package.json` carries another version or if the base line is missi
 - Committed pre-built artifacts: `js/highlight.min.js` (rebuild via `./build-hljs <path-to-highlight.js-checkout>`),
   `js/script.min.js`.
 
+## Version stamp
+
+The URLs of the processed JS and CSS carry `?<lor:assetVersion/>` (`WEB-INF/tags/assetVersion.tag`): the modification
+time of the newest of the files listed in `AssetVersion.Files` (`ru.org.linux.site`). `urlrewrite.xml` serves assets
+with a query string using `Cache-Control: max-age=315360000` (10 years), so a rebuilt file is fetched again under its new
+stamp. The stamp is read from the exploded webapp and nothing is substituted into the JSPs at build time: a rebuild
+(`mvn compile`) needs no restart and no `clean`. A file that is not listed keeps an old stamp — a new asset whose URL
+carries the stamp must be added to `AssetVersion.Files`.
+
+## Loading
+
+`head.jsp` loads the libraries with `$script.js`: jQuery first — `$script('/webjars/jquery/<version>/jquery.min.js',
+'jquery')` — then `lor.js` and `plugins.js` in a `$script.ready('jquery', …)` callback; `highlight.min.js`,
+`realtime.js` and the markup editor bundle are loaded the same way. The jQuery version is pinned twice, in the
+`org.webjars:jquery` dependency of `pom.xml` and in the literal path in `head.jsp` (a JSP cannot read a Maven
+property): bump both. The JS tests do not load jQuery — project code never runs on a new jQuery version outside a
+browser, so a bump is checked in one.
+
+## JS tests and Node
+
+`src/test/js/*.test.js` use the built-in `node:test` runner with `node:assert/strict`; there are no npm dependencies.
+`exec-maven-plugin` (execution `js-tests`, phase `process-test-classes`) runs `node/node --test` over
+`src/test/js/**/*.test.js` right before Surefire: `mvn test` includes them, and they honour `-DskipTests` but not
+`-Dmaven.test.skip=true`. The spec reporter goes to the console, the JUnit report to `target/js-tests.junit.xml`.
+
+Node comes from `frontend-maven-plugin` (`install-node`): version `node.version`, installed into `node/` (gitignored,
+survives `mvn clean`; the binary is `node/node`; the first build needs network access to nodejs.org) — neither CI nor
+the devcontainer needs Node installed. On Linux the Node binary (25 and newer) is linked against `libatomic.so.1`, which
+the `maven` image lacks: the CI workflow and the devcontainer Dockerfile install `libatomic1` for it, and so must any
+other Linux build host.
+
+There is no DOM in Node, so each test creates only what its code needs:
+
+- `markup-editor.js` must not touch the DOM at load time and is tested through its public API (`MarkupEditor`) with
+  the fake textarea of `fake-textarea.js` (`doc/markup-editor.md`);
+- `add-form.js` is run inside a function with stubbed `window`, `$script` and `$`, and the tests read the JSPs as text;
+- `realtime.js` is run the same way with a fake `WebSocket`, `document` and `navigator` and `t.mock.timers`; the page is
+  mobile unless a test passes a desktop platform (the connection lives only while the page is visible on mobile, also
+  in a background tab on desktop);
+- `history-diff.js` runs the real diff2html bundle from `target/` (needs a build) in a `vm` context that forbids eval,
+  as the CSP of the site does (`doc/history-diff.md`).
+
+Helpers must not be named `*.test.js`: the Maven run picks up only that pattern.
+
 ## Related features
 
 - Markup editors (`.markup-tabs` in the topic, comment, profile and group forms) are split in two: `markup-editor.js`

@@ -45,6 +45,13 @@ closing `[/list]`. Inside code blocks Enter is left to the browser. The logic is
 
 ## Inline comment form
 
+On the topic page every message has a `div.reply` with two kinds of links: `comment-message.jsp?…`, an answer to the
+topic, and `add_comment.jsp?…`, an answer to a comment. Without JavaScript they open the standalone pages. When the page
+renders the form's container hidden (inline replies mode), `add-form.js` binds both links (`bindReplyLink`), and a click
+moves the single `#commentForm` container under the message (`#comment-<id>`, or `#topic-<id>` for the topic), sets
+`replyto` and opens the form in place; a click on the same target closes it. Otherwise the form stays where the page
+rendered it, at the end of the topic.
+
 ### Reply field size
 
 The reply field of the inline comment form (`#commentForm` inside `.comment-form-inline` on the topic page) is sized by
@@ -130,5 +137,5 @@ browser against the dev server.
 | `inline-form-scroll.test.js` | The top-level functions of the autoscroll listed above |
 | `edit-images.test.js` | The image deletion of the edit form: the free upload slot count (`freeImageSlots`, `imageSlotChange`), the submit confirmation (`confirmImageDeletion`) and `initImageDeletion` on a fake DOM — a slot is added on marking, removed on unmarking, indexed after the named slots |
 
-How the tests are run and how they load `add-form.js` without the DOM is described in `AGENTS.md` (Running Tests,
-Testing).
+How the tests are run and how they load `add-form.js` without the DOM is described in `doc/js-build.md` (JS tests and
+Node).

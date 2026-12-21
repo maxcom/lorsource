@@ -5,9 +5,9 @@
 Java 25 + Scala 3.10 web application (WAR) for Linux.org.ru. Mixed-language codebase: most code is Scala
 (`src/main/scala`), some Java (`src/main/java`), JSP views (`src/main/webapp/WEB-INF/jsp`). All tests are Scala.
 
-Stack: Maven (≥3.9.13, enforcer-checked; `./mvnw` wrapper available), Spring Framework 7.x + Spring Security 7.x,
-ScalikeJDBC 4.x, PostgreSQL 16, OpenSearch 3.x (client `opensearch-java`), embedded ActiveMQ, Apache Pekko for async,
-Log4j2.
+Stack: Maven (≥3.9.13, enforcer-checked; `./mvnw` wrapper available), Spring Framework 7.x + Spring Security 7.x — two
+different pom properties, `dependency.spring.version` and `spring.security.version` — ScalikeJDBC 4.x, PostgreSQL 16,
+OpenSearch 3.x (client `opensearch-java`), embedded ActiveMQ, Apache Pekko for async, Log4j2.
 
 **Important:** Spring beans are wired via XML in `src/main/webapp/WEB-INF/` (`applicationContext.xml`,
 `springapp-servlet.xml`, `springapp-security.xml`) plus Scala config classes (`SpringSecurityConfiguration.scala`,
@@ -15,9 +15,8 @@ Log4j2.
 scans `ru.org.linux` for every bean but `@Controller`, the servlet context (`springapp-servlet.xml`) scans only
 `@Controller`; the root scan also skips class names matching `.*Test.*`. The site is sessionless:
 `springapp-security.xml` sets `create-session="stateless"` and nothing may create an `HttpSession`
-(`SessionlessWebTest` fails on a `JSESSIONID` cookie). The remember-me filter is therefore declared there as an
-explicit bean: the `<remember-me>` element leaves it with a session-backed context repository, which created a
-session on every auto-login.
+(`SessionlessWebTest` fails on a `JSESSIONID` cookie). The remember-me filter is therefore an explicit bean there:
+the `<remember-me>` element would bring a session-backed context repository.
 
 Production runs on Tomcat (`deploy/`); the dev server and the integration tests run on an embedded Jetty 12.
 
@@ -63,15 +62,17 @@ mvn test -Dtest=ru.org.linux.topic.TopicControllerIntegrationTest
 mvn test -Dtest=StringUtilTest#processTitle
 ```
 `-Dtest` overrides Surefire's includes/excludes, so this also runs a single `*IntegrationTest` class directly,
-skipping the Jetty/Liquibase lifecycle — but PostgreSQL must still be up. `*WebTest` classes speak HTTP to the app's
-`MainUrl` (`http://127.0.0.1:8080/` unless a worktree overrides it) and need a server there — the test Jetty of the full
-lifecycle below.
+skipping the Jetty/Liquibase lifecycle — but PostgreSQL must still be up; a pattern catches `*WebTest` as well. `*WebTest`
+classes speak HTTP to the app's `MainUrl` (`http://127.0.0.1:8080/` unless a worktree overrides it) and need a server
+there — the test Jetty of the full lifecycle below, or the dev server (`doc/dev-server.md`).
 
 **Run integration tests / a single one:**
 ```bash
 mvn integration-test
 mvn integration-test -Dit.test=TopicControllerIntegrationTest
 ```
+`integration-test` passes through the `test` phase, so the unit suite runs first;
+`-Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false` leaves it out.
 
 **Run everything:** `mvn verify`
 
@@ -87,13 +88,9 @@ Test stdout/stderr is redirected to files (`redirectTestOutputToFile`), not the 
 `target/surefire-reports/<Class>-output.txt` (unit) and `target/failsafe-reports/<Class>-output.txt` (integration)
 when debugging.
 
-**JS tests:** `src/test/js/*.test.js` use the built-in `node:test` runner (no npm dependencies) and run in
-`process-test-classes`, right before Surefire — `mvn test` includes them; they honour `-DskipTests` but not
-`-Dmaven.test.skip=true`. Output goes to the console and `target/js-tests.junit.xml`. Without Maven:
-`node --test src/test/js/`. Node is downloaded on the first build by `frontend-maven-plugin` into `node/` (gitignored,
-survives `mvn clean`; the first build needs network access to nodejs.org) — neither CI nor the devcontainer needs Node
-installed. On Linux the Node binary (25 and newer) is linked against `libatomic.so.1`, which the `maven` image lacks:
-the CI workflow and the devcontainer Dockerfile install `libatomic1` for it, and so must any other Linux build host.
+**JS tests:** `src/test/js/*.test.js` (`node:test`, no npm) run in `mvn test` right before Surefire and without Maven
+with `node/node --test src/test/js/` — the Node the first build downloads into `node/`. How the tests load code that
+needs a DOM, where their report goes and what a Linux build host needs: `doc/js-build.md` (JS tests and Node).
 
 ### Database & Environment Prerequisites
 
@@ -108,12 +105,9 @@ the CI workflow and the devcontainer Dockerfile install `libatomic1` for it, and
   of one month five years ago plus its authors without personal data. The slice script grants the app role `linuxweb`
   its privileges, leaves the password of `anonymous` empty (the app recognises the anonymous user by it) and drops
   the extensions the test loaders cannot create — all three are part of the snapshot, not of the migrations.
-- The image files of demo.db are not in the repository: the app shows an image only when its files exist under
-  `upload.path`, so every build runs `sql/place-demo-images.sh` (`maven-antrun-plugin`, execution `place-demo-images`,
-  `process-resources`), which fills `target/uploads/images/<id>/` for the rows of `images` with hard links to the
-  placeholders in `sql/demo-images/` (`doc/demo-db.md`). The script never touches an existing `images/<id>/` and never
-  deletes anything; the ids of the slice are below `images_id_seq`, so new uploads don't collide with the placeholders.
-  The `production` profile skips the execution (`skipDemoImages`).
+- The images of demo.db are placeholders: every build lays them out into `target/uploads/images/<id>/`
+  (`sql/place-demo-images.sh`, `process-resources`; the `production` profile skips it). The script leaves an existing
+  `images/<id>/` alone, and an extension without a placeholder stops the build (`doc/demo-db.md`, «Картинки»).
 - Tests do not pin rows of demo.db: the snapshot is regenerated and the slice window moves, so a hard-coded message
   id, topic count or tag prefix breaks on the next slice. Find the row by a query on its properties (`DemoDb.run` in
   tests without a Spring context, `springDB.run` otherwise) or create it as a fixture. The accounts `maxcom`, `svu`,
@@ -159,15 +153,15 @@ devcontainer up --workspace-folder . --remove-existing-container   # rebuild fro
 mvn -DskipTests package jetty:run-war > server.log 2>&1 &
 ```
 
-Server: http://127.0.0.1:8080/ — in a worktree, the port that `./worktree-init` printed. **The server must be restarted
-after a change in Scala or Java code.** Stop with `mvn jetty:stop`
+Server: http://127.0.0.1:8080/ — in a worktree, the `lor.http.port` of its `.mvn/maven.config`. **The server must be
+restarted after a change in Scala or Java code.** Stop with `mvn jetty:stop`
 (stopPort 9999). `jetty:run-war` takes the lifecycle through `package` first (unit tests included), so it rebuilds the
-webapp before starting.
+webapp before starting. Waiting until the server answers, a restart, its log, one `*WebTest` against it and a screenshot
+of a page: `doc/dev-server.md`. The demo data has no fresh topic, hence no reply form — what to create before a manual
+check: `doc/demo-db.md` («Ручная проверка на демо-данных»).
 
-JS and CSS URLs carry a version stamp: `?<lor:assetVersion/>` (`WEB-INF/tags/assetVersion.tag`) prints the modification
-time of the newest of the files listed in `AssetVersion.Files`; `urlrewrite.xml` serves assets with a query string using
-`Cache-Control: max-age=315360000` (10 years). Nothing is substituted into JSPs at build time, so no `clean` is needed.
-After an edit, with the server running:
+JS and CSS URLs carry a version stamp computed from the files listed in `AssetVersion.Files` (`doc/js-build.md`); a new
+file whose URL carries the stamp must be added there. After an edit, with the server running:
 
 - JS or SCSS: `mvn -DskipTests compile`, then reload the page. The server serves the static files straight from
   `target/lor-1.0-SNAPSHOT` and the page links to them under the new stamp — no `package`, no restart.
@@ -175,8 +169,6 @@ After an edit, with the server running:
   no restart.
 - Scala or Java: `mvn -DskipTests package`, then restart. A **deleted** source file needs `mvn clean` first: the
   incremental build leaves its stale `.class` in `target/classes`, and the removed bean stays registered.
-
-A new file whose URL carries the stamp must be added to `AssetVersion.Files` — the stamp follows only the listed files.
 
 All users in the test database have password `passwd`, except `anonymous` (empty password):
 * maxcom: administrator, full permissions
@@ -189,7 +181,9 @@ Several git worktrees can be built, tested and served at the same time, each wit
 database: run `./worktree-init` once in a new worktree — never in the main checkout, which keeps the defaults
 8080/9999 and `lor` — after that plain `mvn` works there as usual. `./worktree-init --reset-db` returns the worktree
 database to the snapshot, `./worktree-init --prune` drops the databases of worktrees that no longer exist. `mvn test`
-needs none of this. OpenSearch stays shared. Details: `doc/worktrees.md`.
+needs none of this. OpenSearch stays shared. In a worktree, the ports live in `.mvn/maven.config` (never 8080) and
+`AGENTS.md` is a snapshot of the branch point: before the first commit, `git log HEAD..master -- AGENTS.md` lists what
+master added since. Details: `doc/worktrees.md`.
 
 ### JavaScript & CSS Build (Maven-only — no npm)
 
@@ -197,9 +191,9 @@ JS and CSS are built by plain Maven plugins, no npm: Sass compiles the themes, C
 `src/main/webapp/js/lor/*.js` into `lor.js` and minifies individual files, WebJar libraries are concatenated into
 `plugins.js`; `mvn compile` rebuilds the processed JS and CSS. A new file is shipped only if it is listed in the
 build plugin's includes. The full pipeline — per-theme `combined.css`, WebJar ESM conversions, the Twemoji fetch,
-what ships in the WAR, pre-built artifacts — is described in `doc/js-build.md`; read it before changing the build or
-adding JS/CSS files. The markup editor and the edit-history diff have their own docs: `doc/markup-editor.md`,
-`doc/history-diff.md`.
+what ships in the WAR, pre-built artifacts — is described in `doc/js-build.md`; read it before changing the build,
+adding JS/CSS files or bumping a JS library. Before changing `add-form.js`, `markup-editor.js` or the forms that load
+them read `doc/markup-editor.md`; before changing `history.jsp` or `history-diff.js` — `doc/history-diff.md`.
 
 ### Ops Scripts (production)
 
@@ -217,7 +211,11 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
 ### Scala (3.10)
 
 - Follow `.scalafmt.conf` (scala3 dialect, new syntax: `rewrite.scala3.convertToNewSyntax`, optional braces removed)
-- Strict logging: `com.typesafe.scalalogging.StrictLogging`
+- Strict logging: `com.typesafe.scalalogging.StrictLogging` — except in servlet filters, which already have a `logger`
+  from `GenericFilterBean` (`CommonContextFilter`); mixing the trait in there fails the build
+- An empty lambda body is `_ => ()`: scalafmt 3.11.5 turns `{ _ => }` into code without a body or crashes on it
+- `assert` and `assume` always run: Scala 3 has no flag that compiles them out, and `require` differs only by the
+  exception (`IllegalArgumentException` instead of `AssertionError`)
 - `if then` / `if then else` without parens; indentation-based `match`; `end` markers where clarity benefits — scalafmt inserts them for constructs of 20+ lines when a file is formatted (not for a body that is a single expression, such as `AuthorizedOnly { … }`) and keeps hand-written ones
 - Date ranges: compute boundaries with `LocalDate`/`ZonedDateTime` (e.g. `YearMonth.atDay(1).atStartOfDay(zone)`), convert to `OffsetDateTime` only at the JDBC boundary — `OffsetDateTime.plusMonths` keeps the old offset and leaves a one-hour hole when the zone offset changes across a month boundary
 - Prefer `given`/`using`, extension methods, enums over sealed trait ADTs
@@ -230,6 +228,15 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
   `jsr305`/`javax.annotation-api`
 - `Optional` instead of null returns; constructor injection over field injection
 - Spring annotations (`@Repository`, `@Service`, `@Controller`); import order: java.*, javax.*, org.*, com.*, ru.*
+
+### Rights Checkers
+
+Whether a user may act is decided by a checker in `ru.org.linux.rights`, a chain of `Unrestricted.restrict(condition,
+"reason")` calls closed with `.seal`; the controller and the code that shows or hides the control call the same checker
+(`ResolveChecker`: `ResolveController` and the topic menu). Start from a sibling (`AddCommentChecker`, `VoteChecker`,
+`EditTopicChecker`) and keep its order and its restrictions: the state of the entity first (deleted, expired, draft),
+then its rules, then `FrozenUserChecker.checkChain` and `IpBlockChecker.checkChain`, then who is asking. The reason
+reaches the user — name the fact and who is allowed («топик удален», «только для автора или модератора»).
 
 ### Testing
 
@@ -248,42 +255,28 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
   (`DemoDb.PlainUser`), not a fixed nick: a kept account may be blocked in the next slice, and logging in as a blocked
   user leaves the session unauthorized
 - Integration tests require the database; OpenSearch tests use Testcontainers (Docker required)
-- A wrong view name in a 404 handler is invisible to both kinds of tests: MockMvc does not render JSPs (it only records
-  the `forward`), and on the server a forward to a missing JSP is not an exception — the container serves the
-  `error-code 404` error page of `web.xml` (`/errors/404`) with status 404 (Tomcat's `JspServlet` calls `sendError(404)`
-  for a missing file). `HelpControllerTest` passed on `status().is(404)` for years while `HelpController` returned the
-  nonexistent view `code404`. Assert the view name in the unit test (`view().name(...)`)
-- JS (`src/test/js`): `node:test` + `node:assert/strict`, no dependencies; cover `markup-editor.js`, `add-form.js`
-  (loading order, inline form, image deletion), the websocket connection of `realtime.js` — on mobile it lives only
-  while the page is visible, on desktop also in a background tab — and the edit-history diff (`history-diff.js`).
-  Editor tests go through
-  the public API (`MarkupEditor`) with a fake textarea (`fake-textarea.js`); there is no DOM in Node, so the tests of
-  `add-form.js` run it inside a function with stubbed `window`/`$script`/`$` and read the JSPs as text. The tests of
-  `realtime.js` run it the same way with a fake `WebSocket`, `document` and `navigator` and `t.mock.timers`; the page
-  is mobile unless a test passes a desktop platform. The tests of
-  `history-diff.js` additionally run the real diff2html bundle from `target/` (needs a build) in a `vm` context that
-  forbids eval, as the CSP of the site does. Helpers must
-  not be named `*.test.js`, the Maven run picks up only that pattern
+- The security chain of `springapp-security.xml` runs only in the webapp on the test Jetty: `*WebTest` exercise it,
+  `*IntegrationTest` contexts do not load it (`RequestOriginWiringTest` checks the XML as text)
+- Assert the view name a controller returns (`view().name(...)`): MockMvc does not render JSPs, and on the server a
+  forward to a missing JSP is the container's own 404 page, not an exception — `HelpControllerTest` passed for years on
+  `status().is(404)` while the view did not exist
+- JS (`src/test/js`): `node:test` + `node:assert/strict`, no dependencies, no DOM — how each script is loaded and
+  stubbed is in `doc/js-build.md` (JS tests and Node); which test covers what, in the docs of the components
+  (`doc/markup-editor.md`, `doc/history-diff.md`). Helpers must not be named `*.test.js`, the Maven run picks up only
+  that pattern
 
 ### CSRF
 
 - Protection is a request-origin check: `RequestOriginFilter` (`ru.org.linux.csrf`) verifies the headers the browser sets
-  itself — `Sec-Fetch-Site`, `Origin`, and `Referer` only when both are absent — on every non-safe request. A request
-  that fails gets 403 through `CsrfAccessDeniedHandler` and a WARN line; one admitted by `Referer` alone (Firefox before
-  70) gets an INFO line. The check cannot be switched off — there is no property for it
+  itself on every non-safe request; a request that fails gets 403. The check cannot be switched off — there is no
+  property for it
 - There is no CSRF token. `<csrf disabled="true"/>` in `springapp-security.xml` must stay: without the element the
   Spring Security namespace enables `CsrfFilter` with an `HttpSession` token repository. Do not reintroduce the
   `CSRF_TOKEN` cookie, a `csrf` request parameter or `_csrf` in a JSP; the stale cookie of returning visitors is deleted
   by `RequestOriginFilter`
-- `remember_me` is issued with `SameSite=Lax` (`GenerationBasedTokenRememberMeServices`, `setCookieCustomizer`): the
-  browser itself withholds the login cookie from cross-site `POST`, `fetch` and iframe requests — a second layer behind
-  the origin check. It does not cover same-site subdomains or top-level GET navigations, and it reaches a user with the
-  next login or password change: the cookie is issued only at login, after registration and after a password change,
-  and is not re-issued on auto-login. Its lifetime is chosen by the «Запомнить меня на этом устройстве» checkbox of the
-  login and activation forms (`remember-me.tag`, off by default): checked — 365 days; unchecked — a session cookie
-  without `Max-Age`, its token a signed `session` flag and a 14-day lifetime. The flag is what a password change reads
-  to re-issue the same kind (`isSessionLogin`): the `Max-Age` of an incoming cookie is invisible to the server. Cookies
-  issued before the checkbox existed are persistent
+- `remember_me` is issued with `SameSite=Lax` — a second layer behind the origin check. Its kind, 365 days or a session
+  cookie, is chosen by the «Запомнить меня на этом устройстве» checkbox of the login and activation forms
+  (`remember-me.tag`); a password change re-issues the same kind (`isSessionLogin`)
 - `WebHelper.backend` sends `Origin` on every non-safe request like a browser; tests of the rejection and of the
   `Referer` fallback go through `WebHelper.rawBackend`. The policy, the log format, why the token was dropped and the
   rollout are in `doc/csrf.md`
@@ -329,7 +322,7 @@ src/
 │   └── resources/                  # test configs (common.xml, app-properties.xml, database*.xml), config-test.properties, log4j2-test.xml
 sql/                                # liquibase (main.xml, updates/); demo.db and make-demo-db.sh that builds it; demo-images/
                                     # placeholders and place-demo-images.sh that lays them out
-doc/                                # docs: data retention rules, demo.db rules, JS/CSS build, markup editor and inline comment form, edit-history diff, CSRF request-origin check, parallel worktrees
+doc/                                # docs: data retention rules, demo.db rules, JS/CSS build, markup editor and inline comment form, edit-history diff, CSRF request-origin check, parallel worktrees, dev server
 .devcontainer/                      # Docker Compose dev environment + init-db.sh
 deploy/                             # production configs: Tomcat, systemd unit, nginx
 ```
@@ -354,8 +347,9 @@ A commit message describes the change; what the routine checks reported is not p
 ## To LLM
 
 Update this file if the changes you have done are worth updating here. The intent of this file is to give you a rough
-idea of the project, from where you can explore further, if needed. Implementation details do not belong here: the
-JS/CSS build pipeline is described in `doc/js-build.md`, the markup editor, the inline comment form and the image
-deletion of the edit form in `doc/markup-editor.md`, the diff on the edit-history page in `doc/history-diff.md`, the
-request-origin check that protects the site from CSRF in `doc/csrf.md`, the ports and databases of parallel worktrees
-in `doc/worktrees.md` — update those documents instead.
+idea of the project, from where you can explore further, if needed. A rule with its reason belongs here; implementation
+details and the current state of a rollout do not — the state is false a few days later. The JS/CSS build pipeline is
+described in `doc/js-build.md`, the markup editor, the inline comment form and the image deletion of the edit form in
+`doc/markup-editor.md`, the diff on the edit-history page in `doc/history-diff.md`, the request-origin check that
+protects the site from CSRF in `doc/csrf.md`, the ports and databases of parallel worktrees in `doc/worktrees.md`, the
+dev server in `doc/dev-server.md` — update those documents instead.
