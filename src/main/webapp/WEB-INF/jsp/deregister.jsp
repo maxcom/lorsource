@@ -19,19 +19,26 @@
   --%>
 <jsp:include page="head.jsp"/>
 
-<title>Удаление пользователя</title>
+<title>Блокировка аккаунта</title>
 
 <jsp:include page="header.jsp"/>
-<H1>Удаление пользователя</H1>
+
+<nav>
+  <a href="/people/${currentUser.nick}/edit" class="btn btn-default">Профиль</a>
+  <a href="/people/${currentUser.nick}/settings" class="btn btn-default">Настройки</a>
+  <a href="/deregister.jsp" class="btn btn-selected">Блокировка учетной записи</a>
+</nav>
+
 <p>
-Аккаунт становится недоступен для входа.
+  После блокировки аккаунта он будет не доступен для входа. Данные профиля будут очищены и страница профиля
+  перестанет открываться.
 </p>
 
 <form:form modelAttribute="form" method="POST" action="deregister.jsp" id="registerForm">
     <form:errors element="div" cssClass="error"/>
 
   <div class="control-group">
-    <label for="password">Пароль</label>
+    <label for="password">Подтвердите действие вводом пароля</label>
     <form:password path="password" size="40" required="required" cssErrorClass="error"/>
     <form:errors path="password" element="span" cssClass="error help-inline" for="password"/>
   </div>
@@ -41,16 +48,18 @@
   </div>
 
   <div class="control-group">
-    <label>Заблокировать мой аккаунт
+    <label>
       <form:checkbox path="acceptBlock" value="true" required="required" cssErrorClass="error"/>
+      Заблокировать мой аккаунт
     </label>
-    <label>Согласен с невозможностью восстановления
+    <label>
       <form:checkbox path="acceptOneway" value="true" required="required" cssErrorClass="error"/>
+      Согласен с невозможностью восстановления
     </label>
   </div>
 
   <div class="form-actions">
-    <button type=submit class="btn btn-primary">Удалить аккаунт</button>
+    <button type=submit class="btn btn-danger">Заблокировать аккаунт</button>
   </div>
 </form:form>
 <jsp:include page="footer.jsp"/>

@@ -41,17 +41,20 @@ $script.ready("plugins", function() {
 
 <jsp:include page="header.jsp"/>
 
-<h1>Редактирование профиля</h1>
-
 <nav>
-  <a href="/people/${currentUser.nick}/edit" class="btn btn-selected">Редактировать профиль</a>
+  <a href="/people/${currentUser.nick}/edit" class="btn btn-selected">Профиль</a>
+  <a class="btn btn-default" href="/people/${form.nick}/settings">Настройки</a>
+
   <c:if test="${canLoadUserpic}">
-    <a class="btn btn-default" href="/addphoto.jsp">Добавить фотографию</a>
+    <a class="btn btn-default" href="/addphoto.jsp">Фото</a>
   </c:if>
   <c:if test="${not canLoadUserpic}">
-    <a class="btn btn-default disabled" title="${fn:escapeXml(canLoadUserpicReason)}"><i class="icon-lock"></i> Добавить фотографию</a>
+    <a class="btn btn-default disabled" title="${fn:escapeXml(canLoadUserpicReason)}"><i class="icon-lock"></i> Фото</a>
   </c:if>
-  <a class="btn btn-default" href="/people/${form.nick}/settings">Настройки</a>
+
+  <c:if test="${currentUser.maxScore >= 100 && !template.moderatorSession && !currentUser.administrator && !currentUser.frozen}">
+    <a href="/deregister.jsp" class="btn btn-danger">Блокировка учетной записи</a>
+  </c:if>
 </nav>
 
 <form:form modelAttribute="form" method="POST" action="/people/${form.nick}/edit" id="editRegForm">
@@ -136,4 +139,5 @@ $script.ready("plugins", function() {
     </dl>
     <button type="submit" class="btn btn-primary">Применить изменения</button>
 </form:form>
+
 <jsp:include page="footer.jsp"/>

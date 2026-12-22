@@ -113,7 +113,7 @@
 
 <c:if test="${viewByOwner}">
     <nav>
-        <a href="/people/${user.nick}/edit" class="btn btn-default">Редактировать профиль</a>
+        <a href="/people/${user.nick}/edit" class="btn btn-default">Профиль</a>
         <a href="/people/${user.nick}/settings" class="btn btn-default">Настройки</a>
 
         <form action="logout" method="POST" style="display: inline-block">

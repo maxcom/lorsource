@@ -24,11 +24,10 @@
 <title>Загрузка фотографии</title>
 <jsp:include page="/WEB-INF/jsp/header.jsp"/>
 
-<h1>Загрузка фотографии</h1>
 <nav>
-  <a href="/people/${currentUser.nick}/edit" class="btn btn-default">Редактировать профиль</a>
-  <a class="btn btn-selected" href="/addphoto.jsp">Добавить фотографию</a>
+  <a href="/people/${currentUser.nick}/edit" class="btn btn-default">Профиль</a>
   <a href="/people/${currentUser.nick}/settings" class="btn btn-default">Настройки</a>
+  <a class="btn btn-selected" href="/addphoto.jsp">Фото</a>
 </nav>
 
 <p>

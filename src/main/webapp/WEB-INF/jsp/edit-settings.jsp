@@ -41,17 +41,16 @@ $script.ready('jquery', function() {
 
 <jsp:include page="/WEB-INF/jsp/header.jsp"/>
 
-<h1>Настройки</h1>
-
 <nav>
-  <a href="/people/${currentUser.nick}/edit" class="btn btn-default">Редактировать профиль</a>
+  <a href="/people/${currentUser.nick}/edit" class="btn btn-default">Профиль</a>
+  <a href="/people/${currentUser.nick}/settings" class="btn btn-selected">Настройки</a>
+
   <c:if test="${canLoadUserpic}">
-    <a class="btn btn-default" href="/addphoto.jsp">Добавить фотографию</a>
+    <a class="btn btn-default" href="/addphoto.jsp">Фото</a>
   </c:if>
   <c:if test="${not canLoadUserpic}">
-    <a class="btn btn-default disabled" title="${fn:escapeXml(canLoadUserpicReason)}"><i class="icon-lock"></i> Добавить фотографию</a>
+    <a class="btn btn-default disabled" title="${fn:escapeXml(canLoadUserpicReason)}"><i class="icon-lock"></i> Фото</a>
   </c:if>
-  <a href="/people/${currentUser.nick}/settings" class="btn btn-selected">Настройки</a>
 </nav>
 
 <form method=POST id="profileForm" action="/people/${nick}/settings">
@@ -166,15 +165,4 @@ $script.ready('jquery', function() {
 <button type=submit class="btn btn-primary">Установить</button>
 </form>
 
-<h2>Другие настройки</h2>
-<ul>
-<li><a href="/people/${nick}/edit">Изменение регистрации</a></li>
-<li><a href="<c:url value="/user-filter"/>">Настройка фильтрации сообщений</a>
-<c:if test="${currentUser.maxScore >= 100 && !template.moderatorSession && !currentUser.administrator && !currentUser.frozen}">
-  <li><a href="/deregister.jsp">Удаление аккаунта</a>
-</c:if>
-</ul>
-
-<p><b>Внимание!</b> Настройки на некоторых уже посещенных страницах могут
-не отображаться. Очистите кеш или используйте кнопку <i>Reload</i> вашего браузера.
 <jsp:include page="/WEB-INF/jsp/footer.jsp"/>
