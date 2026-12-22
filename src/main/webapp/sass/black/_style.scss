@@ -223,6 +223,15 @@ blockquote {
   color: var(--link-color);
 }
 
+#bd .btn.btn-danger {
+  background-color: var(--button-danger-background);
+  color: var(--button-danger-text-color);
+
+  &.disabled, &.disabled:visited {
+    color: var(--text-color);
+  }
+}
+
 .group-label {
   background-color: #8f5902;
   color: #eeeeec;

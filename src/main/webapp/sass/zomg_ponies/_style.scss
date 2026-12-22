@@ -691,6 +691,10 @@ fieldset legend {
 #bd .btn.btn-danger {
   background-color: var(--stars-color);
   color: white;
+
+  &.disabled {
+    color: var(--text-color);
+  }
 }
 
 .fav-buttons {

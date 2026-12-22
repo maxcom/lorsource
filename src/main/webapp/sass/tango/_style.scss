@@ -571,6 +571,9 @@ fieldset legend {
   &:visited {
     color: var(--button-danger-text-color);
   }
+  &.disabled, &.disabled:visited {
+    color: var(--text-color);
+  }
 }
 
 #bd .btn-selected {

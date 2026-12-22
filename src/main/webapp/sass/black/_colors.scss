@@ -51,6 +51,8 @@ $unread_marker_color: #fefefe;
   --diff-del-mark-color: rgba(239, 82, 82, 0.42);
   --article-background: #000040;
   --button-selected-text-color: black;
+  --button-danger-background: #a40000;
+  --button-danger-text-color: #eeeeec;
 }
 
 @include mixins.heatmap-colors(#8ae234, 1.5);
