@@ -244,6 +244,18 @@ adding JS/CSS files. The markup editor and the edit-history diff have their own 
   forbids eval, as the CSP of the site does. Helpers must
   not be named `*.test.js`, the Maven run picks up only that pattern
 
+### CSRF
+
+- Today protection is token-based: `CsrfFilter` compares the cookie `CSRF_TOKEN` with the request parameter `csrf`; six
+  POST paths (`SpringSecurityConfiguration.ManuallyCheckedCsrfPaths`) are checked by their controllers through
+  `CSRFProtectionService.checkCSRF`
+- It is being replaced by a request-origin check (`Sec-Fetch-Site`, `Origin`). `RequestOriginFilter` is in the chain
+  right after `CsrfFilter` in log-only mode: it blocks nothing and writes a WARN line for every request that carries
+  the CSRF cookie and that the new check would reject, with the token state. `WebHelper` sends neither header, so
+  every web test POST produces such a line — that is expected. The policy, the log format and the rollout stages:
+  `doc/csrf.md`
+- State-changing handlers must stay on non-safe methods: both checks ignore `GET`, `HEAD`, `OPTIONS` and `TRACE`
+
 ### Form Binding & Client Errors
 
 - `@Validated @ModelAttribute` **without** a following `Errors`/`BindingResult` parameter: binding and validation
@@ -283,7 +295,7 @@ src/
 │   └── resources/                  # test configs (common.xml, database*.xml), config-test.properties, log4j2-test.xml
 sql/                                # liquibase (main.xml, updates/); demo.db and make-demo-db.sh that builds it; demo-images/
                                     # placeholders and place-demo-images.sh that lays them out
-doc/                                # docs: data retention rules, demo.db rules, JS/CSS build, markup editor and inline comment form, edit-history diff
+doc/                                # docs: data retention rules, demo.db rules, JS/CSS build, markup editor and inline comment form, edit-history diff, CSRF request-origin check
 .devcontainer/                      # Docker Compose dev environment + init-db.sh
 deploy/                             # production configs: Tomcat, systemd unit, nginx
 ```
@@ -298,5 +310,5 @@ deploy/                             # production configs: Tomcat, systemd unit, 
 Update this file if the changes you have done are worth updating here. The intent of this file is to give you a rough
 idea of the project, from where you can explore further, if needed. Implementation details do not belong here: the
 JS/CSS build pipeline is described in `doc/js-build.md`, the markup editor, the inline comment form and the image
-deletion of the edit form in `doc/markup-editor.md`, the diff on the edit-history page in `doc/history-diff.md` —
-update those documents instead.
+deletion of the edit form in `doc/markup-editor.md`, the diff on the edit-history page in `doc/history-diff.md`, the
+request-origin check that replaces the CSRF token in `doc/csrf.md` — update those documents instead.

@@ -14,14 +14,14 @@
  */
 package ru.org.linux.csrf
 
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+
 import com.google.common.base.Strings
 import com.typesafe.scalalogging.StrictLogging
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.validation.Errors
 import org.springframework.web.util.WebUtils
-
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 
 object CSRFProtectionService extends StrictLogging:
   val CSRF_COOKIE = "CSRF_TOKEN"
@@ -52,9 +52,7 @@ object CSRFProtectionService extends StrictLogging:
         logger.info("Missing CSRF input")
         false
       else
-        val r = MessageDigest.isEqual(
-          cookieValue.trim.getBytes(StandardCharsets.UTF_8),
-          inputValue.trim.getBytes(StandardCharsets.UTF_8))
+        val r = tokenMatches(cookieValue, inputValue)
 
         if !r then
           logger.info(
@@ -62,7 +60,16 @@ object CSRFProtectionService extends StrictLogging:
               s"ip=${request.getRemoteAddr} url=${request.getRequestURI}")
 
         r
+  end checkCSRF
+
+  /** Сравнивает значение cookie с токеном из запроса, ничего не записывая в журнал — checkCSRF пишет о каждой неудаче
+    */
+  def tokenMatches(cookieValue: String, inputValue: String): Boolean =
+    MessageDigest.isEqual(
+      cookieValue.trim.getBytes(StandardCharsets.UTF_8),
+      inputValue.trim.getBytes(StandardCharsets.UTF_8))
 
   def checkCSRF(request: HttpServletRequest, errors: Errors): Unit =
     if !checkCSRF(request) then
       errors.reject(null, "сбой добавления, попробуйте еще раз")
+end CSRFProtectionService
