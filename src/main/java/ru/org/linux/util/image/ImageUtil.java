@@ -26,9 +26,9 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Locale;
+import java.util.Set;
 import javax.imageio.IIOException;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -50,65 +50,55 @@ import ru.org.linux.util.BadImageException;
 /**
  */
 public class ImageUtil {
-  public static String[] supportedFormat = {"JPEG", "gif", "png"};
+  private static final Set<String> GalleryFormats = Set.of("JPEG", "gif", "png", "webp");
+  private static final Set<String> UserpicFormats = Set.of("JPEG", "gif", "png");
 
   private static final byte[] ExifHeader = "Exif\0\0".getBytes(StandardCharsets.US_ASCII);
   private static final int ExifOrientationTag = 0x0112;
   private static final int ExifTypeShort = 3;
   private static final float JpegQuality = 0.85f;
 
-  /**
-   * Get image info without animation
-   * @param file
-   * @return
-   * @throws BadImageException
-   * @throws IOException
-   */
+  /** Reads the dimensions of a gallery original without decoding pixels or counting animation frames. */
   public static ImageParam imageInfo(File file) throws BadImageException, IOException {
-    long size = file.length();
-    ImageInputStream iis = ImageIO.createImageInputStream(file);
-    if(iis == null) {
-      throw new BadImageException("Invalid image");
-    }
-    Iterator<ImageReader> iter = ImageIO.getImageReaders(iis);
-    if(!iter.hasNext()) {
-      throw new BadImageException("Invalid image");
-    }
-    ImageReader reader = iter.next();
-    reader.setInput(iis);
-    String formatName = reader.getFormatName();
-    if(!Arrays.asList(supportedFormat).contains(formatName)) {
-      throw new BadImageException("Does unsupported format "+formatName);
-    }
-    boolean animated = false;
-    int height = reader.getHeight(0);
-    int width = reader.getWidth(0);
-    iis.close();
-    return new ImageParam(formatName, animated, height, width, size);
-}
+    return readImageInfo(file, GalleryFormats, false);
+  }
 
+  /** Checks the formats allowed for user pictures and detects animation before normalization. */
   public static ImageParam imageCheck(File file) throws BadImageException, IOException {
-    long size = file.length();
-    ImageInputStream iis = ImageIO.createImageInputStream(file);
-    if(iis == null) {
-      throw new BadImageException("Invalid image");
+    return readImageInfo(file, UserpicFormats, true);
+  }
+
+  private static ImageParam readImageInfo(File file, Set<String> formats, boolean checkAnimation)
+      throws BadImageException, IOException {
+    try (ImageInputStream input = ImageIO.createImageInputStream(file)) {
+      if (input == null) {
+        throw new BadImageException("Invalid image");
+      }
+
+      Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+      if (!readers.hasNext()) {
+        throw new BadImageException("Invalid image");
+      }
+
+      ImageReader reader = readers.next();
+      try {
+        reader.setInput(input);
+        String format = reader.getFormatName();
+        if (!formats.contains(format)) {
+          throw new BadImageException("Unsupported format " + format);
+        }
+
+        // Several JPEGs in one stream can be an MPF preview appended by a phone camera.
+        boolean animated = checkAnimation && !"JPEG".equals(format)
+            && (hasAnimatedPng(reader) || reader.getNumImages(true) > 1);
+        return new ImageParam(format, animated, reader.getHeight(0), reader.getWidth(0), file.length());
+      } catch (IOException | IllegalArgumentException | IndexOutOfBoundsException ex) {
+        // The WebP reader can reject a malformed ICC profile with IllegalArgumentException even in getHeight().
+        throw new BadImageException("Invalid image", ex);
+      } finally {
+        reader.dispose();
+      }
     }
-    Iterator<ImageReader> iter = ImageIO.getImageReaders(iis);
-    if(!iter.hasNext()) {
-      throw new BadImageException("Invalid image");
-    }
-    ImageReader reader = iter.next();
-    reader.setInput(iis);
-    String formatName = reader.getFormatName();
-    if(!Arrays.asList(supportedFormat).contains(formatName)) {
-      throw new BadImageException("Does unsupported format "+formatName);
-    }
-    // Several JPEGs in one stream is the MPF preview that phone cameras append after the main image, not animation
-    boolean animated = hasAnimatedPng(reader) || (!"JPEG".equals(formatName) && reader.getNumImages(true) > 1);
-    int height = reader.getHeight(0);
-    int width = reader.getWidth(0);
-    iis.close();
-    return new ImageParam(formatName, animated, height, width, size);
   }
 
   private static boolean hasAnimatedPng(ImageReader reader) throws IOException {
@@ -138,12 +128,24 @@ public class ImageUtil {
     return outImage;
   }
 
-  public static void resizeImage(String filename, String iconname, int size) throws IOException, BadImageException {
+  /** Decodes the first frame once for all preview sizes, after the dimension checks. */
+  public static BufferedImage readGalleryImage(File file) throws BadImageException {
     try {
-      BufferedImage source = ImageIO.read(new File(filename));
+      BufferedImage source = ImageIO.read(file);
+      if (source == null) {
+        throw new BadImageException("Invalid image");
+      }
+      return source;
+    } catch (IOException | IllegalArgumentException | IndexOutOfBoundsException ex) {
+      throw new BadImageException("Can't decode image", ex);
+    }
+  }
+
+  /** Writes a JPEG preview of the requested width, compositing transparent pixels onto white. */
+  public static void resizeImage(BufferedImage source, File target, int size) throws IOException, BadImageException {
+    try {
       BufferedImage destination = Scalr.resize(source, Scalr.Method.QUALITY, Scalr.Mode.FIT_TO_WIDTH, size);
-      // openjdk cannot write JPEG file if image have transparency
-      ImageIO.write(removeTransparency(destination), "JPEG", new File(iconname));
+      ImageIO.write(removeTransparency(destination), "JPEG", target);
     } catch (IIOException ex) {
       throw new BadImageException("Can't resize image", ex);
     }

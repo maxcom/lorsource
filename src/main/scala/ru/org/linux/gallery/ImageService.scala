@@ -111,7 +111,7 @@ class ImageService(imageDao: ImageDao, userService: UserService, siteConfig: Sit
     if file.length > Image.MaxFileSize then
       errors.reject(null, "Сбой загрузки изображения: слишком большой файл")
 
-    val imageParam = ImageUtil.imageCheck(file)
+    val imageParam = ImageUtil.imageInfo(file)
 
     if imageParam.getHeight < Image.MinDimension || imageParam.getHeight > Image.MaxDimension then
       errors.reject(null, "Сбой загрузки изображения: недопустимые размеры изображения")

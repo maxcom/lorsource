@@ -14,8 +14,10 @@
  */
 package ru.org.linux.topic
 
-import java.io.File
+import java.io.{ByteArrayInputStream, File}
+import java.nio.file.Files
 import java.sql.Timestamp
+import javax.imageio.ImageIO
 
 import scala.jdk.CollectionConverters.*
 
@@ -28,6 +30,7 @@ import scalikejdbc.*
 import sttp.client4.*
 import sttp.model.{Part, StatusCode, Uri}
 
+import ru.org.linux.gallery.Image
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.section.Section
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
@@ -130,6 +133,46 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
 
   private def fileInputs(page: Document): List[String] =
     page.select("input[type=file]").asScala.map(_.attr("name")).toList
+
+  authorized().test("WebP: оригинал доступен до и после сохранения, уменьшенные копии остаются JPEG"): auth =>
+    val webp = new File("src/test/resources/images/screenshot.webp")
+
+    def checkOriginal(url: Uri): Unit =
+      val response = basicRequest.get(url).cookie(AuthCookie, auth).response(asByteArrayAlways).send(backend)
+      assertEquals(response.code, StatusCode.Ok)
+      assertEquals(response.contentType, Some("image/webp"))
+      assert(response.body.sameElements(Files.readAllBytes(webp.toPath)))
+
+    // Формат определяет содержимое файла, даже если расширение неверное.
+    val preview = form(postAdd(auth, part("preview", "preview"), multipartFile("images[0]", webp).fileName("shot.jpg")))
+    assert(preview.select(".error").isEmpty, preview.select(".error").text())
+    assert(preview.select("input[type=file]").attr("accept").contains("image/webp"))
+    val uploaded = preview.select("""input[name="uploadedImages[0]"]""").attr("value")
+    assert(uploaded.endsWith(".webp"), uploaded)
+    val previewUrl = uri"${MainUrl}gallery/preview/$uploaded"
+    checkOriginal(previewUrl)
+    assertEquals(basicRequest.get(previewUrl).send(backend).code, StatusCode.Forbidden)
+
+    val topicId = createdTopicId(form(postAdd(auth, part("uploadedImages[0]", uploaded))))
+    try
+      val id = activeImageIds(topicId).head
+      val edit = getPage(auth, uri"${MainUrl}edit.jsp?msgid=$topicId")
+      assert(edit.select(".edit-image-slots").attr("data-accept").contains("image/webp"))
+      assert(!edit.select(s"a[href$$='/images/$id/original.webp']").isEmpty)
+      checkOriginal(uri"${MainUrl}images/$id/original.webp")
+
+      for width <- Image.Sizes do
+        val scaled = basicRequest
+          .get(uri"${MainUrl}images/$id/${width}px.jpg")
+          .cookie(AuthCookie, auth)
+          .response(asByteArrayAlways)
+          .send(backend)
+        assertEquals(scaled.code, StatusCode.Ok)
+        assertEquals(scaled.contentType, Some("image/jpeg"))
+        assertEquals(ImageIO.read(new ByteArrayInputStream(scaled.body)).getWidth, width)
+    finally
+      deleteTopic(auth, topicId)
+    end try
 
   authorized().test("edit.jsp: у каждого сохранённого изображения чекбокс «удалить», ссылки delete_image нет"): auth =>
     val topicId = createGalleryTopic(auth, TestTitle, image, image)
