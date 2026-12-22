@@ -14,6 +14,8 @@
  */
 package ru.org.linux.user
 
+import scala.jdk.CollectionConverters.*
+
 import munit.FunSuite
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -114,14 +116,15 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
 
     Jsoup.parse(cr.body.merge, cr.request.uri.toString())
 
+  /** Заблокированная кнопка ищется по подписи: на странице их может быть несколько (userpic и блокировка аккаунта).
+    */
   private def assertLockedUserpicButton(doc: Document, label: String): Unit =
-    val locked = doc.select("a.btn.disabled")
+    val locked = doc.select("a.btn.disabled").asScala.filter(_.text() == label)
 
-    assertEquals(1, locked.size, "exactly one locked button")
-    assertEquals(label, locked.first.text, "button label")
-    assertEquals(LowUserpicScoreReason, locked.first.attr("title"), "popover reason")
-    assertEquals(1, locked.select("i.icon-lock").size, "lock icon")
-    assertEquals("", locked.first.attr("href"), "locked button has no href")
+    assertEquals(1, locked.size, s"ровно одна заблокированная кнопка «$label»")
+    assertEquals(LowUserpicScoreReason, locked.head.attr("title"), "popover reason")
+    assertEquals(1, locked.head.select("i.icon-lock").size, "lock icon")
+    assertEquals("", locked.head.attr("href"), "locked button has no href")
     assert(doc.select("a[href=/addphoto.jsp], form[action=addphoto.jsp]").isEmpty, "addphoto must not be reachable")
 
   override def beforeEach(context: BeforeEach): Unit =
@@ -379,10 +382,10 @@ class EditProfileControllerWebTest extends FunSuite with WebHelper with SpringTe
       val auth = doLogin("JB", JB_PASS)
 
       val editPage = fetchPage(auth, "people", "JB", "edit")
-      assertLockedUserpicButton(editPage, "Добавить фотографию")
+      assertLockedUserpicButton(editPage, "Фото")
 
       val settingsPage = fetchPage(auth, "people", "JB", "settings")
-      assertLockedUserpicButton(settingsPage, "Добавить фотографию")
+      assertLockedUserpicButton(settingsPage, "Фото")
 
       val profilePage = fetchPage(auth, "people", "JB", "profile")
       assertLockedUserpicButton(profilePage, "Изменить")

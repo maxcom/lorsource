@@ -25,28 +25,19 @@ import org.springframework.web.bind.WebDataBinder
 import org.springframework.web.bind.annotation.{InitBinder, ModelAttribute, RequestMapping, RequestMethod}
 import org.springframework.web.servlet.ModelAndView
 
-import ru.org.linux.auth.{AccessViolationException, AuthorizedSession, CaptchaService}
 import ru.org.linux.auth.AuthUtil.AuthorizedOnly
+import ru.org.linux.auth.CaptchaService
+import ru.org.linux.rights.DeregisterChecker
 import ru.org.linux.util.ExceptionBindingErrorProcessor
 
 @Controller
-class DeregisterController(userService: UserService, captcha: CaptchaService):
-  private def checkUser(currentUser: AuthorizedSession): Unit =
-    if currentUser.user.getMaxScore < 100 then
-      throw new AccessViolationException("Удаление аккаунта недоступно для пользователей со score < 100")
-
-    if currentUser.user.isAdministrator || currentUser.moderator then
-      throw new AccessViolationException("Нельзя удалить модераторский аккаунт")
-
-    if currentUser.user.isFrozen then
-      throw new AccessViolationException("Нельзя удалить замороженный аккаунт")
-
+class DeregisterController(userService: UserService, captcha: CaptchaService, deregisterChecker: DeregisterChecker):
   @RequestMapping(value = Array("/deregister.jsp"), method = Array(RequestMethod.GET, RequestMethod.HEAD))
   def show(
       @unused @ModelAttribute("form")
       form: DeregisterRequest): ModelAndView =
     AuthorizedOnly { currentUser =>
-      checkUser(currentUser)
+      deregisterChecker.check(using currentUser).checkOrThrow("Блокировка аккаунта недоступна")
 
       new ModelAndView("deregister")
     }
@@ -58,7 +49,7 @@ class DeregisterController(userService: UserService, captcha: CaptchaService):
       errors: Errors,
       request: HttpServletRequest): ModelAndView =
     AuthorizedOnly { currentUser =>
-      checkUser(currentUser)
+      deregisterChecker.check(using currentUser).checkOrThrow("Блокировка аккаунта недоступна")
 
       import currentUser.user
 

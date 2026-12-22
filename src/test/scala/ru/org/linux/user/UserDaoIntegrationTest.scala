@@ -62,6 +62,17 @@ class UserDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
     val userAfter = userDao.getUser(UserDaoIntegrationTest.TestId)
     assert(userAfter.blocked)
 
+  test("block refuses service accounts"):
+    for id <- Seq(UserService.AnonymousUserId, UserService.DeletedUserId) do
+      val user = userDao.getUser(id)
+
+      val e = intercept[IllegalArgumentException](springDB.localTx(userDao.block(user, user, "test")))
+
+      assert(
+        e.getMessage.endsWith("служебный аккаунт нельзя заблокировать"),
+        s"неожиданное сообщение: ${e.getMessage}")
+      assert(!userDao.getUser(id).blocked)
+
   test("reset"):
     val user = userDao.getUser(UserDaoIntegrationTest.TestId)
     val tm = userDao.getResetDate(user)

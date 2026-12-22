@@ -401,8 +401,11 @@ class UserService(
 
     newEmail.foreach(userDao.setNewEmail(user, _))
 
+  /** Модератор может заблокировать пользователя; служебные записи ([[UserDao.SpecialUserIds]]) не блокируются никогда.
+    */
   def isBlockable(user: User, by: User): Boolean =
-    !user.anonymous && by.isModerator && (!user.isModerator || by.isAdministrator)
+    !UserDao.SpecialUserIds.contains(user.id) && !user.anonymous && by.isModerator &&
+      (!user.isModerator || by.isAdministrator)
 
   def isFreezable(user: User, by: User): Boolean = by.isModerator && !user.isModerator
 

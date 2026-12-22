@@ -33,7 +33,7 @@ import ru.org.linux.auth.*
 import ru.org.linux.auth.AuthUtil.AuthorizedOnly
 import ru.org.linux.email.EmailService
 import ru.org.linux.markup.MarkupType
-import ru.org.linux.rights.{EditProfileChecker, IpBlockChecker}
+import ru.org.linux.rights.{DeregisterChecker, EditProfileChecker, IpBlockChecker}
 import ru.org.linux.util.{ExceptionBindingErrorProcessor, StringUtil, URLUtil}
 
 @Controller @RequestMapping(Array("/people/{nick}/edit"))
@@ -45,7 +45,8 @@ class EditProfileController(
     userService: UserService,
     emailService: EmailService,
     emailDomainsBlockDao: EmailDomainsBlockDao,
-    editProfileChecker: EditProfileChecker)
+    editProfileChecker: EditProfileChecker,
+    deregisterChecker: DeregisterChecker)
     extends StrictLogging:
   private val validator = new EditProfileRequestValidator(emailDomainsBlockDao)
 
@@ -79,6 +80,8 @@ class EditProfileController(
 
       mv.getModel.put("canEditInfo", editProfileInfoCheck.permitted)
       mv.getModel.put("canEditInfoReason", editProfileInfoCheck.reason)
+
+      putDeregisterPermission(mv)
 
       mv.getModel.put("infoMarkupFormId", effectiveMarkup.formId)
       mv.getModel.put("infoMarkupTitle", effectiveMarkup.title)
@@ -181,6 +184,8 @@ class EditProfileController(
 
       mv.getModel.put("canEditInfo", canEditProfileInfo)
 
+      putDeregisterPermission(mv)
+
       mv.getModel.put("infoMarkupFormId", infoMarkup.formId)
       mv.getModel.put("infoMarkupTitle", infoMarkup.title)
 
@@ -221,6 +226,14 @@ class EditProfileController(
         mv
       end if
     }
+
+  /** Состояние кнопки «Блокировка учетной записи» в меню профиля: она рисуется всегда, недоступная — с замочком и
+    * причиной (DeregisterChecker).
+    */
+  private def putDeregisterPermission(mv: ModelAndView)(using session: AuthorizedSession): Unit =
+    val check = deregisterChecker.check
+    mv.getModel.put("canDeregister", check.permitted)
+    mv.getModel.put("canDeregisterReason", check.reason)
 
   private def updateAuthToken(
       request: HttpServletRequest,

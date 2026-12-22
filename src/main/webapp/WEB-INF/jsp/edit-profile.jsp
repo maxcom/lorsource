@@ -52,8 +52,11 @@ $script.ready("plugins", function() {
     <a class="btn btn-default disabled" title="${fn:escapeXml(canLoadUserpicReason)}"><i class="icon-lock"></i> Фото</a>
   </c:if>
 
-  <c:if test="${currentUser.maxScore >= 100 && !template.moderatorSession && !currentUser.administrator && !currentUser.frozen}">
+  <c:if test="${canDeregister}">
     <a href="/deregister.jsp" class="btn btn-danger">Блокировка учетной записи</a>
+  </c:if>
+  <c:if test="${not canDeregister}">
+    <a class="btn btn-danger disabled" title="${fn:escapeXml(canDeregisterReason)}"><i class="icon-lock"></i> Блокировка учетной записи</a>
   </c:if>
 </nav>
 

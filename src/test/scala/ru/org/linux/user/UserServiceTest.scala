@@ -27,12 +27,18 @@ class UserServiceTest extends FunSuite:
   private val Email = "user@example.org"
   private val AnonymousEmail = "anonymous@linux.org.ru"
 
-  private def user(photo: String = null, email: String = Email, anonymous: Boolean = false): User =
+  private def user(
+      id: Int = 100,
+      canmod: Boolean = false,
+      candel: Boolean = false,
+      photo: String = null,
+      email: String = Email,
+      anonymous: Boolean = false): User =
     User(
       nick = "user",
-      id = 100,
-      canmod = false,
-      candel = false,
+      id = id,
+      canmod = canmod,
+      candel = candel,
       anonymous = anonymous,
       corrector = false,
       blocked = false,
@@ -144,4 +150,22 @@ class UserServiceTest extends FunSuite:
       svg.contains(s"""viewBox="0 0 ${UserService.NoPhotoUserpic.width} ${UserService.NoPhotoUserpic.height}\""""),
       s"размер viewBox не совпадает с размером Userpic: $file"
     )
+  test("служебные записи нельзя заблокировать даже администратору"):
+    val admin = user(id = 10, canmod = true, candel = true)
+    val service = userService("")
+
+    assert(!service.isBlockable(user(id = UserService.DeletedUserId), admin), "Deleted")
+    assert(!service.isBlockable(user(id = UserService.AnonymousUserId), admin), "anonymous")
+
+  test("право блокировать обычных пользователей не изменилось"):
+    val moderator = user(id = 11, canmod = true)
+    val admin = user(id = 10, canmod = true, candel = true)
+    val plain = user(id = 12)
+    val service = userService("")
+
+    assert(service.isBlockable(plain, moderator), "модератор блокирует обычного пользователя")
+    assert(!service.isBlockable(moderator, moderator), "модератор не блокирует модератора")
+    assert(service.isBlockable(moderator, admin), "администратор блокирует модератора")
+    assert(service.isBlockable(plain, admin), "администратор блокирует обычного пользователя")
+    assert(!service.isBlockable(plain, plain), "обычный пользователь никого не блокирует")
 end UserServiceTest

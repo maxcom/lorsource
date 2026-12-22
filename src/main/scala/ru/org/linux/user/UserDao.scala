@@ -271,6 +271,8 @@ class UserDao(springDB: SpringDB) extends StrictLogging:
         .toInstant)
 
   def block(user: User, moderator: User, reason: String)(using Transaction): Unit =
+    require(!UserDao.SpecialUserIds.contains(user.id), "служебный аккаунт нельзя заблокировать")
+
     sql"UPDATE users SET blocked='t' WHERE id=${user.id}".update.apply()
     sql"INSERT INTO ban_info (userid, reason, ban_by) VALUES (${user.id}, ${reason}, ${moderator.id})".update.apply()
 
@@ -457,7 +459,7 @@ class UserDao(springDB: SpringDB) extends StrictLogging:
   def blockLowScoreUsers(): Seq[Int] =
     springDB.run(
       sql"""update users set blocked='t' where id in (select id from users
-            where score<-50 and nick!='anonymous' and max_score<150 and not blocked) returning id"""
+            where score<-50 and id not in (${UserDao.SpecialUserIds}) and max_score<150 and not blocked) returning id"""
         .map(rs => rs.int("id"))
         .list
         .apply())
