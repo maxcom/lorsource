@@ -66,7 +66,9 @@ devcontainer, и ничего из описанного ниже не созда
 4. **`WEB-INF/config.properties`** (gitignored) — `jdbc.url`, `MainUrl`, `SecureUrl`, `WSUrl`; остальные ключи файла, если
    он уже был, сохраняются. Файл читают все, кому нужны адреса и база: приложение на dev-сервере и под тестовым Jetty
    (локальный файл попадает в exploded WAR), тестовые Spring-контексты (`database*.xml` через `app-properties.xml`),
-   `DemoDb` и `WebHelper` (`MainUrl`). Хост остаётся `127.0.0.1`: `FloodProtector` и `SearchRateLimiter` отключаются по
+   `DemoDb` и `WebHelper` (`MainUrl`). `upload.path` в локальном файле не нужен: и приложение, и
+   `sql/place-demo-images.sh` берут его из `config.properties.dist`, так что placeholder-ы раскладываются в
+   `target/uploads` своего worktree. Хост остаётся `127.0.0.1`: `FloodProtector` и `SearchRateLimiter` отключаются по
    имени хоста, и тесты на это рассчитаны.
 5. **База** — клон шаблона, `CREATE DATABASE … TEMPLATE`; путь worktree записывается в комментарий базы, поэтому чужую
    базу с тем же именем скрипт не займёт.

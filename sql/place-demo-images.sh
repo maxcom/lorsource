@@ -80,14 +80,19 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$UPLOAD_PATH" ]; then
-  # Как его читает applicationContext.xml: локальный config.properties перекрывает config.properties.dist
+  # Как его читает applicationContext.xml: локальный config.properties перекрывает config.properties.dist,
+  # но только ключами, которые в нём есть, — файл worktree-init или init-db.sh без upload.path значения не лишает
   for file in config.properties.dist config.properties; do
+    value=
     if [ -f "$CONFIG_DIR/$file" ]; then
-      UPLOAD_PATH=$(sed -n 's/^[[:space:]]*upload\.path[[:space:]]*=[[:space:]]*//p' "$CONFIG_DIR/$file")
+      value=$(sed -n 's/^[[:space:]]*upload\.path[[:space:]]*=[[:space:]]*//p' "$CONFIG_DIR/$file")
     fi
+
+    [ -z "$value" ] || UPLOAD_PATH=$value
   done
 
-  [ -n "$UPLOAD_PATH" ] || die "upload.path is not set in $CONFIG_DIR/config.properties.dist"
+  [ -n "$UPLOAD_PATH" ] ||
+    die "upload.path is not set in $CONFIG_DIR/config.properties.dist or config.properties"
 
   # Относительный upload.path приложение отсчитывает от корня репозитория — рабочего каталога Maven и Jetty
   case $UPLOAD_PATH in /*) ;; *) UPLOAD_PATH=$ROOT/$UPLOAD_PATH ;; esac

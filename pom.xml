@@ -1111,12 +1111,14 @@
           <execution>
             <!-- Placeholder-картинки demo.db: настоящих файлов изображений слепка нет, а target/ очищается
                  mvn clean, поэтому раскладка повторяется при каждой сборке dev-сервера и тестов. Профиль
-                 production (install_www) пропускает её свойством skipDemoImages; см. doc/demo-db.md -->
+                 production (install_www) пропускает её свойством skipDemoImages; см. doc/demo-db.md.
+                 failonerror обязателен: у exec он по умолчанию false, и сборка с упавшим скриптом проходила
+                 SUCCESS с пустым каталогом изображений -->
             <id>place-demo-images</id>
             <phase>process-resources</phase>
             <configuration>
               <target unless="skipDemoImages">
-                <exec executable="sh" dir="${basedir}">
+                <exec executable="sh" dir="${basedir}" failonerror="true">
                   <arg value="sql/place-demo-images.sh"/>
                 </exec>
               </target>
