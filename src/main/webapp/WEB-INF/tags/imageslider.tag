@@ -29,7 +29,10 @@
        style="--swiffy-slider-item-ratio: ${main.fullInfo.width}/${main.fullInfo.height}">
     <div class="slider-container">
       <c:forEach var="image" items="${images}">
-        <a href="${image.fullName}">
+        <%-- без скрипта ссылка открывает оригинал, со скриптом — окно на весь экран (image-lightbox.js); размеры
+             оригинала нужны окну, чтобы маленький не растягивался --%>
+        <a href="${image.fullName}" class="image-full" data-original-width="${image.fullInfo.width}"
+           data-original-height="${image.fullInfo.height}">
           <img
             src="${image.mediumName}"
             alt="<c:out value="${title}"/>"

@@ -31,7 +31,10 @@
     style="position: relative; padding-bottom: ${ 100.0 * image.mediumInfo.height / image.mediumInfo.width }%; padding-bottom: min(${ 100.0 * image.mediumInfo.height / image.mediumInfo.width }%, ${heightLimitValue}); margin: 0"
   <c:if test="${enableSchema}">itemprop="associatedMedia" itemscope itemtype="http://schema.org/ImageObject"</c:if>>
     <c:if test="${preparedMessage.section.imagepost || image.fullInfo.width >= 1920 || image.fullInfo.height >= 1080}">
-      <a href="${image.fullName}" itemprop="contentURL">
+      <%-- без скрипта ссылка открывает оригинал, со скриптом — окно на весь экран (image-lightbox.js); размеры
+           оригинала нужны окну, чтобы маленький не растягивался --%>
+      <a href="${image.fullName}" class="image-full" data-original-width="${image.fullInfo.width}"
+         data-original-height="${image.fullInfo.height}" itemprop="contentURL">
     </c:if>
       <img
               itemprop="thumbnail"

@@ -111,3 +111,12 @@ Helpers must not be named `*.test.js`: the Maven run picks up only that pattern.
   CSP forbids `new Function`, so diff2html gets no custom templates; nothing may precede
   `<jsp:include page="head.jsp"/>` in `history.jsp` (it prints the doctype; a tag before it puts the page in quirks
   mode). Details are in `doc/history-diff.md`.
+- The fullscreen image viewer (`lor/image-lightbox.js`, styles in `sass/_lightbox.scss`): the links to the original that
+  `image.tag` and `imageslider.tag` render (`a.image-full`) open a modal `<dialog>` instead of navigating; without
+  `showModal` they stay plain links. The slides form a CSS scroll-snap row — the browser does the swipe, the arrows,
+  ←/→, Home/End and the dots scroll the same row. An image is the page's `srcset` with `sizes="100vw"`, capped at the
+  pixel size of the original that the link carries in `data-original-width`/`data-original-height` — otherwise a small
+  one is stretched to the window; the «Оригинал» link keeps the original reachable. While open, the viewer owns a
+  history entry, so Back closes it.
+  `image-lightbox.test.js` runs the file against a fake DOM (paging and closing rules, opening, agreement with the
+  tags and with the `includes` of `pom.xml`); `TopicImagesWebTest` checks the markup of the topic page.
