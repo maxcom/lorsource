@@ -395,6 +395,13 @@
     </dependency>
 
     <dependency>
+      <groupId>com.github.gotson.nightmonkeys</groupId>
+      <artifactId>imageio-heif</artifactId>
+      <version>1.1.0</version>
+      <scope>runtime</scope>
+    </dependency>
+
+    <dependency>
       <groupId>com.twelvemonkeys.servlet</groupId>
       <artifactId>servlet</artifactId>
       <version>${twelvemonkeys.version}</version>
@@ -1218,7 +1225,7 @@
         <configuration>
           <!-- ImageUtil работает через java.awt (Graphics2D): без headless macOS считает тестовую JVM
                GUI-приложением — в Dock появляется иконка java и перехватывается фокус -->
-          <argLine>-Djava.awt.headless=true</argLine>
+          <argLine>-Djava.awt.headless=true --enable-native-access=ALL-UNNAMED</argLine>
           <trimStackTrace>false</trimStackTrace>
           <redirectTestOutputToFile>true</redirectTestOutputToFile>
           <includes>
@@ -1247,7 +1254,7 @@
               <goal>verify</goal>
             </goals>
             <configuration>
-              <argLine>-Djava.awt.headless=true</argLine>
+              <argLine>-Djava.awt.headless=true --enable-native-access=ALL-UNNAMED</argLine>
               <includes>
                 <include>**/*IntegrationTest.java</include>
                 <include>**/*WebTest.java</include>

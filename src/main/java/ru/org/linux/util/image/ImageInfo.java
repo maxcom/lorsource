@@ -20,11 +20,12 @@ import ru.org.linux.util.BadImageException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.util.Locale;
 
 /**
  * Gets image dimensions by parsing file headers.
  * <p/>
- * Currently supported file types: JPEG, GIF, PNG, WebP.
+ * Currently supported file types: JPEG, GIF, PNG, WebP, AVIF.
  */
 public class ImageInfo {
   private int height = -1;
@@ -62,10 +63,10 @@ public class ImageInfo {
     this.filename = filename;
 
     File file = new File(filename);
-    String lowname = filename.toLowerCase();
+    String lowname = filename.toLowerCase(Locale.ROOT);
 
-    if (lowname.endsWith(".webp")) {
-      // Let the WebP reader handle the different headers of lossy, lossless and extended images.
+    if (lowname.endsWith(".webp") || lowname.endsWith(".avif")) {
+      // Read container dimensions through the ImageIO plugins without decoding the pixels.
       ImageParam info = ImageUtil.imageInfo(file);
       width = info.getWidth();
       height = info.getHeight();

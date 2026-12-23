@@ -21,6 +21,9 @@ object Image:
   val MinDimension = 400
   val MaxDimension = 5120
 
+  /** Расширения и MIME-типы для выбора файла в формах создания и правки топика. */
+  val UploadAccept = ".jpg,.jpeg,.png,.gif,.webp,.avif,image/jpeg,image/png,image/gif,image/webp,image/avif"
+
   val Sizes: Seq[Int] = Seq(500, 1000, 1500, 2000) // default size first
   val MaxScaledSize: Int = Sizes.max
 

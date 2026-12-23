@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2015 Linux.org.ru
+ * Copyright 1998-2026 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -13,6 +13,8 @@
  *    limitations under the License.
  */
 package ru.org.linux.util.image;
+
+import java.util.Locale;
 
 /**
  */
@@ -63,11 +65,8 @@ public class ImageParam {
     return humanSize;
   }
 
+  /** Preview filenames and original URLs use lower-case extensions regardless of the ImageIO reader's casing. */
   public String getExtension() {
-    if("JPEG".equals(formatName)) {
-      return "jpg";
-    } else {
-      return formatName;
-    }
+    return "JPEG".equals(formatName) ? "jpg" : formatName.toLowerCase(Locale.ROOT);
   }
 }

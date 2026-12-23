@@ -14,8 +14,12 @@
  */
 package ru.org.linux.gallery
 
+import java.nio.file.{Files, Path, StandardOpenOption}
+import java.nio.file.attribute.FileTime
+
 import munit.FunSuite
 import org.mockito.Mockito
+import org.springframework.util.FileSystemUtils
 
 import ru.org.linux.scalikejdbc.SpringDB
 import ru.org.linux.spring.SiteConfig
@@ -28,10 +32,49 @@ class ImageServiceTest extends FunSuite:
   private val userService = Mockito.mock(classOf[UserService])
   private val springDB = Mockito.mock(classOf[SpringDB])
 
-  private def newService(): ImageService =
-    Mockito.when(siteConfig.getUploadPath).thenReturn("/tmp/lor-image-service-test")
+  private def newService(uploadPath: String = "/tmp/lor-image-service-test"): ImageService =
+    Mockito.when(siteConfig.getUploadPath).thenReturn(uploadPath)
     Mockito.when(siteConfig.getSecureUrl).thenReturn("http://localhost/")
     new ImageService(imageDao, userService, siteConfig, springDB)
+
+  /** Оригинал и JPEG-превью лежат по тем же путям, что после сохранения топика. */
+  private def withAvif(body: (ImageService, Image, Path) => Unit): Unit =
+    val root = Files.createTempDirectory("lor-avif-")
+    val image = Image(42, 1, "images/42/original.avif", deleted = false)
+    val original = root.resolve(image.original)
+    try
+      Files.createDirectories(original.getParent)
+      Files.copy(Path.of("src/test/resources/images/screenshot.avif"), original)
+      Files.copy(Path.of("sql/demo-images/screenshot/1000px.jpg"), root.resolve(image.getMedium))
+      body(newService(root.toString + "/"), image, original)
+    finally
+      FileSystemUtils.deleteRecursively(root)
+
+  test("повторный просмотр топика использует уже прочитанные размеры AVIF"):
+    withAvif { (service, image, _) =>
+      val first = service.prepareImage(image).get
+      val second = service.prepareImage(image, lazyLoad = true).get
+      assertEquals((first.fullInfo.getWidth, first.fullInfo.getHeight), (1280, 720))
+      assert(second.fullInfo eq first.fullInfo)
+      assert(second.lazyLoad)
+    }
+
+  test("изменение времени или размера AVIF обновляет данные, удалённый файл не берётся из кэша"):
+    withAvif { (service, image, original) =>
+      val first = service.prepareImage(image).get.fullInfo
+      val modified = FileTime.fromMillis(Files.getLastModifiedTime(original).toMillis + 60000)
+      Files.setLastModifiedTime(original, modified)
+      val updated = service.prepareImage(image).get.fullInfo
+      assert(!(updated eq first))
+
+      // Добавляем пустой блок free, оставляя время изменения прежним.
+      Files.write(original, Array[Byte](0, 0, 0, 8, 'f', 'r', 'e', 'e'), StandardOpenOption.APPEND)
+      Files.setLastModifiedTime(original, modified)
+      assertEquals(service.prepareImage(image).get.fullInfo.getSize, first.getSize + 8)
+
+      Files.delete(original)
+      assertEquals(service.prepareImage(image), None)
+    }
 
   test("prepareImageReturnsNoneForPurged"):
     val service = newService()
