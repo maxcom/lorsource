@@ -164,7 +164,8 @@
         <form:hidden path="uploadedImages[${i.index}]"/>
         <c:if test="${v == null}">
           <label>Изображение #${i.index}:
-            <input type="file" name="images[${i.index}]" accept=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif">
+            <input type="file" name="images[${i.index}]"
+                   accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp">
           </label>
         </c:if>
       </c:forEach>
@@ -202,7 +203,7 @@
     <li>Ширина x Высота:
       от <%= Image.MinDimension() %>x<%= Image.MinDimension() %>
       до <%= Image.MaxDimension() %>x<%= Image.MaxDimension() %> пикселей</li>
-    <li>Тип: jpeg, gif, png</li>
+    <li>Тип: jpeg, gif, png, webp</li>
     <li>Размер не более <%= (Image.MaxFileSize() / 1024) - 50 %> Kb</li>
     <li>Изображения, содержащие EXIF-информацию, не всегда могут быть загружены. Если ваше изображение соответствует требованиям выше, но не принимается к загрузке, удалите из него EXIF-информацию.</li>
   </ul>

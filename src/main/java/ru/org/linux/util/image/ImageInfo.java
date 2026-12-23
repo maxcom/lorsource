@@ -24,7 +24,7 @@ import java.io.IOException;
 /**
  * Gets image dimensions by parsing file headers.
  * <p/>
- * currently supported file types: Jpeg Gif Png
+ * Currently supported file types: JPEG, GIF, PNG, WebP.
  */
 public class ImageInfo {
   private int height = -1;
@@ -61,10 +61,20 @@ public class ImageInfo {
   public ImageInfo(String filename) throws BadImageException, IOException {
     this.filename = filename;
 
-    try (FileInputStream fileStream = new FileInputStream(filename)) {
-      size = (int) new File(filename).length();
+    File file = new File(filename);
+    String lowname = filename.toLowerCase();
 
-      String lowname = filename.toLowerCase();
+    if (lowname.endsWith(".webp")) {
+      // Let the WebP reader handle the different headers of lossy, lossless and extended images.
+      ImageParam info = ImageUtil.imageInfo(file);
+      width = info.getWidth();
+      height = info.getHeight();
+      size = (int) info.getSize();
+      return;
+    }
+
+    try (FileInputStream fileStream = new FileInputStream(file)) {
+      size = (int) file.length();
 
       if (lowname.endsWith("gif")) {
         getGifInfo(fileStream);

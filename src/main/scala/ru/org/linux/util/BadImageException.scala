@@ -14,10 +14,9 @@
  */
 package ru.org.linux.util
 
-import javax.imageio.IIOException
-
+/** Ошибка чтения изображения, в том числе при обрыве данных в заголовке или кадре. */
 class BadImageException(info: String) extends Exception(info):
   def this() = this("Некорректное изображение")
-  def this(info: String, ex: IIOException) =
+  def this(info: String, ex: Exception) =
     this(info)
     initCause(ex)

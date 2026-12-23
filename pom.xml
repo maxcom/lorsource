@@ -25,6 +25,7 @@
     <scala.version>3.10.1</scala.version>
     <scala.suffix>3</scala.suffix>
     <activemq.version>6.4.0</activemq.version>
+    <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
     <jquery.validation.version>1.22.0</jquery.validation.version>
 
     <jetty.version>12.1.14</jetty.version>
@@ -384,6 +385,21 @@
       <groupId>org.imgscalr</groupId>
       <artifactId>imgscalr-lib</artifactId>
       <version>4.2</version>
+    </dependency>
+
+    <dependency>
+      <groupId>com.twelvemonkeys.imageio</groupId>
+      <artifactId>imageio-webp</artifactId>
+      <version>${twelvemonkeys.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>com.twelvemonkeys.servlet</groupId>
+      <artifactId>servlet</artifactId>
+      <version>${twelvemonkeys.version}</version>
+      <classifier>jakarta</classifier>
+      <scope>runtime</scope>
     </dependency>
 
     <dependency>

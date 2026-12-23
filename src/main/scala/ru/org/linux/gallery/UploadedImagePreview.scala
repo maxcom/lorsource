@@ -47,8 +47,9 @@ class UploadedImagePreview(val mainFile: File):
     var error: Boolean = true
 
     try
+      val source = ImageUtil.readGalleryImage(mainFile)
       allSizes foreach { case (size, file) =>
-        ImageUtil.resizeImage(mainFile.getAbsolutePath, file.getAbsolutePath, size)
+        ImageUtil.resizeImage(source, file, size)
       }
 
       error = false
@@ -58,6 +59,7 @@ class UploadedImagePreview(val mainFile: File):
           Files.deleteIfExists(file.toPath)
         }
         Files.deleteIfExists(mainFile.toPath)
+  end doResize
 
   def toImage: Image = Image(0, 0, s"gallery/preview/${mainFile.getName}", deleted = false)
 end UploadedImagePreview

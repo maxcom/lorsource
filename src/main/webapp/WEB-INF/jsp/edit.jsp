@@ -130,7 +130,7 @@
   </c:if>
 
   <c:if test="${imagepost}">
-    <c:set var="imageAccept" value=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif"/>
+    <c:set var="imageAccept" value=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"/>
     <div class="control-group">
       <%-- сохранённые изображения топика: из полного списка, чтобы после предпросмотра отмеченные
            к удалению не исчезали из формы и отметку можно было снять --%>
@@ -249,7 +249,7 @@
     <li>Ширина x Высота:
       от <%= Image.MinDimension() %>x<%= Image.MinDimension() %>
       до <%= Image.MaxDimension() %>x<%= Image.MaxDimension() %> пикселей</li>
-    <li>Тип: jpeg, gif, png</li>
+    <li>Тип: jpeg, gif, png, webp</li>
     <li>Размер не более <%= (Image.MaxFileSize() / 1024) - 50 %> Kb</li>
     <li>Изображения, содержащие EXIF-информацию, не всегда могут быть загружены. Если ваше изображение соответствует требованиям выше, но не принимается к загрузке, удалите из него EXIF-информацию.</li>
   </ul>

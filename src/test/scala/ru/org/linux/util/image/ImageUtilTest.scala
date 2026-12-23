@@ -33,6 +33,8 @@ object ImageUtilTest:
   private val ExifFixture = new File("src/test/resources/images/exif.jpg")
   private val GifFixture = new File("src/main/webapp/img/linux-banner5.gif")
   private val SmallPngFixture = new File("src/main/webapp/tango/img/android.png")
+  // cwebp -lossless -resize 1280 720 sql/demo-images/screenshot/original.png -o screenshot.webp
+  private val WebpFixture = new File("src/test/resources/images/screenshot.webp")
 
 class ImageUtilTest extends FunSuite:
   import ImageUtilTest.*
@@ -45,6 +47,41 @@ class ImageUtilTest extends FunSuite:
   private def normalize[T](source: File)(body: (ImageParam, File) => T): T =
     withTempFile("userpic-") { target =>
       body(ImageUtil.normalizeImage(source, target, MaxDimension), target)
+    }
+
+  test("WebP разрешён для топиков и сохраняет размеры при чтении оригинала"):
+    val param = ImageUtil.imageInfo(WebpFixture)
+    assertEquals(param.getExtension, "webp")
+    assertEquals((param.getWidth, param.getHeight), (1280, 720))
+
+    val info = new ImageInfo(WebpFixture.getPath)
+    assertEquals((info.getWidth, info.getHeight), (1280, 720))
+    assertEquals(info.getSize.toLong, WebpFixture.length)
+
+    intercept[BadImageException](ImageUtil.imageCheck(WebpFixture))
+
+  test("оборванный WebP отклоняется при проверке заголовка или при декодировании"):
+    val bytes = Files.readAllBytes(WebpFixture.toPath)
+    withTempFile("webp-") { file =>
+      Files.write(file.toPath, bytes.take(20))
+      intercept[BadImageException](ImageUtil.imageInfo(file))
+
+      Files.write(file.toPath, bytes.take(30))
+      assertEquals(ImageUtil.imageInfo(file).getWidth, 1280)
+      intercept[BadImageException](ImageUtil.readGalleryImage(file))
+    }
+
+  test("WebP с повреждённым ICC-профилем даёт ошибку изображения при чтении заголовка и декодировании"):
+    withTempFile("webp-") { file =>
+      Files.write(file.toPath, webpWithIcc(ICC_Profile.getInstance(ColorSpace.CS_sRGB).getData))
+      assertEquals(ImageUtil.imageInfo(file).getWidth, 1280)
+      assertEquals(ImageUtil.readGalleryImage(file).getHeight, 720)
+
+      // В первом профиле обрезан заголовок, во втором отсутствует сигнатура ICC.
+      for size <- Seq(64, 128) do
+        Files.write(file.toPath, webpWithIcc(new Array[Byte](size)))
+        intercept[BadImageException](ImageUtil.imageInfo(file))
+        intercept[BadImageException](ImageUtil.readGalleryImage(file))
     }
 
   test("большой JPEG уменьшается до квадрата и очищается от метаданных"):
@@ -214,6 +251,25 @@ class ImageUtilTest extends FunSuite:
       Files.write(source.toPath, Files.readAllBytes(ExifFixture.toPath).take(200))
       intercept[BadImageException](normalize(source)((_, _) => ()))
     }
+
+  /** Добавляет к скриншоту заголовок VP8X и блок ICCP, сохраняя исходный блок VP8L. */
+  private def webpWithIcc(profile: Array[Byte]): Array[Byte] =
+    val image = Files.readAllBytes(WebpFixture.toPath).drop(12) // пропускаем заголовок RIFF … WEBP
+    val bytes = ByteArrayOutputStream()
+    val out = DataOutputStream(bytes)
+    out.writeBytes("RIFF")
+    writeUint32(out, 4 + 18 + 8 + profile.length + image.length, littleEndian = true)
+    out.writeBytes("WEBPVP8X")
+    writeUint32(out, 10, littleEndian = true)
+    writeUint32(out, 0x20, littleEndian = true) // флаг ICC и три зарезервированных байта
+    for dimension <- Seq(1280, 720) do
+      writeUint16(out, dimension - 1, littleEndian = true)
+      out.writeByte(0) // старший байт 24-битного размера
+    out.writeBytes("ICCP")
+    writeUint32(out, profile.length, littleEndian = true)
+    out.write(profile)
+    out.write(image)
+    bytes.toByteArray
 
   /** JPEG с синим фоном и красным квадратом 40x40 в левом верхнем углу. */
   private def sampleJpeg(width: Int = 200, height: Int = 100): Array[Byte] =

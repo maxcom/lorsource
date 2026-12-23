@@ -303,6 +303,10 @@
     <url-pattern>/uncommit.jsp</url-pattern>
   </servlet-mapping>
 
+  <!-- ImageIO is shared by the JVM. Register the WAR's WebP reader on startup and release it on undeploy. -->
+  <listener>
+    <listener-class>com.twelvemonkeys.servlet.image.IIOProviderContextListener</listener-class>
+  </listener>
   <listener>
     <listener-class>org.springframework.web.context.ContextLoaderListener</listener-class>
   </listener>
