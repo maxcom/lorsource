@@ -36,7 +36,9 @@ import ru.org.linux.section.Section
 import ru.org.linux.test.{SpringTestSupport, WebHelper}
 import ru.org.linux.user.SimpleIntegrationTestConfiguration
 
-/** Изображения топика: слоты загрузки в add.jsp и edit.jsp и удаление отмеченных изображений через форму правки. */
+/** Изображения топика: слоты загрузки в add.jsp и edit.jsp, удаление отмеченных изображений через форму правки и ссылки
+  * на оригиналы, которыми открывается окно на весь экран.
+  */
 object TopicImagesWebTest:
   private val TestTitle = "TopicImagesWebTest галерея"
   private val TestMsg = "текст галерейного топика для TopicImagesWebTest"
@@ -449,4 +451,55 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
     val response = basicRequest.get(uri"${MainUrl}delete_image?id=1").cookie(AuthCookie, auth).send(backend)
 
     assertEquals(response.code, StatusCode.NotFound)
+
+  authorized().test(
+    "топик: картинки слайдера и одиночная картинка — ссылки a.image-full на оригинал для окна на весь экран"): auth =>
+    val sliderTopic = createGalleryTopic(auth, TestTitle, image, image)
+    val singleTopic = createGalleryTopic(auth, TestTitle, image)
+
+    try
+      val slider = Jsoup.parse(topicPage(auth, sliderTopic), MainUrl.toString)
+      val sliderImages = activeImageIds(sliderTopic)
+
+      assertEquals(sliderImages.length, 2)
+      assertEquals(originalLinks(slider), sliderImages.map(originalUrl))
+      assert(slider.select(".slider-indicators a.image-full").isEmpty, "точки слайдера — не ссылки на оригинал")
+
+      val single = Jsoup.parse(topicPage(auth, singleTopic), MainUrl.toString)
+      val singleImages = activeImageIds(singleTopic)
+
+      assertEquals(singleImages.length, 1)
+      assertEquals(originalLinks(single), singleImages.map(originalUrl))
+      assertEquals(single.select("article.msg a.image-full").attr("itemprop"), "contentURL")
+      assertEquals(single.select("a.image-full img.medium-image").size, 1, "ссылка обёрнута вокруг картинки топика")
+    finally
+      deleteTopic(auth, sliderTopic)
+      deleteTopic(auth, singleTopic)
+    end try
+
+  /** Ссылки a.image-full топика: адрес оригинала, внутри — картинка с srcset и alt, на самой ссылке — размеры оригинала
+    * в пикселях; всё это копирует окно на весь экран.
+    */
+  private def originalLinks(page: Document): List[String] =
+    page
+      .select("article.msg a.image-full")
+      .asScala
+      .toList
+      .map: link =>
+        val image = link.selectFirst("img")
+
+        assert(image != null, "внутри ссылки на оригинал должна быть картинка")
+        assert(image.attr("srcset").nonEmpty, "у картинки должен быть srcset")
+        assertEquals(image.attr("alt"), TestTitle)
+
+        val width = link.attr("data-original-width").toIntOption
+        val height = link.attr("data-original-height").toIntOption
+
+        assert(
+          width.exists(_ > 0) && height.exists(_ > 0),
+          s"размеры оригинала: ${width.getOrElse("?")}×${height.getOrElse("?")}")
+
+        link.attr("abs:href")
+
+  private def originalUrl(imageId: Int): String = s"${MainUrl}images/$imageId/original.png"
 end TopicImagesWebTest

@@ -731,6 +731,7 @@
                 <include>notifications.js</include>
                 <include>theme.js</include>
                 <include>images.js</include>
+                <include>image-lightbox.js</include>
                 <include>disabled-btn.js</include>
               </includes>
               <skipMerge>false</skipMerge>

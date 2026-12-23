@@ -1,0 +1,212 @@
+/*
+ * Copyright 1998-2026 Linux.org.ru
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+
+// Просмотр изображений топика на весь экран (js/lor/image-lightbox.js): окно <dialog> поверх страницы, внутри — ряд
+// слайдов с привязкой прокрутки, поверх него — кнопки и нижняя панель. Цвета заданы прямо, а не переменными темы:
+// картинку рассматривают на чёрном в любой из них
+
+// пока окно открыто, страница за ним не прокручивается
+.lightbox-open,
+.lightbox-open body {
+  overflow: hidden;
+}
+
+dialog.lightbox {
+  // <dialog> по умолчанию стоит по центру с полями и размером по содержимому — здесь он на весь экран
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  // вырез и скруглённые углы телефона: кнопки и панель стоят внутри, фон — до края экрана
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  border: 0;
+  background: #000;
+  color: #fff;
+  // свайп по горизонтали и масштаб страницы остаются, а вертикальная прокрутка жестом внутри окна выключена: иначе на
+  // телефоне она прокручивает страницу за ним
+  touch-action: pan-x pinch-zoom;
+  user-select: none;
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    animation: lightbox-appear 0.2s ease-out;
+  }
+
+  // само окно получает фокус на сенсорном экране (image-lightbox.js): рамка вокруг всего экрана не нужна
+  &:focus {
+    outline: none;
+  }
+
+  .lightbox-track {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .lightbox-slide {
+    position: relative;
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+
+    img {
+      // по центру слайда целиком, не больше слайда; потолок в пикселях оригинала ставит скрипт — иначе маленькая
+      // растягивается на всё окно
+      position: absolute;
+      inset: 0;
+      display: block;
+      margin: auto;
+      max-width: 100%;
+      max-height: 100%;
+    }
+  }
+
+  .lightbox-close,
+  .lightbox-arrow {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+  }
+
+  .lightbox-close {
+    top: 0.5rem;
+    right: 0.5rem;
+  }
+
+  .lightbox-arrow {
+    top: 50%;
+    transform: translateY(-50%);
+
+    // на сенсорном экране листают свайпом
+    @media (hover: none) {
+      display: none;
+    }
+  }
+
+  .lightbox-prev {
+    left: 1rem;
+  }
+
+  .lightbox-next {
+    right: 1rem;
+  }
+
+  .lightbox-footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3rem;
+    padding: 0.25rem 1rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .lightbox-dots {
+    display: flex;
+  }
+
+  .lightbox-dot {
+    // видимая точка — 0.6rem, остальное в прозрачной рамке: область касания во всю высоту панели
+    box-sizing: content-box;
+    width: 0.6rem;
+    height: 0.6rem;
+    padding: 0;
+    border: 0.75rem solid transparent;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.35);
+    background-clip: padding-box;
+    cursor: pointer;
+
+    // не shorthand background: он сбросил бы background-clip, и активная точка выросла бы на прозрачную рамку
+    &[aria-current="true"] {
+      background-color: #fff;
+    }
+  }
+
+  .lightbox-original {
+    color: #fff;
+  }
+
+  // одна картинка: листать нечего
+  &.lightbox-single {
+    .lightbox-counter,
+    .lightbox-dots,
+    .lightbox-arrow {
+      display: none;
+    }
+
+    .lightbox-original {
+      margin-left: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &[open] {
+      animation: none;
+    }
+  }
+}
+
+// рамка фокуса — клавиатуре, то есть устройству с мышью. На сенсорном экране окно при открытии берёт фокус на себя
+// (image-lightbox.js), а после закрытия скрипт возвращает его ссылке: вокруг неё рамка не нужна
+@media (hover: hover) {
+  dialog.lightbox :is(.lightbox-close, .lightbox-arrow, .lightbox-dot):focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+}
+
+@media (hover: none) {
+  a.image-full:focus-visible {
+    outline: none;
+  }
+}
+
+@keyframes lightbox-appear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
