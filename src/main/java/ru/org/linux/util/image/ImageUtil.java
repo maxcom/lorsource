@@ -50,8 +50,12 @@ import ru.org.linux.util.BadImageException;
 /**
  */
 public class ImageUtil {
-  private static final Set<String> GalleryFormats = Set.of("JPEG", "gif", "png", "webp");
+  private static final Set<String> GalleryFormats = Set.of("JPEG", "gif", "png", "webp", "AVIF");
   private static final Set<String> UserpicFormats = Set.of("JPEG", "gif", "png");
+
+  private static final int FileTypeBox = 0x66747970; // ftyp
+  private static final int AvifBrand = 0x61766966; // avif
+  private static final int AvifSequenceBrand = 0x61766973; // avis
 
   private static final byte[] ExifHeader = "Exif\0\0".getBytes(StandardCharsets.US_ASCII);
   private static final int ExifOrientationTag = 0x0112;
@@ -82,12 +86,15 @@ public class ImageUtil {
 
       ImageReader reader = readers.next();
       try {
-        reader.setInput(input);
         String format = reader.getFormatName();
         if (!formats.contains(format)) {
           throw new BadImageException("Unsupported format " + format);
         }
+        if ("AVIF".equals(format) && !hasAvifBrand(input, file.length())) {
+          throw new BadImageException("Expected AVIF");
+        }
 
+        reader.setInput(input);
         // Several JPEGs in one stream can be an MPF preview appended by a phone camera.
         boolean animated = checkAnimation && !"JPEG".equals(format)
             && (hasAnimatedPng(reader) || reader.getNumImages(true) > 1);
@@ -98,6 +105,37 @@ public class ImageUtil {
       } finally {
         reader.dispose();
       }
+    }
+  }
+
+  /**
+   * NightMonkeys reports AVIF for HEIC too. Require an AVIF major or compatible brand in the
+   * ISO BMFF file type box before accepting the original for serving as image/avif.
+   */
+  private static boolean hasAvifBrand(ImageInputStream input, long fileSize) throws IOException {
+    input.mark();
+    try {
+      long size = input.readUnsignedInt();
+      if (input.readInt() != FileTypeBox) {
+        return false;
+      }
+      if (size == 1) {
+        size = input.readLong(); // extended box size
+      }
+      long brandsStart = input.getStreamPosition();
+      if (size < brandsStart + 8 || size > fileSize || size % 4 != 0) {
+        return false;
+      }
+      for (long position = brandsStart; position < size; position += 4) {
+        int brand = input.readInt();
+        // The second field is a minor version, not a brand.
+        if (position != brandsStart + 4 && (brand == AvifBrand || brand == AvifSequenceBrand)) {
+          return true;
+        }
+      }
+      return false;
+    } finally {
+      input.reset();
     }
   }
 

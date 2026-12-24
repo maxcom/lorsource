@@ -94,6 +94,8 @@ needs a DOM, where their report goes and what a Linux build host needs: `doc/js-
 
 ### Database & Environment Prerequisites
 
+- AVIF uploads and image tests need libheif 1.16+ with an AV1 decoder. NightMonkeys loads it through the JDK Foreign
+  Function API. Keep native access enabled for Maven's Jetty, the forked test JVMs and Tomcat (see `README.md`).
 - Integration tests and the dev server need PostgreSQL with **hostname `postgres` resolvable** — the JDBC URL
   `jdbc:postgresql://postgres:5432/lor` is hard-coded as `jdbc.url` in `WEB-INF/config.properties.dist`, which the app,
   the test contexts (`database*.xml`) and `DemoDb` read, and as `url` in `sql/liquibase.config` (owner
