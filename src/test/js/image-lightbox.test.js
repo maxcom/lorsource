@@ -14,7 +14,7 @@
  */
 
 // Просмотр изображений на весь экран (js/lor/image-lightbox.js): правила листания и закрытия, открытие по ссылке на
-// оригинал и согласие скрипта с разметкой тегов и сборкой
+// оригинал, увеличение за масштабом страницы и согласие скрипта с разметкой тегов и сборкой
 
 'use strict';
 
@@ -125,6 +125,65 @@ describe('какой щелчок открывает окно', () => {
   });
 });
 
+describe('увеличение за масштабом страницы: правила', () => {
+  const {zoomFactor, zoomedLimits, panTarget, visibleCentre, centreShift} = loadLightbox({}, {});
+
+  test('во сколько раз картинка больше вписанной — отношение devicePixelRatio к значению при открытии', () => {
+    assert.equal(zoomFactor(1.5, 1), 1.5);
+    assert.equal(zoomFactor(2.2, 1.375), 1.6, 'масштаб 110 % на мониторе со своими 125 %');
+    assert.equal(zoomFactor(1, 1.25), 0.8, 'меньше масштаба открытия');
+  });
+
+  test('потолки и sizes растут вместе с масштабом', () => {
+    assert.deepEqual(zoomedLimits(1, 1280, 721),
+      {maxWidth: 'min(100%, 1280px)', maxHeight: 'min(100%, 721px)', sizes: '100vw'});
+    assert.deepEqual(zoomedLimits(1.5, 1280, 721),
+      {maxWidth: 'min(150%, 1920px)', maxHeight: 'min(150%, 1082px)', sizes: '150vw'});
+    assert.deepEqual(zoomedLimits(0.8, 1280, 721),
+      {maxWidth: 'min(80%, 1024px)', maxHeight: 'min(80%, 577px)', sizes: '80vw'});
+    assert.deepEqual(zoomedLimits(1.167, 1280, 721),
+      {maxWidth: 'min(116.7%, 1494px)', maxHeight: 'min(116.7%, 841px)', sizes: '116.7vw'});
+  });
+
+  test('без размеров оригинала потолок только в долях слайда', () => {
+    assert.deepEqual(zoomedLimits(2, NaN, NaN), {maxWidth: '200%', maxHeight: '200%', sizes: '200vw'});
+  });
+
+  const slide = (zoomed, props = {}) => ({
+    classList: {contains: () => zoomed}, scrollLeft: 0, scrollTop: 0, clientWidth: 400, clientHeight: 300, ...props,
+  });
+
+  test('вписанную картинку стрелки не двигают — ряд листает; прочая клавиша тоже не двигает', () => {
+    assert.equal(panTarget('ArrowRight', slide(false)), null);
+    assert.equal(panTarget('Enter', slide(true)), null);
+  });
+
+  test('увеличенную стрелки двигают на 0.9 видимой части слайда от текущей прокрутки', () => {
+    const current = slide(true, {scrollLeft: 100, scrollTop: 40, clientWidth: 500, clientHeight: 250});
+
+    assert.deepEqual(panTarget('ArrowRight', current), {left: 550, top: 40});
+    assert.deepEqual(panTarget('ArrowLeft', current), {left: -350, top: 40});
+    assert.deepEqual(panTarget('ArrowDown', current), {left: 100, top: 265});
+    assert.deepEqual(panTarget('ArrowUp', current), {left: 100, top: -185});
+  });
+
+  test('середина увеличенной картинки остаётся видимой: прокрутка уходит на половину вышедшего за край', () => {
+    const current = slide(true);
+    const image = {offsetLeft: 0, offsetTop: 0, offsetWidth: 800, offsetHeight: 600};
+
+    assert.deepEqual(visibleCentre(current, image), [0.25, 0.25]);
+    assert.deepEqual(centreShift(current, image, [0.5, 0.5]), [200, 150]);
+  });
+
+  test('ось, в которой картинка влезает, уже показывает середину: вдоль неё прокрутка не уходит', () => {
+    const current = slide(true, {scrollLeft: 200});
+    const image = {offsetLeft: 0, offsetTop: 50, offsetWidth: 800, offsetHeight: 200};
+
+    assert.deepEqual(visibleCentre(current, image), [0.5, 0.5]);
+    assert.deepEqual(centreShift(current, image, [0.5, 0.5]), [0, 0]);
+  });
+});
+
 // Минимальный DOM для окна: дерево элементов с родителями, слушателями и селекторами вида tag, .class, tag.class
 function matches(node, selector) {
   const [tag, ...classes] = selector.split('.');
@@ -152,7 +211,8 @@ function descendants(node) {
 function element(tag, props = {}) {
   const node = {
     tag, className: '', attrs: {}, children: [], parentNode: null, listeners: {}, dataset: {}, style: {},
-    textContent: '', href: '', open: false, focused: false, scrollLeft: 0, scrolledTo: null, clientWidth: 400,
+    textContent: '', href: '', open: false, focused: false, scrollLeft: 0, scrollTop: 0, scrolledTo: null,
+    clientWidth: 400, clientHeight: 300, offsetLeft: 0, offsetTop: 0, offsetWidth: 400, offsetHeight: 300,
 
     appendChild(child) {
       child.parentNode = this;
@@ -213,10 +273,29 @@ function element(tag, props = {}) {
   return node;
 }
 
-// окно браузера: сенсорное ли устройство, история и swiffy-slider страницы
-function fakeWindow(touch, withHistory) {
+// окно браузера: сенсорное ли устройство, история, swiffy-slider страницы и масштаб страницы
+function fakeWindow(touch, withHistory, resolutionEvents = true) {
   const win = {
-    matchMedia: () => ({matches: touch}),
+    devicePixelRatio: 1,
+    frames: [], // кадры, заказанные скриптом через requestAnimationFrame: тест запускает их сам
+    requestAnimationFrame(callback) {
+      this.frames.push(callback);
+      return this.frames.length;
+    },
+    queries: [], // media query по разрешению: скрипт ждёт изменения каждой и заводит следующую
+    matchMedia: (media) => {
+      // старый браузер: у media query нет addEventListener, масштаб остаётся ждать resize
+      if (!resolutionEvents || !media.startsWith('(resolution:')) {
+        return {matches: touch};
+      }
+
+      const query = {listeners: [], addEventListener(type, listener) {
+        this.listeners.push(listener);
+      }};
+
+      win.queries.push(query);
+      return query;
+    },
     history: {
       states: [], backs: 0,
       pushState: withHistory
@@ -283,6 +362,26 @@ function bubble(node, type, event) {
   }
 }
 
+// масштаб страницы изменился: devicePixelRatio уже новый, media query по разрешению объявила об этом
+function resolutionChange(win) {
+  win.queries.pop().listeners.forEach((listener) => listener());
+}
+
+// заказанные скриптом кадры прошли
+function settle(win) {
+  while (win.frames.length) {
+    win.frames.shift()();
+  }
+}
+
+// масштаб страницы стал dpr: браузер присылает resize и изменение media query по разрешению
+function zoomPage(win, dpr) {
+  win.devicePixelRatio = dpr;
+  win.dispatch('resize');
+  resolutionChange(win);
+  settle(win);
+}
+
 // слайдер страницы с count картинками: ссылки на оригинал лежат в .slider-container внутри .swiffy-slider
 function pageSlider(count) {
   const slider = element('div', {className: 'swiffy-slider'});
@@ -308,8 +407,8 @@ function pageSlider(count) {
   return {slider, links};
 }
 
-function loadPage({touch = false, withHistory = true, withDialog = true, images = 3} = {}) {
-  const win = fakeWindow(touch, withHistory);
+function loadPage({touch = false, withHistory = true, withDialog = true, images = 3, resolutionEvents = true} = {}) {
+  const win = fakeWindow(touch, withHistory, resolutionEvents);
   const document = fakeDocument(withDialog);
   const {slider, links} = pageSlider(images);
 
@@ -336,6 +435,15 @@ function partsOf(dialog) {
     next: dialog.querySelector('.lightbox-next'),
     dots: dialog.querySelector('.lightbox-dots').children,
   };
+}
+
+const slidesOf = (document) => partsOf(dialogOf(document)).track.children;
+
+// увеличен ли слайд и каковы потолки его картинки: [класс, sizes, max-width, max-height]
+function limitsOf(slide) {
+  const image = slide.querySelector('img');
+
+  return [slide.classList.contains('lightbox-zoomed'), image.sizes, image.style.maxWidth, image.style.maxHeight];
 }
 
 // тап или щелчок внутри окна: перед щелчком браузер присылает pointerdown в той же точке
@@ -501,7 +609,7 @@ describe('листание в окне', () => {
     assert.equal(dialog.open, true, 'щелчок по точке');
   });
 
-  test('Home и End — к краям; прочие клавиши и стрелка с модификатором ряд не трогают', () => {
+  test('Home и End — к краям; прочие клавиши и стрелка с Ctrl или Alt ряд не трогают', () => {
     const {document, clickImage} = loadPage();
 
     clickImage(2);
@@ -513,7 +621,7 @@ describe('листание в окне', () => {
     assert.equal(parts.track.scrollLeft, 800);
     parts.track.dispatch('scroll');
 
-    for (const event of [key('Enter'), key('ArrowRight', {shiftKey: true})]) {
+    for (const event of [key('Enter'), key('ArrowRight', {ctrlKey: true}), key('ArrowRight', {altKey: true})]) {
       dialog.dispatch('keydown', event);
       assert.equal(event.prevented, false, event.key);
       assert.equal(parts.track.scrollLeft, 800, event.key);
@@ -533,6 +641,166 @@ describe('листание в окне', () => {
     parts.track.clientWidth = 300;
     win.dispatch('resize');
     assert.equal(parts.track.scrollLeft, 600);
+    assert.deepEqual(limitsOf(slidesOf(document)[0]), [false, '100vw', 'min(100%, 1280px)', 'min(100%, 720px)'],
+      'изменилась ширина окна, а не масштаб страницы');
+  });
+});
+
+describe('увеличение за масштабом страницы', () => {
+  test('страницу приблизили: картинка растёт вместе с масштабом, слайд её листает', () => {
+    const {win, document, clickImage} = loadPage();
+
+    clickImage(2);
+    zoomPage(win, 1.5);
+
+    assert.deepEqual(slidesOf(document).map((slide) => limitsOf(slide)), [
+      [true, '150vw', 'min(150%, 1920px)', 'min(150%, 1080px)'],
+      [true, '150vw', 'min(150%, 1920px)', 'min(150%, 1082px)'],
+      [true, '150vw', 'min(150%, 1920px)', 'min(150%, 1083px)'],
+    ]);
+  });
+
+  test('вернулись к масштабу открытия: картинка снова вписана', () => {
+    const {win, document, clickImage} = loadPage();
+
+    clickImage(1);
+    zoomPage(win, 2);
+    zoomPage(win, 1);
+
+    assert.deepEqual(limitsOf(slidesOf(document)[0]), [false, '100vw', 'min(100%, 1280px)', 'min(100%, 720px)']);
+  });
+
+  test('масштаб меньше масштаба открытия: картинка меньше вписанной', () => {
+    const {win, document, clickImage} = loadPage();
+
+    clickImage(1);
+    zoomPage(win, 0.8);
+
+    assert.deepEqual(limitsOf(slidesOf(document)[0]), [false, '80vw', 'min(80%, 1024px)', 'min(80%, 576px)']);
+  });
+
+  test('увеличенная копия получает оригинал в srcset, которого нет у картинки страницы', () => {
+    const {win, document, links, clickImage} = loadPage();
+    const pageSrcset = links[1].querySelector('img').srcset;
+    const copy = () => slidesOf(document)[1].querySelector('img');
+
+    clickImage(2);
+
+    assert.equal(copy().srcset, pageSrcset, 'без увеличения трафик как на странице');
+
+    zoomPage(win, 1.5);
+
+    assert.equal(copy().srcset, `${pageSrcset}, /images/2/original.jpg 1280w`);
+    assert.equal(links[1].querySelector('img').srcset, pageSrcset, 'картинка страницы не тронута');
+  });
+
+  test('оригинал уже в srcset страницы: в копию он не добавляется второй раз', () => {
+    const {win, document, links, clickImage} = loadPage();
+    const copy = (number) => slidesOf(document)[number].querySelector('img');
+
+    links[1].querySelector('img').srcset += ', /images/2/original.jpg 1280w';
+
+    clickImage(2);
+    zoomPage(win, 2);
+
+    assert.equal(count(copy(1).srcset, '/images/2/original.jpg'), 1);
+    assert.equal(count(copy(0).srcset, '/images/1/original.jpg'), 1, 'соседняя его получила');
+  });
+
+  test('resize пришёл раньше нового devicePixelRatio: картинка ждёт изменения media query по разрешению', () => {
+    const {win, document, clickImage} = loadPage();
+    const first = () => slidesOf(document)[0].querySelector('img');
+
+    clickImage(1);
+
+    win.dispatch('resize');
+    assert.equal(first().sizes, '100vw', 'ширина окна изменилась, масштаб страницы — нет');
+
+    win.devicePixelRatio = 1.25;
+    resolutionChange(win);
+    settle(win);
+
+    assert.deepEqual(limitsOf(slidesOf(document)[0]), [true, '125vw', 'min(125%, 1600px)', 'min(125%, 900px)']);
+  });
+
+  test('старый браузер без addEventListener у media query: масштаб приходит с resize', () => {
+    const {win, document, clickImage} = loadPage({resolutionEvents: false});
+
+    clickImage(1);
+
+    win.devicePixelRatio = 2;
+    win.dispatch('resize');
+    settle(win);
+
+    assert.deepEqual(limitsOf(slidesOf(document)[0]), [true, '200vw', 'min(200%, 2560px)', 'min(200%, 1440px)']);
+  });
+
+  test('на телефоне масштаб страницы окно не отслеживает: его увеличивает pinch-zoom', () => {
+    const {win, document, clickImage} = loadPage({touch: true});
+
+    clickImage(1);
+    zoomPage(win, 2);
+
+    assert.deepEqual(limitsOf(slidesOf(document)[0]), [false, '100vw', 'min(100%, 1280px)', 'min(100%, 720px)']);
+  });
+
+  test('увеличение держит видимое место: середину вписанной картинки или то, где остановилась прокрутка', () => {
+    const {win, document, clickImage} = loadPage();
+
+    clickImage(2);
+
+    const slide = slidesOf(document)[1];
+    const image = slide.querySelector('img');
+
+    // раскладка браузера: слайд 400×300, картинка той же формы в k раз больше, вышедшая за край прижата к началу
+    const laidOut = (k) =>
+      Object.assign(image, {offsetLeft: 0, offsetTop: 0, offsetWidth: 400 * k, offsetHeight: 300 * k});
+    const scrolled = () => [slide.scrollLeft, slide.scrollTop].map(Math.round);
+
+    laidOut(2);
+    zoomPage(win, 2);
+    assert.deepEqual(scrolled(), [200, 150], 'картинка увеличилась вокруг середины');
+
+    // листали: дошли до левого верхнего угла
+    Object.assign(slide, {scrollLeft: 0, scrollTop: 0});
+    slide.dispatch('scroll');
+
+    laidOut(3);
+    zoomPage(win, 3);
+    assert.deepEqual(scrolled(), [100, 75], 'угол остался на месте: четверть картинки над ним и левее');
+
+    zoomPage(win, 1);
+
+    // вписанная не прокручивается; снова увеличили — с середины
+    Object.assign(slide, {scrollLeft: 0, scrollTop: 0});
+    laidOut(2);
+    zoomPage(win, 2);
+    assert.deepEqual(scrolled(), [200, 150]);
+  });
+
+  test('стрелки двигают увеличенную картинку, с Shift листают ряд', () => {
+    const {win, document, clickImage} = loadPage();
+
+    clickImage(2);
+    zoomPage(win, 2);
+
+    const dialog = dialogOf(document);
+    const parts = partsOf(dialog);
+    const right = key('ArrowRight');
+
+    dialog.dispatch('keydown', right);
+    assert.equal(right.prevented, true, 'стрелка не достаётся ряду');
+    assert.deepEqual(slidesOf(document)[1].scrolledTo, {left: 360, top: 0, behavior: 'smooth'});
+    assert.equal(parts.track.scrolledTo, null, 'ряд стоит на месте');
+
+    dialog.dispatch('keydown', key('ArrowRight', {shiftKey: true}));
+    assert.deepEqual(parts.track.scrolledTo, {left: 800, behavior: 'smooth'}, 'Shift листает ряд');
+    parts.track.dispatch('scroll');
+    assert.equal(parts.counter.textContent, '3 / 3');
+
+    dialog.dispatch('keydown', key('ArrowDown'));
+    assert.deepEqual(slidesOf(document)[2].scrolledTo, {left: 0, top: 270, behavior: 'smooth'},
+      'стрелка двигает уже новый слайд');
   });
 });
 

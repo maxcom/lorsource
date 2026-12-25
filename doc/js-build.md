@@ -118,5 +118,12 @@ Helpers must not be named `*.test.js`: the Maven run picks up only that pattern.
   pixel size of the original that the link carries in `data-original-width`/`data-original-height` — otherwise a small
   one is stretched to the window; the «Оригинал» link keeps the original reachable. While open, the viewer owns a
   history entry, so Back closes it.
-  `image-lightbox.test.js` runs the file against a fake DOM (paging and closing rules, opening, agreement with the
-  tags and with the `includes` of `pom.xml`); `TopicImagesWebTest` checks the markup of the topic page.
+  On a desktop the picture follows the page zoom (Ctrl + `+`): the script compares `devicePixelRatio` with its value
+  at opening and scales the caps and `sizes` of every copy by the ratio, the slide becomes a scroll container with
+  native scrollbars, and the arrows pan it (Shift + ←/→ still pages). The ratio is awaited from the
+  `(resolution: …dppx)` media query, because `resize` may arrive before `devicePixelRatio` changes; touch devices are
+  left to pinch-zoom. An original wider than 2000 px is absent from the page's `srcset`
+  (`PreparedImage.getSrcset`), so once a picture is enlarged its copy gets the original as a candidate — without
+  zooming the traffic is the page's.
+  `image-lightbox.test.js` runs the file against a fake DOM (paging and closing rules, opening, zoom, agreement with
+  the tags and with the `includes` of `pom.xml`); `TopicImagesWebTest` checks the markup of the topic page.

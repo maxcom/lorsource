@@ -17,12 +17,15 @@
 // без скрипта ведут на оригинал. Окно — <dialog> с showModal(): Esc и недоступность страницы за окном берёт на себя
 // браузер. Листание — прокрутка ряда слайдов с привязкой (scroll-snap): свайп выполняет браузер, стрелки, клавиши и
 // точки прокручивают тот же ряд.
+// Увеличение — масштаб страницы (Ctrl + «+»): картинка ведёт за ним, а слайд листает вышедшее за край.
 window.ImageLightbox = (function () {
   const LinkSelector = 'a.image-full';
   const TouchMedia = '(hover: none) and (pointer: coarse)';
   const OpenClass = 'lightbox-open'; // на <html>: страница за окном не прокручивается (_lightbox.scss)
   const SwipeTolerance = 10; // px от нажатия до щелчка, дальше которого щелчок — конец жеста, а не тап
   const CloseTimeout = 1000; // мс: возврат по истории не пришёл — окно закрывается само
+  const ZoomedClass = 'lightbox-zoomed'; // слайд, картинка которого больше слайда: он её листает (_lightbox.scss)
+  const PanStep = 0.9; // доля видимой части слайда, на которую стрелки сдвигают увеличенную картинку
 
   let dialog = null;
   let track = null;
@@ -31,6 +34,11 @@ window.ImageLightbox = (function () {
   let original = null;
   let dotButtons = [];
   let originals = []; // адрес оригинала каждого слайда
+  let originalSizes = []; // [ширина, высота] оригинала каждого слайда; NaN, если ссылка их не несёт
+  const keptCentres = new WeakMap(); // слайд → видимый центр его картинки в долях: туда возвращает изменение масштаба
+  let zoomBase = 0; // devicePixelRatio при открытии: масштаб страницы отсчитывается от него
+  let zoom = 1; // во сколько раз картинка сейчас больше вписанной
+  let adjusting = false; // масштаб меняется: прокрутку слайдов от этого изменения не запоминаем
   let index = 0;
   let source = null; // ссылка, по которой открыли
   let shown = false;
@@ -59,6 +67,60 @@ window.ImageLightbox = (function () {
   // Слайд, ближайший к прокрутке: счётчик переключается, когда прокрутка прошла половину ширины слайда
   function indexAt(scrollLeft, slideWidth) {
     return Math.round(scrollLeft / slideWidth);
+  }
+
+  // Во сколько раз картинка больше вписанной: масштаб страницы — отношение devicePixelRatio к значению при открытии.
+  // Округлено до тысячной: масштаб 110 % на мониторе со своими 125 % даёт длинную дробь, а точность выше незаметна
+  function zoomFactor(dpr, base) {
+    return Math.round((dpr / base) * 1000) / 1000;
+  }
+
+  // Потолки картинки и её sizes при масштабе k: вписанная растягивается во столько же раз, а sizes зовёт браузер
+  // выбрать вариант покрупнее. Без размеров оригинала потолок в пикселях не поставить — только в долях слайда
+  function zoomedLimits(k, width, height) {
+    const percent = Math.round(k * 1000) / 10;
+
+    if (!width) {
+      return {maxWidth: `${percent}%`, maxHeight: `${percent}%`, sizes: `${percent}vw`};
+    }
+
+    return {
+      maxWidth: `min(${percent}%, ${Math.round(k * width)}px)`,
+      maxHeight: `min(${percent}%, ${Math.round(k * height)}px)`,
+      sizes: `${percent}vw`,
+    };
+  }
+
+  // Куда стрелка прокручивает увеличенную картинку: на PanStep видимой части. null — стрелка её не двигает:
+  // картинка вписана или клавиша не стрелка
+  function panTarget(key, slide) {
+    if (!slide.classList.contains(ZoomedClass)) {
+      return null;
+    }
+
+    const step = {
+      ArrowLeft: [-PanStep * slide.clientWidth, 0],
+      ArrowRight: [PanStep * slide.clientWidth, 0],
+      ArrowUp: [0, -PanStep * slide.clientHeight],
+      ArrowDown: [0, PanStep * slide.clientHeight],
+    }[key];
+
+    return step ? {left: slide.scrollLeft + step[0], top: slide.scrollTop + step[1]} : null;
+  }
+
+  // Видимый центр слайда — доля картинки: 0.5 — её середина
+  function visibleCentre(slide, image) {
+    return [
+      (slide.scrollLeft + slide.clientWidth / 2 - image.offsetLeft) / image.offsetWidth,
+      (slide.scrollTop + slide.clientHeight / 2 - image.offsetTop) / image.offsetHeight,
+    ];
+  }
+
+  // На сколько сдвинуть прокрутку слайда, чтобы видимому центру вернулась доля keep картинки
+  function centreShift(slide, image, keep) {
+    const current = visibleCentre(slide, image);
+
+    return [(keep[0] - current[0]) * image.offsetWidth, (keep[1] - current[1]) * image.offsetHeight];
   }
 
   // Закрывает ли щелчок по цели target. На сенсорном экране закрывает любой тап — привычное «убрать картинку»; мышью —
@@ -113,20 +175,35 @@ window.ImageLightbox = (function () {
       copy.alt = image.alt;
     }
 
-    copy.sizes = '100vw';
-
-    if (link.dataset.originalWidth) {
-      copy.style.maxWidth = `min(100%, ${link.dataset.originalWidth}px)`;
-      copy.style.maxHeight = `min(100%, ${link.dataset.originalHeight}px)`;
-    }
+    applyLimits(copy, zoomedLimits(1, originalSizes[position][0], originalSizes[position][1]));
 
     copy.loading = Math.abs(position - index) <= 1 ? 'eager' : 'lazy';
     copy.decoding = 'async';
 
     slide.className = 'lightbox-slide';
     slide.appendChild(copy);
+    slide.addEventListener('scroll', () => {
+      // куда смотрели — туда вернётся изменение масштаба; прокрутку от самого изменения не запоминаем
+      if (!adjusting && slide.classList.contains(ZoomedClass)) {
+        keptCentres.set(slide, visibleCentre(slide, copy));
+      }
+    });
 
     return slide;
+  }
+
+  function applyLimits(image, limits) {
+    image.sizes = limits.sizes;
+    image.style.maxWidth = limits.maxWidth;
+    image.style.maxHeight = limits.maxHeight;
+  }
+
+  // Оригинал шире 2000 px в srcset страницы не входит, и увеличенная копия растягивалась бы из уменьшенной. Поэтому
+  // копия получает его, как только картинку увеличили: без увеличения трафик тот же, что на странице
+  function withOriginal(image, url, width) {
+    if (width && !image.srcset.includes(url)) {
+      image.srcset += `, ${url} ${width}w`;
+    }
   }
 
   function renderState() {
@@ -144,10 +221,21 @@ window.ImageLightbox = (function () {
       return;
     }
 
+    smoothScroll(track, left);
+  }
+
+  // Плавная прокрутка элемента к смещению; браузер без behavior в scrollTo — скачком
+  function smoothScroll(element, left, top) {
+    const options = top === undefined ? {left} : {left, top};
+
     try {
-      track.scrollTo({left: left, behavior: 'smooth'});
+      element.scrollTo({...options, behavior: 'smooth'});
     } catch (e) {
-      track.scrollLeft = left; // браузер, не знающий behavior в scrollTo
+      element.scrollLeft = left; // браузер, не знающий behavior в scrollTo
+
+      if (top !== undefined) {
+        element.scrollTop = top;
+      }
     }
   }
 
@@ -169,6 +257,7 @@ window.ImageLightbox = (function () {
     source.focus({preventScroll: true});
     source = null;
     originals = [];
+    originalSizes = [];
     historyPushed = false;
     closing = false;
     window.clearTimeout(closeTimer);
@@ -213,7 +302,10 @@ window.ImageLightbox = (function () {
 
     index = Math.max(0, links.indexOf(link));
     originals = links.map((item) => item.href);
+    originalSizes = links.map((item) => [Number(item.dataset.originalWidth), Number(item.dataset.originalHeight)]);
     source = link;
+    zoomBase = window.devicePixelRatio || 1;
+    zoom = 1;
 
     track.replaceChildren(...links.map(slideOf));
 
@@ -242,6 +334,80 @@ window.ImageLightbox = (function () {
     shown = true;
   }
 
+  // Масштаб страницы изменился: картинка ведёт за ним — потолки и sizes растут вместе с ним, а слайд листает вышедшее
+  // за край. Вписанная (k не больше 1) стоит по центру, как раньше
+  function applyZoom(k) {
+    zoom = k;
+
+    Array.from(track.children).forEach((slide, position) => {
+      const [width, height] = originalSizes[position];
+      const image = slide.children[0];
+
+      applyLimits(image, zoomedLimits(k, width, height));
+      slide.classList.toggle(ZoomedClass, k > 1);
+
+      if (k > 1) {
+        withOriginal(image, originals[position], width);
+      } else {
+        keptCentres.delete(slide); // вписанная всегда показывает середину
+      }
+    });
+
+    // раскладка и полосы прокрутки приходят не сразу, следующий кадр ещё бывает промежуточным: видимый центр
+    // возвращается через кадр
+    adjusting = true;
+    window.requestAnimationFrame(() => window.requestAnimationFrame(restoreCentres));
+  }
+
+  // Возвращает каждому увеличенному слайду видимый центр, который был до изменения масштаба
+  function restoreCentres() {
+    adjusting = false;
+
+    if (!dialog.open) {
+      return;
+    }
+
+    for (const slide of track.children) {
+      if (slide.classList.contains(ZoomedClass)) {
+        const shift = centreShift(slide, slide.children[0], keptCentres.get(slide) ?? [0.5, 0.5]);
+
+        slide.scrollLeft += shift[0];
+        slide.scrollTop += shift[1];
+      }
+    }
+  }
+
+  // Масштаб страницы: изменился — картинка ведёт за ним. На сенсорном экране окно увеличивает pinch-zoom жестом,
+  // его браузер показывает сам
+  function followZoom() {
+    if (!dialog.open || isTouch()) {
+      return;
+    }
+
+    const k = zoomFactor(window.devicePixelRatio, zoomBase);
+
+    if (k === zoom) {
+      return; // изменилась ширина окна, а не масштаб страницы; или новое значение devicePixelRatio ещё не пришло
+    }
+
+    applyZoom(k);
+  }
+
+  // Масштаб страницы меняет devicePixelRatio, но resize может прийти раньше нового значения. Поэтому его ждёт media
+  // query по разрешению: она меняется вместе с devicePixelRatio
+  function watchZoom() {
+    const query = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+
+    if (!query.addEventListener) {
+      return; // старый браузер: остаётся ждать resize
+    }
+
+    query.addEventListener('change', () => {
+      followZoom();
+      watchZoom(); // разрешение изменилось — следующее ждёт уже новое
+    });
+  }
+
   function onScroll() {
     const current = Math.max(0, Math.min(indexAt(track.scrollLeft, track.clientWidth), originals.length - 1));
 
@@ -252,7 +418,16 @@ window.ImageLightbox = (function () {
   }
 
   function onKey(event) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    // увеличенную картинку стрелки двигают; листают её тогда с Shift
+    const pan = event.shiftKey ? null : panTarget(event.key, track.children[index]);
+
+    if (pan) {
+      event.preventDefault();
+      smoothScroll(track.children[index], pan.left, pan.top);
       return;
     }
 
@@ -338,11 +513,14 @@ window.ImageLightbox = (function () {
 
     window.addEventListener('popstate', hide);
     window.addEventListener('resize', () => {
-      // ширина слайда изменилась — прокрутка держится на том же слайде
       if (dialog.open) {
+        // ширина слайда изменилась — прокрутка держится на том же слайде
         track.scrollLeft = index * track.clientWidth;
+        followZoom();
       }
     });
+
+    watchZoom();
   }
 
   function init() {
@@ -372,7 +550,10 @@ window.ImageLightbox = (function () {
     });
   }
 
-  return {init, stepIndex, indexAt, clickCloses, plainClick};
+  return {
+    init, stepIndex, indexAt, clickCloses, plainClick,
+    zoomFactor, zoomedLimits, panTarget, visibleCentre, centreShift,
+  };
 })();
 
 $(document).ready(function () {
