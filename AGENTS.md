@@ -340,6 +340,7 @@ deploy/                             # production configs: Tomcat, systemd unit, 
 ## Git & Commit Rules
 
 * **Wait for Approval:** Do not push changes without explicit user confirmation.
+* **Commits are allowed:** Create local commits without asking for confirmation — approval is only required for `git push`.
 * Update the copyright year in all modified files to 2026.
 
 ### Commit Message
