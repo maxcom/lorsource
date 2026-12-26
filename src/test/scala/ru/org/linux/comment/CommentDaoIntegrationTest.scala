@@ -268,7 +268,7 @@ class CommentDaoIntegrationTest extends FunSuite with TransactionalTestSupport:
       sql"""INSERT INTO del_info (msgid, delby, reason, deldate, bonus)
             VALUES ($newTopicId, $testUserId, 'topic reason', CURRENT_TIMESTAMP, -5)""".update.apply()
 
-    val result = commentDao.getDeletedComments(testUserId, DeletedCommentsFilterEnum.ALL, 0)
+    val result = commentDao.getDeletedComments(testUserId, DeletedCommentsFilterEnum.ALL, 0, 50)
     val item = result.find(_.commentId == commentId)
     assert(item.isDefined, "Should find comment deleted with its topic")
     assertEquals(item.get.reason, null, "No reason from comdel when comment not individually deleted")

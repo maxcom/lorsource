@@ -208,10 +208,18 @@ class CommentDao(springDB: SpringDB):
     *
     * @param userId
     *   идентификационный номер пользователя
+    * @param offset
+    *   сдвиг относительно начала
+    * @param limit
+    *   сколько комментариев вернуть
     * @return
     *   список удалённых комментариев пользователя
     */
-  def getDeletedComments(userId: Int, filter: DeletedCommentsFilterEnum, offset: Int): Seq[CommentsListItem] =
+  def getDeletedComments(
+      userId: Int,
+      filter: DeletedCommentsFilterEnum,
+      offset: Int,
+      limit: Int): Seq[CommentsListItem] =
     val filterClause: SQLSyntax =
       filter match
         case DeletedCommentsFilterEnum.ALL =>
@@ -233,7 +241,7 @@ class CommentDao(springDB: SpringDB):
             LEFT JOIN del_info topdel ON topdel.msgid=topics.id
             WHERE comments.userid=$userId AND (comments.deleted OR topics.deleted) AND ${filterClause}
             ORDER BY COALESCE(comdel.delDate, topdel.delDate) DESC NULLS LAST, comments.id DESC
-            LIMIT 50 OFFSET ${offset}"""
+            LIMIT ${limit} OFFSET ${offset}"""
         .map(rs =>
           CommentsListItem(
             gtitle = rs.string("gtitle"),

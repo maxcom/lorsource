@@ -24,6 +24,7 @@ import org.springframework.web.servlet.view.RedirectView
 
 import ru.org.linux.auth.AuthUtil.ModeratorOnly
 import ru.org.linux.user.{UserErrorException, UserNotFoundException, UserService}
+import ru.org.linux.util.Page
 
 @Controller
 class ShowCommentsController(userService: UserService, commentService: CommentReadService):
@@ -79,10 +80,11 @@ class ShowCommentsController(userService: UserService, commentService: CommentRe
       mv.getModel.put("user", user)
       mv.getModel.put("filter", filter.value)
       mv.getModel.put("title", makeTitle(nick, filter))
-      val deleted = commentService.getDeletedComments(user, filter, offset)
-      mv.getModel.put("deletedList", deleted.asJava)
+      // строка сверх страницы показывает, существует ли следующая
+      val page = Page.of(commentService.getDeletedComments(user, filter, offset, PageSize + 1), PageSize)
+      mv.getModel.put("deletedList", page.items.asJava)
 
-      if offset < MaxOffset && deleted.size == PageSize then
+      if page.hasMore && offset < MaxOffset then
         mv.getModel.put("nextLink", buildUrl(nick, offset + PageSize, filter))
 
       if offset >= PageSize then

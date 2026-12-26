@@ -32,7 +32,7 @@ import ru.org.linux.auth.AuthUtil.{AuthorizedOnly, MaybeAuthorized}
 import ru.org.linux.realtime.RealtimeEventHub
 import ru.org.linux.site.BadInputException
 import ru.org.linux.user.UserEvent.NoReaction
-import ru.org.linux.util.StringUtil
+import ru.org.linux.util.{Page, StringUtil}
 
 object UserEventController:
   private[user] def isValidClickRange(firstEvent: UserEvent, lastEvent: UserEvent): Boolean =
@@ -196,10 +196,9 @@ class UserEventController(
       if list.nonEmpty then
         params.put("topId", prepared.view.map(_.lastId).max)
 
-      val sliced = prepared.slice(offset, offset + topics).take(topics)
-
-      params.put("topicsList", sliced.asJava)
-      params.put("hasMore", sliced.size == topics)
+      // события читаются все сразу, поэтому о следующей странице знает длина списка, а не заполненность этой
+      params.put("topicsList", prepared.slice(offset, offset + topics).asJava)
+      params.put("hasMore", offset + topics < prepared.size)
 
       if !currentUser.profile.oldNotifications then
         new ModelAndView("show-replies-new", params.asJava)
@@ -267,12 +266,14 @@ class UserEventController(
         val user = userService.getUser(nick)
         params.put("filterValues", userEventService.getEventTypes(user).asJava)
 
-        val list = userEventService.getUserEvents(user, showPrivate = true, topics, offset, eventFilter)
-        val prepared = prepareService.prepareSimple(list, withText = false)
+        // строка сверх страницы показывает, существует ли следующая; готовятся к показу только строки самой страницы
+        val page = Page.of(
+          userEventService.getUserEvents(user, showPrivate = true, topics + 1, offset, eventFilter),
+          topics)
 
         params.put("isMyNotifications", false)
-        params.put("topicsList", prepared.asJava)
-        params.put("hasMore", list.size == topics)
+        params.put("topicsList", prepareService.prepareSimple(page.items, withText = false).asJava)
+        params.put("hasMore", page.hasMore)
 
         new ModelAndView("show-replies", params.asJava)
       end if

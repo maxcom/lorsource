@@ -87,11 +87,18 @@ class CommentReadService(commentDao: CommentDao, springDB: SpringDB):
     *
     * @param user
     *   объект пользователя
+    * @param offset
+    *   сдвиг относительно начала
+    * @param limit
+    *   сколько комментариев вернуть
     * @return
     *   список удалённых комментариев пользователя
     */
-  def getDeletedComments(user: User, filter: DeletedCommentsFilterEnum, offset: Int): Seq[CommentsListItem] =
-    commentDao.getDeletedComments(user.id, filter, offset)
+  def getDeletedComments(
+      user: User,
+      filter: DeletedCommentsFilterEnum,
+      offset: Int,
+      limit: Int): Seq[CommentsListItem] = commentDao.getDeletedComments(user.id, filter, offset, limit)
 
   def hasDeletedComments(user: User): Boolean = commentDao.hasDeletedComments(user.id)
 
