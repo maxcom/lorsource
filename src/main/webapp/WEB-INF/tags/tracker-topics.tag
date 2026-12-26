@@ -55,7 +55,7 @@
             --%></c:if><span class="hideon-desktop">${groupLink}</span>)
         </td>
         <td class="dateinterval">
-          <lor:dateinterval date="${msg.postdate}"/>, <lor:user user="${msg.author}"/>
+          <lor:dateinterval date="${msg.postdate}"/>, <c:choose><c:when test="${msg.commitLast}">подтверждён</c:when><c:otherwise><lor:user user="${msg.author}"/></c:otherwise></c:choose>
         </td>
         <td class='numbers'>
           <c:choose>

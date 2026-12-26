@@ -201,6 +201,15 @@ class GroupListDao(springDB: SpringDB):
       else
         sqls"COALESCE(t.commitdate, t.postdate)"
 
+    /** Строка топика датирована подтверждением (commitdate, а не postdate): в «Последнем сообщении» вместо автора
+      * выводится «подтверждён»
+      */
+    val topicCommitLast: SQLSyntax =
+      if sortByTopic then
+        sqls"false"
+      else
+        sqls"t.commitdate IS NOT NULL"
+
     val userId =
       if session.authorized && !showIgnored then
         Some(session.userOpt.get.id)
@@ -241,7 +250,8 @@ class GroupListDao(springDB: SpringDB):
         t.userid as author, t.id, t.stat1 AS stat1, gtitle, t.title AS title,
         comments.id as cid, comments.userid AS last_comment_by, t.resolved as resolved,
         section, urlname, comments.postdate as comment_postdate, smod, t.moderate,
-        t.sticky, t.postdate as topic_postdate, t.deleted, t.postscore as topic_postscore
+        t.sticky, t.postdate as topic_postdate, t.deleted, t.postscore as topic_postscore,
+        false as commit_last
         FROM topics AS t JOIN comments ON (t.id=comments.topic)
         WHERE t.postscore IS DISTINCT FROM ${TopicPermissionService.POSTSCORE_HIDE_COMMENTS}
         AND comments.id=(SELECT id FROM comments WHERE NOT deleted AND comments.topic=t.id
@@ -252,7 +262,7 @@ class GroupListDao(springDB: SpringDB):
         t.userid as author, t.id, t.stat1 AS stat1, gtitle, t.title AS title,
         0, 0, t.resolved as resolved, section, urlname,
         $topicDate as comment_postdate, smod, t.moderate, t.sticky,
-        t.postdate as topic_postdate, t.deleted, t.postscore as topic_postscore
+        t.postdate as topic_postdate, t.deleted, t.postscore as topic_postscore, $topicCommitLast as commit_last
         FROM topics AS t $whereTopicInterval) as tracker ORDER BY id, comment_postdate DESC) tracker $outerSortLimit"""
         .map(mapTopicsListItem)
         .list
@@ -273,6 +283,7 @@ class GroupListDao(springDB: SpringDB):
       groupUrlName = rs.string("urlname"),
       postdate = rs.timestamp("comment_postdate"),
       uncommited = rs.booleanOpt("smod").getOrElse(false) && !rs.booleanOpt("moderate").getOrElse(false),
+      commitLast = rs.booleanOpt("commit_last").getOrElse(false),
       deleted = rs.booleanOpt("deleted").getOrElse(false),
       sticky = rs.booleanOpt("sticky").getOrElse(false),
       topicPostscore = rs.intOpt("topic_postscore").getOrElse(TopicPermissionService.POSTSCORE_UNRESTRICTED)

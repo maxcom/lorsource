@@ -395,6 +395,7 @@ class TopicPrepareService(
     val postdate = item.postdate
     val sticky = item.sticky
     val uncommited = item.uncommited
+    val commitLast = item.commitLast
     val pages = Topic.pageCount(stat1, session.profile.messages)
 
     val tags = topicTagService.getTagsForTitle(msgid)
@@ -415,6 +416,7 @@ class TopicPrepareService(
       groupUrlName,
       postdate,
       uncommited,
+      commitLast,
       pages,
       tags.asJava,
       deleted,

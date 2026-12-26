@@ -141,9 +141,65 @@ class GroupListDaoIntegrationTest extends FunSuite with TransactionalTestSupport
     val after = groupListDao.getTrackerTopics(TrackerFilterEnum.ALL, 0)(using anonymousSession)
     assert(after.exists(_.topicId == topicId), "подтверждённый топик должен попасть в трекер")
     assertEquals(after.head.topicId, topicId, "подтверждённый топик должен подняться на первое место (по commitdate)")
+    assert(after.head.commitLast, "строка подтверждённого топика без комментариев датирована подтверждением")
 
     val groupTracker = groupListDao.getGroupTrackerTopics(GalleryGroupId, 0, None)(using anonymousSession)
     assert(groupTracker.exists(_.topicId == topicId), "подтверждённый топик должен попасть в активные темы группы")
+    assert(
+      groupTracker.exists(row => row.topicId == topicId && row.commitLast),
+      "в активных темах группы строка тоже датирована подтверждением")
+
+    val newTopics =
+      groupListDao.getGroupListTopics(
+        GalleryGroupId,
+        0,
+        showIgnored = false,
+        showDeleted = false,
+        yearMonth = None,
+        tagId = None)(using anonymousSession)
+    assert(newTopics.exists(_.topicId == topicId), "подтверждённый топик должен попасть в новые темы группы")
+    assert(
+      newTopics.forall(!_.commitLast),
+      "новые темы сортируются по дате топика — подтверждение не датировало строку")
+
+  test("trackerCommitLastOnlyWhenConfirmationIsTheLastEvent"):
+    val commenterId = springDB.run:
+      sql"SELECT id FROM users WHERE nick = 'svu'".map(rs => rs.int(1)).single.apply().get
+
+    val (uncommitedId, commentedId) = springDB.run:
+      val uncommitedId = sql"select nextval('s_msgid') as msgid".map(rs => rs.int("msgid")).single.apply().get
+      sql"""INSERT INTO topics (id, groupid, userid, title, moderate, postdate, lastmod, deleted, draft)
+            VALUES ($uncommitedId, $GalleryGroupId, 1, 'Неподтверждённый топик', 'f', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+                    'f', 'f')""".update.apply()
+
+      // подтверждён час назад, комментарий оставлен только что: строка датирована комментарием
+      val commentedId = sql"select nextval('s_msgid') as msgid".map(rs => rs.int("msgid")).single.apply().get
+      sql"""INSERT INTO topics (id, groupid, userid, title, moderate, commitby, commitdate, postdate, lastmod, deleted, draft)
+            VALUES ($commentedId, $GalleryGroupId, 1, 'Подтверждённый топик со свежим комментарием', 't', 1,
+                    CURRENT_TIMESTAMP - '1 hour'::interval, CURRENT_TIMESTAMP - '2 hours'::interval, CURRENT_TIMESTAMP,
+                    'f', 'f')""".update.apply()
+
+      val commentId = sql"select nextval('s_msgid') as msgid".map(rs => rs.int("msgid")).single.apply().get
+      sql"""INSERT INTO comments (id, userid, title, postdate, replyto, deleted, topic, postip, ua_id)
+            VALUES ($commentId, $commenterId, 'Комментарий новее подтверждения', CURRENT_TIMESTAMP, NULL, 'f', $commentedId,
+                    '127.0.0.1'::inet, create_user_agent('GroupListDaoIntegrationTest'))""".update.apply()
+      sql"INSERT INTO msgbase (id, message) VALUES ($commentId, 'комментарий новее подтверждения')".update.apply()
+
+      (uncommitedId, commentedId)
+
+    val rows = groupListDao.getTrackerTopics(TrackerFilterEnum.ALL, 0)(using anonymousSession)
+
+    val uncommited = rows
+      .find(_.topicId == uncommitedId)
+      .getOrElse(fail("неподтверждённый топик должен попадать в трекер с фильтром ALL"))
+    assert(uncommited.uncommited)
+    assert(!uncommited.commitLast, "строка неподтверждённого топика датирована созданием — выводится автор")
+
+    val commented = rows
+      .find(_.topicId == commentedId)
+      .getOrElse(fail("подтверждённый топик со свежим комментарием должен попадать в трекер"))
+    assertEquals(commented.lastCommentBy, Some(commenterId))
+    assert(!commented.commitLast, "комментарий новее подтверждения — выводится автор комментария")
 
 end GroupListDaoIntegrationTest
 

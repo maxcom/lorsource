@@ -47,6 +47,9 @@ case class PreparedTopicsListItem(
     postdate: Timestamp,
     @BooleanBeanProperty
     uncommited: Boolean,
+    /** Подтверждение — последнее событие топика: строка датирована commitdate, а не сообщением */
+    @BooleanBeanProperty
+    commitLast: Boolean,
     @BeanProperty
     pages: Int,
     @BeanProperty

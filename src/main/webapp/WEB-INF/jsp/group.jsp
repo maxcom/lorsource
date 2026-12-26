@@ -217,7 +217,7 @@
   </td>
 
   <td class="dateinterval">
-    <lor:dateinterval date="${topic.postdate}"/>, <lor:user user="${topic.author}"/>
+    <lor:dateinterval date="${topic.postdate}"/>, <c:choose><c:when test="${topic.commitLast}">подтверждён</c:when><c:otherwise><lor:user user="${topic.author}"/></c:otherwise></c:choose>
   </td>
 
   <td class=numbers>

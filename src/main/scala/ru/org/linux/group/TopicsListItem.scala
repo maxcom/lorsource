@@ -29,6 +29,8 @@ case class TopicsListItem(
     groupUrlName: String,
     postdate: Timestamp,
     uncommited: Boolean,
+    /** Подтверждение — последнее событие топика: строка датирована commitdate, а не сообщением */
+    commitLast: Boolean,
     deleted: Boolean,
     sticky: Boolean,
     topicPostscore: Int)

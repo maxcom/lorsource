@@ -65,7 +65,7 @@
 
       <div class="tracker-last">
         <p>
-          <lor:user user="${msg.author}"/>, <lor:dateinterval date="${msg.postdate}" compact="true"/>
+          <c:choose><c:when test="${msg.commitLast}">подтверждён</c:when><c:otherwise><lor:user user="${msg.author}"/></c:otherwise></c:choose>, <lor:dateinterval date="${msg.postdate}" compact="true"/>
         </p>
       </div>
     </a>
