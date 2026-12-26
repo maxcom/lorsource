@@ -201,6 +201,44 @@ class GroupListDaoIntegrationTest extends FunSuite with TransactionalTestSupport
     assertEquals(commented.lastCommentBy, Some(commenterId))
     assert(!commented.commitLast, "комментарий новее подтверждения — выводится автор комментария")
 
+  test("groupListsOpenOneYear"):
+    // подтверждённые темы без комментариев: и в «Новых», и в «Активных» строка датирована датой темы
+    val (nineMonthsAgo, thirteenMonthsAgo) = springDB.run:
+      val nineMonthsAgo = sql"select nextval('s_msgid') as msgid".map(rs => rs.int("msgid")).single.apply().get
+      sql"""INSERT INTO topics (id, groupid, userid, title, moderate, postdate, lastmod, deleted, draft)
+            VALUES ($nineMonthsAgo, $GalleryGroupId, 1, 'Тема девятимесячной давности', 't',
+                    CURRENT_TIMESTAMP - '9 months'::interval, CURRENT_TIMESTAMP - '9 months'::interval, 'f', 'f')"""
+        .update
+        .apply()
+
+      val thirteenMonthsAgo = sql"select nextval('s_msgid') as msgid".map(rs => rs.int("msgid")).single.apply().get
+      sql"""INSERT INTO topics (id, groupid, userid, title, moderate, postdate, lastmod, deleted, draft)
+            VALUES ($thirteenMonthsAgo, $GalleryGroupId, 1, 'Тема год и месяц назад', 't',
+                    CURRENT_TIMESTAMP - '13 months'::interval, CURRENT_TIMESTAMP - '13 months'::interval, 'f', 'f')"""
+        .update
+        .apply()
+
+      (nineMonthsAgo, thirteenMonthsAgo)
+
+    val newTopics =
+      groupListDao.getGroupListTopics(
+        GalleryGroupId,
+        0,
+        showIgnored = false,
+        showDeleted = false,
+        yearMonth = None,
+        tagId = None)(using anonymousSession)
+
+    assert(
+      newTopics.exists(_.topicId == nineMonthsAgo),
+      "список открывается за год: тема девятимесячной давности ещё в нём")
+    assert(!newTopics.exists(_.topicId == thirteenMonthsAgo), "тема старше года — только в архиве по месяцам")
+
+    val activeTopics = groupListDao.getGroupTrackerTopics(GalleryGroupId, 0, None)(using anonymousSession)
+
+    assert(activeTopics.exists(_.topicId == nineMonthsAgo), "тема девятимесячной давности входит в «Активные»")
+    assert(!activeTopics.exists(_.topicId == thirteenMonthsAgo), "тема старше года не входит в «Активные»")
+
 end GroupListDaoIntegrationTest
 
 @Configuration @ImportResource(Array("classpath:database.xml", "classpath:common.xml"))

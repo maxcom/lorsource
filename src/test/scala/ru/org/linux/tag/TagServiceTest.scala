@@ -15,6 +15,8 @@
 
 package ru.org.linux.tag
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.CompletableFuture
 
 import scala.concurrent.Await
@@ -223,6 +225,29 @@ class TagServiceTest extends FunSuite:
 
     val aggregation = captor.getValue.aggregations().get("active").terms()
     assertEquals(aggregation.exclude().terms(), java.util.List.of("linux"))
+
+  test("getActiveTopTags: активный тег — не меньше 20 тем за последний год"):
+    val client = mock(classOf[OpenSearchAsyncClient])
+    stubSearch(client, "active", makeSterms, "active1", "active2", "active3", "active4")
+    val service = makeService(client)
+
+    Await.result(service.getActiveTopTags(makeSection, None, None, 500.millis.fromNow), 10.seconds)
+
+    val captor = ArgumentCaptor.forClass(classOf[SearchRequest])
+    verify(client).search(captor.capture(), any[Class[Void]]())
+
+    assertEquals(captor.getValue.aggregations().get("active").terms().minDocCount(), java.lang.Long.valueOf(20L))
+
+    // окно — от сегодняшнего дня год назад
+    val ranges = captor.getValue.query().bool().filter().asScala.filter(_.isRange).map(_.range())
+    val from = ranges
+      .find(_.field() == "postdate")
+      .getOrElse(fail("в запросе нет фильтра по postdate"))
+      .gte()
+      .toString
+      .replace("\"", "")
+
+    assertEquals(from, LocalDate.now().minusYears(1).format(DateTimeFormatter.ISO_LOCAL_DATE))
 
   test("getActiveTopTags: меньше четырёх тегов — пустой список"):
     val client = mock(classOf[OpenSearchAsyncClient])

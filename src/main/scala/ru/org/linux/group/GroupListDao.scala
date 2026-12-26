@@ -38,16 +38,22 @@ object GroupListDao:
 
   private val NoUncommited: SQLSyntax = sqls"AND (topics.moderate OR NOT sections.moderate)"
 
+  /** Списки тем группы — «Новые» и «Активные» — открываются за этот срок; более старые темы показывает архив по месяцам
+    */
+  private val TopicListsPeriod: SQLSyntax = sqls"'1 year'::interval"
+
 @Repository
 class GroupListDao(springDB: SpringDB):
 
   def getGroupTrackerTopics(groupid: Int, offset: Int, tagId: Option[Int])(using
       session: AnySession): Seq[TopicsListItem] =
+    val period = GroupListDao.TopicListsPeriod
+
     val partFilter = SQLSyntax.join(
       Seq(
         sqls"AND topics.groupid = ${groupid}",
         tagId.map(t => sqls"AND topics.id IN (SELECT msgid FROM tags WHERE tagid=${t})").getOrElse(SQLSyntax.empty),
-        sqls"AND lastmod > CURRENT_TIMESTAMP - '6 month'::interval"
+        sqls"AND lastmod > CURRENT_TIMESTAMP - $period"
       ),
       sqls" "
     )
@@ -57,8 +63,8 @@ class GroupListDao(springDB: SpringDB):
       topics = session.profile.topics,
       offset = offset,
       sortByTopic = false,
-      commentInterval = sqls"AND comments.postdate > CURRENT_TIMESTAMP - '6 month'::interval",
-      topicInterval = sqls"COALESCE(t.commitdate, t.postdate) > CURRENT_TIMESTAMP - '6 month'::interval",
+      commentInterval = sqls"AND comments.postdate > CURRENT_TIMESTAMP - $period",
+      topicInterval = sqls"COALESCE(t.commitdate, t.postdate) > CURRENT_TIMESTAMP - $period",
       showIgnored = false,
       showDeleted = false,
       showUncommited = false
@@ -72,11 +78,13 @@ class GroupListDao(springDB: SpringDB):
       showDeleted: Boolean,
       yearMonth: Option[(Int, Int)],
       tagId: Option[Int])(using session: AnySession): Seq[TopicsListItem] =
+    val period = GroupListDao.TopicListsPeriod
+
     val dateInterval: SQLSyntax = yearMonth
       .map { (year, month) =>
         sqls"postdate >= make_date(${year}, ${month}, 1)::timestamp AND postdate < make_date(${year}, ${month}, 1)::timestamp + '1 month'::interval"
       }
-      .getOrElse(sqls"postdate > CURRENT_TIMESTAMP - '6 month'::interval")
+      .getOrElse(sqls"postdate > CURRENT_TIMESTAMP - $period")
 
     val partFilter = SQLSyntax.join(
       Seq(

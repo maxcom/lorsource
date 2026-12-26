@@ -308,8 +308,9 @@ class TagService(
           a.terms(st =>
             st.field("tag")
               .size(MaxActiveTags)
-              .minDocCount(10)
-              .exclude(TermsExclude.of(e => e.terms(ExcludedActiveTags.asJava)))))
+              .minDocCount(MinActiveTagTopics)
+              .exclude(TermsExclude.of(e => e.terms(ExcludedActiveTags.asJava))))
+      )
       .build()
 
     searchClient
@@ -373,6 +374,9 @@ object TagService:
 
   /** Меньше этого числа блок «Активные теги» выглядит случайным набором */
   private val MinActiveTags = 4
+
+  /** Активным считается тег, которым за год отмечено не меньше стольких тем */
+  private val MinActiveTagTopics = 20L
 
   /** Больше этого числа тегов у OpenSearch не запрашиваем */
   private val MaxActiveTags = 12
