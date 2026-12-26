@@ -306,6 +306,16 @@ reaches the user — name the fact and who is allowed («топик удален
   turns into `c  ` and is not found (404). Tag names in a query string go through `<c:param>` (JSTL encodes with
   `URLEncoder`: `+` → `%2B`) or are encoded in the controller
 
+### Pagination
+
+- A list page shows «следующие» only when the next page exists: fetch `pageSize + 1` rows and hand them to
+  `Page.of(rows, pageSize)` (`ru.org.linux.util`); the link comes from `hasMore`. A full page is not evidence of a next
+  one — the last page may be full, and the link from it led to an empty list or to 404
+- Lists whose empty page is a 404 (`/people/{nick}/`, the topic list of a tag) must never link past their end; the list
+  methods of `GroupListDao` take `extra` for the spare row
+- Topic lists are paged down to `TopicListService.MaxOffset`: `TopicListService.fixOffset` clamps the offset and the
+  link disappears at the same value — keep the two in one place, not as a literal in a JSP
+
 ### Database Access
 
 - ScalikeJDBC; connections/transactions managed by Spring
