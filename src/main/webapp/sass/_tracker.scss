@@ -321,6 +321,112 @@ $grid_padding: 0.4em;
   }
 }
 
+/*
+ * Фильтр списка тем форума по тегу (group-new.jsp): «все» и активные теги группы — кнопки в одну строку над списком
+ * тем, с цветами остальных кнопок страницы. Не поместившиеся кнопки уходят за горизонтальную прокрутку: свайпом и
+ * трекпадом листается сама лента, родная полоса прокрутки спрятана, а по краям, когда есть куда листать, стоят
+ * стрелки. Стрелки и модификаторы more-left / more-right ставит tag-filter.js; без него лента просто обрезается.
+ */
+.tag-filter {
+  position: relative;
+
+  // своё форматирование: иначе отрицательные поля ленты схлопываются сквозь блок, тот остаётся выше кнопок на эти
+  // поля, и стрелки (height: 100%) выходят за ряд кнопок
+  display: flow-root;
+}
+
+#bd .tag-filter__nav {
+  display: flex;
+  flex-wrap: nowrap;
+
+  // промежуток шире, чем между кнопками в рядах страницы: рядом лежащие кнопки 28px высотой неудобно различать
+  // пальцем
+  gap: 0.6em;
+  list-style: none;
+
+  // контейнер прокрутки обрезает всё, что выходит за его край: подсветка кнопки при наведении и контур фокуса
+  // (2px за краем кнопки) сверху и снизу уходили под обрезку. Поле даёт им место, а отрицательное поле возвращает
+  // ряду прежние размер и положение
+  padding: 3px;
+  margin: -3px;
+  overflow-x: auto;
+
+  // родная полоса прокрутки налезала на кнопки
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+// пункты списка внутри #bd несут общие отступы темы: margin-left, поля и line-height: 3 от nav. Из-за них ряд был
+// вдвое выше кнопок, первая кнопка отстояла от края, а стрелки получались большими
+#bd .tag-filter__item {
+  display: flex;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// край ленты под стрелкой растворяется; --tag-filter-edge — его ширина, её задаёт tag-filter.js по размеру стрелки
+.tag-filter--more-left .tag-filter__nav {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--tag-filter-edge, 3em));
+  mask-image: linear-gradient(to right, transparent, #000 var(--tag-filter-edge, 3em));
+}
+
+.tag-filter--more-right .tag-filter__nav {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--tag-filter-edge, 3em));
+  mask-image: linear-gradient(to left, transparent, #000 var(--tag-filter-edge, 3em));
+}
+
+.tag-filter--more-left.tag-filter--more-right .tag-filter__nav {
+  -webkit-mask-image:
+    linear-gradient(
+      to right, transparent, #000 var(--tag-filter-edge, 3em), #000 calc(100% - var(--tag-filter-edge, 3em)),
+      transparent);
+  mask-image:
+    linear-gradient(
+      to right, transparent, #000 var(--tag-filter-edge, 3em), #000 calc(100% - var(--tag-filter-edge, 3em)),
+      transparent);
+}
+
+#bd .tag-filter .btn {
+  // расстояние между кнопками задаёт gap ленты
+  margin: 0;
+}
+
+#bd .tag-filter .tag-filter__arrow {
+  // круг высотой ряда кнопок
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  // знак «<» крупнее текста кнопок, иначе в маленьком круге он плохо различим
+  font-size: 1.25em;
+  line-height: 1;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.35);
+}
+
+.tag-filter__arrow--prev {
+  left: 0;
+}
+
+.tag-filter__arrow--next {
+  right: 0;
+}
+
+#bd .tag-filter--more-left .tag-filter__arrow--prev,
+#bd .tag-filter--more-right .tag-filter__arrow--next {
+  display: inline-flex;
+}
+
 .comments {
   a {
     text-decoration: none;

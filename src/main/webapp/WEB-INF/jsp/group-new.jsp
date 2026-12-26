@@ -30,13 +30,14 @@
 <%--@elvariable id="url" type="java.lang.String"--%>
 <%--@elvariable id="groupInfo" type="ru.org.linux.group.PreparedGroupInfo"--%>
 <%--@elvariable id="hasNext" type="java.lang.Boolean"--%>
+<%--@elvariable id="tagTabs" type="java.util.List<ru.org.linux.group.TagTab>"--%>
+<%--@elvariable id="tab" type="ru.org.linux.group.TagTab"--%>
 <%@ taglib tagdir="/WEB-INF/tags" prefix="lor" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%@ taglib prefix="l" uri="http://www.linux.org.ru" %>
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <%@ taglib prefix="ftm" uri="http://java.sun.com/jsp/jstl/fmt" %>
-<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 
 <jsp:include page="/WEB-INF/jsp/head.jsp"/>
 <script type="text/javascript">
@@ -76,25 +77,27 @@
 </h1>
 
 <nav>
-  <spring:url value="${group.url}" var="newUrl">
+  <%-- адреса с тегом собираются через c:param: spring:param оставляет в имени тега «+» как есть («c++»), и по адресу
+       тег не находится --%>
+  <c:url value="${group.url}" var="newUrl">
     <c:if test="${tag!=null}">
-      <spring:param name="tag" value="${tag.name}"/>
+      <c:param name="tag" value="${tag.name}"/>
     </c:if>
-  </spring:url>
+  </c:url>
 
-  <spring:url value="${group.url}" var="activeUrl">
-    <spring:param name="lastmod" value="true"/>
+  <c:url value="${group.url}" var="activeUrl">
+    <c:param name="lastmod" value="true"/>
     <c:if test="${tag!=null}">
-      <spring:param name="tag" value="${tag.name}"/>
+      <c:param name="tag" value="${tag.name}"/>
     </c:if>
-  </spring:url>
+  </c:url>
 
-  <spring:url value="add.jsp" var="addUrl">
-    <spring:param name="group" value="${group.id}"/>
+  <c:url value="add.jsp" var="addUrl">
+    <c:param name="group" value="${group.id}"/>
     <c:if test="${tag!=null}">
-      <spring:param name="tags" value="${tag.name}"/>
+      <c:param name="tags" value="${tag.name}"/>
     </c:if>
-  </spring:url>
+  </c:url>
 
   <c:if test="${year!=null}">
     <a class="btn btn-default" href="${newUrl}">Новые</a>
@@ -147,7 +150,31 @@
 </nav>
 
 <c:if test="${year == null && offset==0}">
-  <lor:groupinfo group="${groupInfo}" activeTags="${activeTags}"/>
+  <%-- со вкладками тегов строка «Активные теги» в описании не нужна --%>
+  <c:choose>
+    <c:when test="${empty tagTabs}">
+      <lor:groupinfo group="${groupInfo}" activeTags="${activeTags}"/>
+    </c:when>
+    <c:otherwise>
+      <%-- пустой список обязателен: без атрибута тег возьмёт activeTags из модели — одноимённый атрибут запроса --%>
+      <lor:groupinfo group="${groupInfo}" activeTags="${[]}"/>
+    </c:otherwise>
+  </c:choose>
+</c:if>
+
+<%-- фильтр списка тем по тегу: на всех страницах списка, каждая кнопка ведёт на первую страницу, сохраняя вид
+     («Активные») и фильтр игнорируемых; кнопки прокрутки по краям добавляет tag-filter.js --%>
+<c:if test="${not empty tagTabs}">
+  <nav class="tag-filter" aria-label="Фильтр по тегам">
+    <ul class="tag-filter__nav">
+      <c:forEach items="${tagTabs}" var="tab">
+        <li class="tag-filter__item">
+          <a class="btn btn-small<c:if test="${tab.current}"> btn-selected</c:if><c:if test="${not tab.current}"> btn-default</c:if>"
+             href="${fn:escapeXml(tab.url)}"<c:if test="${tab.current}"> aria-current="page"</c:if>><c:out value="${tab.label}"/></a>
+        </li>
+      </c:forEach>
+    </ul>
+  </nav>
 </c:if>
 
 <div class=tracker>
@@ -215,39 +242,39 @@
   <div class="nav">
     <div style="float: left">
       <c:if test="${prevPage>=0}">
-        <spring:url value="${url}" var="prevUrl">
+        <c:url value="${url}" var="prevUrl">
           <c:if test="${lastmod}">
-            <spring:param name="lastmod" value="true"/>
+            <c:param name="lastmod" value="true"/>
           </c:if>
           <c:if test="${showIgnored}">
-            <spring:param name="showignored" value="true"/>
+            <c:param name="showignored" value="true"/>
           </c:if>
           <c:if test="${prevPage > 0}">
-            <spring:param name="offset" value="${prevPage}"/>
+            <c:param name="offset" value="${prevPage}"/>
           </c:if>
           <c:if test="${tag!=null}">
-            <spring:param name="tag" value="${tag.name}"/>
+            <c:param name="tag" value="${tag.name}"/>
           </c:if>
-        </spring:url>
+        </c:url>
 
         <a rel="prev" href="${prevUrl}">← предыдущие</a>
       </c:if>
     </div>
     <div style="float: right">
       <c:if test="${hasNext}">
-        <spring:url value="${url}" var="nextUrl">
+        <c:url value="${url}" var="nextUrl">
           <c:if test="${lastmod}">
-            <spring:param name="lastmod" value="true"/>
+            <c:param name="lastmod" value="true"/>
           </c:if>
           <c:if test="${showIgnored}">
-            <spring:param name="showignored" value="true"/>
+            <c:param name="showignored" value="true"/>
           </c:if>
           <c:if test="${tag!=null}">
-            <spring:param name="tag" value="${tag.name}"/>
+            <c:param name="tag" value="${tag.name}"/>
           </c:if>
 
-          <spring:param name="offset" value="${nextPage}"/>
-        </spring:url>
+          <c:param name="offset" value="${nextPage}"/>
+        </c:url>
 
         <a rel="next" href="${nextUrl}">следующие →</a>
       </c:if>

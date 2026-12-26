@@ -296,6 +296,16 @@ reaches the user — name the fact and who is allowed («топик удален
   (`typeMismatch`/`methodInvocation`) and leaves the property `null`, so a controller-level `@ExceptionHandler` for
   that exception does not fire for a bad parameter value
 
+### JSP
+
+- An optional attribute that the caller of a tag file does not pass is not empty: EL inside the tag file goes on to the
+  request attributes and finds the model attribute of the same name (`groupinfo.tag` rendered the active tags of the
+  model when `group-new.jsp` passed no `activeTags`). To switch such a fragment off, pass an empty value explicitly
+  (`activeTags="${[]}"`)
+- `<spring:param>` leaves `+` in a value as it is, and the container decodes it as a space: a tag named `c++` in `tag=`
+  turns into `c  ` and is not found (404). Tag names in a query string go through `<c:param>` (JSTL encodes with
+  `URLEncoder`: `+` → `%2B`) or are encoded in the controller
+
 ### Database Access
 
 - ScalikeJDBC; connections/transactions managed by Spring

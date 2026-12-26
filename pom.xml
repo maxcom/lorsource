@@ -723,6 +723,7 @@
               <includes>
                 <include>timezone.js</include>
                 <include>navigation.js</include>
+                <include>tag-filter.js</include>
                 <include>memories.js</include>
                 <include>reactions.js</include>
                 <include>forms.js</include>
