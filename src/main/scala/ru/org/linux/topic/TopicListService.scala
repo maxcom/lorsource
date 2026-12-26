@@ -28,7 +28,14 @@ import ru.org.linux.user.User
 
 @Service
 object TopicListService:
+  /** Глубина листания списков тем: `fixOffset` не пускает дальше, и на странице с таким `offset` ссылки «следующие» нет
+    */
   val MaxOffset = 300
+
+  /** Тем на странице там, где размер страницы не зависит от профиля пользователя: списки тем пользователя, раздела и
+    * тега вне форума. Те же 20 — шаг ссылок листания в user-topics.jsp и view-news.jsp.
+    */
+  val TopicsPerPage = 20
 
   def fixOffset(offset: Int): Int =
     if offset < 0 then
@@ -85,10 +92,16 @@ class TopicListService(tagService: TagService, topicListDao: TopicListDao, secti
     topicListDao.getTopics(dto)
   end getTopicsFeed
 
-  def getUserTopics(user: User, section: Option[Section] = None, offset: Int, favorites: Boolean, watches: Boolean)(
-      using AnySession): Seq[Topic] =
+  /** `limit` строк списка тем пользователя начиная со строки `offset` */
+  def getUserTopics(
+      user: User,
+      section: Option[Section] = None,
+      offset: Int,
+      favorites: Boolean,
+      watches: Boolean,
+      limit: Int)(using AnySession): Seq[Topic] =
     val dto = TopicListRequest(
-      limit = Some(20),
+      limit = Some(limit),
       offset = Some(offset),
       commitMode = CommitMode.All,
       userId = user.id,
@@ -99,9 +112,10 @@ class TopicListService(tagService: TagService, topicListDao: TopicListDao, secti
 
     topicListDao.getTopics(dto, skipIgnoreList = true)
 
-  def getDrafts(user: User, offset: Int)(using AuthorizedSession): Seq[Topic] =
+  /** `limit` черновиков пользователя начиная со строки `offset` */
+  def getDrafts(user: User, offset: Int, limit: Int)(using AuthorizedSession): Seq[Topic] =
     val dto = TopicListRequest(
-      limit = Some(20),
+      limit = Some(limit),
       offset = Some(offset),
       commitMode = CommitMode.All,
       userId = user.id,

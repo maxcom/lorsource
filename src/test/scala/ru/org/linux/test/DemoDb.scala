@@ -160,6 +160,36 @@ object DemoDb:
         .apply()
         .getOrElse(throw new AssertionError("в тестовой базе нет пользователя без топиков"))
 
+  /** Первый по id обычный пользователь — не заблокирован и не заморожен, не модератор, корректор и администратор — при
+    * дополнительном условии `also`.
+    */
+  private def plainUser(also: SQLSyntax, missing: String): String =
+    run:
+      sql"""SELECT nick FROM users u
+            WHERE u.id > ${UserService.DeletedUserId} AND u.activated AND NOT u.blocked
+              AND NOT u.canmod AND NOT u.candel AND NOT u.corrector
+              AND (u.frozen_until IS NULL OR u.frozen_until <= CURRENT_TIMESTAMP)
+              AND u.passwd <> '' AND $also
+            ORDER BY u.id
+            LIMIT 1""".map(rs => rs.string("nick")).single.apply().getOrElse(throw new AssertionError(missing))
+
+  /** Обычный пользователь без топиков и черновиков: годится автором топиков, которые создаёт тест, и входом в него, а
+    * список его сообщений (`/people/<nick>/`) начинается с чистого листа.
+    */
+  lazy val PlainUserWithoutTopics: String =
+    plainUser(
+      also = sqls"NOT EXISTS (SELECT 1 FROM topics t WHERE t.userid = u.id)",
+      missing = "в тестовой базе нет обычного пользователя без топиков")
+
+  /** Обычный пользователь без избранного: избранных тем (`memories` с `watch = false`) у него нет, тест добавляет
+    * столько, сколько ему нужно.
+    */
+  lazy val PlainUserWithoutFavorites: String =
+    plainUser(
+      also = sqls"NOT EXISTS (SELECT 1 FROM memories m WHERE m.userid = u.id AND NOT m.watch)",
+      missing = "в тестовой базе нет обычного пользователя без избранного"
+    )
+
   /** Тег с наименьшим числом тем: лента тега `offset=60` заведомо за её концом. */
   lazy val RareTag: String =
     run:

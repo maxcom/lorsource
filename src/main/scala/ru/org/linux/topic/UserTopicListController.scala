@@ -27,6 +27,7 @@ import ru.org.linux.auth.{AccessViolationException, AnySession}
 import ru.org.linux.auth.AuthUtil.{AuthorizedOnly, MaybeAuthorized}
 import ru.org.linux.section.{SectionNotFoundException, SectionService}
 import ru.org.linux.user.*
+import ru.org.linux.util.Page
 
 @Controller @RequestMapping(path = Array("/people/{nick}", "/people/{nick}/"))
 class UserTopicListController(
@@ -54,8 +55,15 @@ class UserTopicListController(
 
       val offset = TopicListService.fixOffset(rawOffset)
       modelAndView.addObject("offset", offset)
-      val messages = topicListService.getUserTopics(user = user, offset = offset, favorites = true, watches = false)
-      prepareTopics(modelAndView, messages)
+      showPage(
+        modelAndView,
+        offset,
+        topicListService.getUserTopics(
+          user = user,
+          offset = offset,
+          favorites = true,
+          watches = false,
+          limit = TopicListService.TopicsPerPage + 1))
       modelAndView.setViewName("user-topics")
 
       modelAndView
@@ -81,8 +89,7 @@ class UserTopicListController(
       modelAndView.addObject("navtitle", s"Черновики")
       val offset = TopicListService.fixOffset(rawOffset)
       modelAndView.addObject("offset", offset)
-      val messages = topicListService.getDrafts(user, offset)
-      prepareTopics(modelAndView, messages)
+      showPage(modelAndView, offset, topicListService.getDrafts(user, offset, TopicListService.TopicsPerPage + 1))
       modelAndView.setViewName("user-topics")
 
       modelAndView
@@ -125,25 +132,26 @@ class UserTopicListController(
 
       val offset = TopicListService.fixOffset(rawOffset)
       modelAndView.addObject("offset", offset)
-      val messages = topicListService.getUserTopics(
+      val rows = topicListService.getUserTopics(
         user = user,
         section = section,
         offset = offset,
         favorites = false,
-        watches = false)
+        watches = false,
+        limit = TopicListService.TopicsPerPage + 1)
 
-      if messages.nonEmpty then
+      if rows.nonEmpty then
         section.foreach { section =>
           modelAndView.addObject("section", section)
+          // фильтр раздела повторяется в ссылках листания
+          modelAndView.addObject("params", s"section=${section.id}")
         }
 
         val sections = topicListService.getUserSections(user)
 
         modelAndView.addObject("sectionList", sections.asJava)
 
-        modelAndView.addObject("params", section.map(s => s"section=${s.id}").getOrElse(""))
-
-        prepareTopics(modelAndView, messages)
+        showPage(modelAndView, offset, rows)
 
         modelAndView.setViewName("user-topics")
 
@@ -194,12 +202,28 @@ class UserTopicListController(
       val offset = TopicListService.fixOffset(rawOffset)
       modelAndView.addObject("offset", offset)
 
-      val messages = topicListService.getUserTopics(user = user, offset = offset, favorites = true, watches = true)
-      prepareTopics(modelAndView, messages)
+      showPage(
+        modelAndView,
+        offset,
+        topicListService.getUserTopics(
+          user = user,
+          offset = offset,
+          favorites = true,
+          watches = true,
+          limit = TopicListService.TopicsPerPage + 1))
       modelAndView.setViewName("user-topics")
 
       modelAndView
     }
+
+  /** Строки страницы — не больше `TopicsPerPage` — и `hasMore`: есть ли следующая страница, до которой доходят ссылки
+    * листания (дальше `TopicListService.MaxOffset` их нет).
+    */
+  private def showPage(modelAndView: ModelAndView, offset: Int, rows: Seq[Topic])(using AnySession): Unit =
+    val page = Page.of(rows, TopicListService.TopicsPerPage)
+
+    modelAndView.addObject("hasMore", Boolean.box(page.hasMore && offset < TopicListService.MaxOffset))
+    prepareTopics(modelAndView, page.items)
 
   private def prepareTopics(modelAndView: ModelAndView, messages: Seq[Topic])(using AnySession): Unit =
     modelAndView.addObject("messages", prepareService.prepareTopics(messages, loadUserpics = false).asJava)

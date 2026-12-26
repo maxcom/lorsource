@@ -19,6 +19,7 @@
   --%>
 <%--@elvariable id="section" type="ru.org.linux.section.Section"--%>
 <%--@elvariable id="user" type="ru.org.linux.user.User"--%>
+<%--@elvariable id="hasMore" type="java.lang.Boolean"--%>
 <jsp:include page="/WEB-INF/jsp/head.jsp"/>
 	<title>${ptitle}</title>
 
@@ -106,7 +107,7 @@
         </c:if>
       </td>
     </c:if>
-    <c:if test="${offset < 200 && fn:length(messages) == 20}">
+    <c:if test="${hasMore}">
       <td align="right" width="35%">
         <a href="${url}?${aparams}offset=${offset+20}">следующие →</a>
       </td>
