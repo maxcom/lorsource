@@ -40,7 +40,7 @@ import ru.org.linux.site.{BadInputException, ScriptErrorException}
 import ru.org.linux.tag.{TagPageController, TagService}
 import ru.org.linux.topic.TopicListController.{calculatePTitle, ForumFilter, ForumFilters}
 import ru.org.linux.user.UserErrorException
-import ru.org.linux.util.{DateUtil, ServletParameterException, StringUtil}
+import ru.org.linux.util.{DateUtil, Page, ServletParameterException, StringUtil}
 
 object TopicListController:
   private def calculatePTitle(section: Section, groupOpt: Option[Group], topicListForm: TopicListForm): String =
@@ -133,20 +133,38 @@ class TopicListController(
 
       modelAndView.addObject("navtitle", TopicListController.calculateNavTitle(section, group, topicListForm))
 
-      val messages = topicListService.getTopicsFeed(
+      val offsetNavigation = topicListForm.yearMonth.isEmpty
+
+      // список листается постранично, и выборка делается с запасом в одну строку: она показывает, есть ли следующая
+      // страница, а готовятся к показу только строки самой страницы. Архив за месяц показывается целиком
+      val count =
+        if offsetNavigation then
+          TopicListService.TopicsPerPage + 1
+        else
+          TopicListService.TopicsPerPage
+
+      val topics = topicListService.getTopicsFeed(
         section,
         group,
         None,
         topicListForm.offset,
         topicListForm.yearMonth,
-        20,
+        count,
         topicListForm.filter.contains(ForumFilter.NoTalks),
         topicListForm.filter.contains(ForumFilter.Tech)
       )
 
+      val (messages, hasMore) =
+        if offsetNavigation then
+          val page = Page.of(topics, TopicListService.TopicsPerPage)
+          (page.items, page.hasMore && topicListForm.offset < TopicListService.MaxOffset)
+        else
+          (topics, false)
+
       modelAndView.addObject("messages", prepareService.prepareTopics(messages, loadUserpics = false).asJava)
 
-      modelAndView.addObject("offsetNavigation", topicListForm.yearMonth.isEmpty)
+      modelAndView.addObject("offsetNavigation", offsetNavigation)
+      modelAndView.addObject("hasMore", Boolean.box(hasMore))
 
       val postingCheck =
         group match

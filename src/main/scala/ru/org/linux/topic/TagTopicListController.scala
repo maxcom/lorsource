@@ -35,6 +35,7 @@ import ru.org.linux.rights.AddTopicChecker
 import ru.org.linux.section.{Section, SectionNotFoundException, SectionService}
 import ru.org.linux.tag.{TagName, TagNotFoundException, TagPageController, TagService}
 import ru.org.linux.user.UserTagService
+import ru.org.linux.util.Page
 
 @Controller
 object TagTopicListController:
@@ -134,23 +135,33 @@ class TagTopicListController(
                   modelAndView.addObject("showUnIgnoreTagButton", userTagService.hasIgnoreTag(currentUser.user, tag))
               }
 
-            val (preparedTopics, pageSize) =
+            val pageSize =
               if forumMode then
-                (
-                  groupListDao.getSectionListTopics(section, offset, tagInfo.id).map(prepareService.prepareListItem),
-                  currentUserOpt.profile.topics)
+                currentUserOpt.profile.topics
               else
-                val topics = topicListService.getTopicsFeed(
-                  section,
-                  None,
-                  Some(tag),
-                  offset,
-                  None,
-                  20,
-                  noTalks = false,
-                  tech = false)
+                TopicListService.TopicsPerPage
 
-                (prepareService.prepareTopics(topics, loadUserpics = false), 20)
+            // выборка делается с запасом в одну строку: она показывает, есть ли следующая страница, а готовятся
+            // к показу только строки самой страницы
+            val (preparedTopics, hasMore) =
+              if forumMode then
+                val rows = Page.of(groupListDao.getSectionListTopics(section, offset, tagInfo.id, extra = 1), pageSize)
+
+                (rows.items.map(prepareService.prepareListItem), rows.hasMore)
+              else
+                val rows = Page.of(
+                  topicListService.getTopicsFeed(
+                    section,
+                    None,
+                    Some(tag),
+                    offset,
+                    None,
+                    pageSize + 1,
+                    noTalks = false,
+                    tech = false),
+                  pageSize)
+
+                (prepareService.prepareTopics(rows.items, loadUserpics = false), rows.hasMore)
 
             modelAndView.addObject("messages", preparedTopics.asJava)
 
@@ -158,7 +169,7 @@ class TagTopicListController(
             modelAndView.addObject("favsCount", userTagService.countFavs(tagInfo.id))
             modelAndView.addObject("ignoreCount", userTagService.countIgnore(tagInfo.id))
 
-            if offset < TopicListService.MaxOffset && preparedTopics.size == pageSize then
+            if hasMore && offset < TopicListService.MaxOffset then
               modelAndView.addObject("nextLink", TagTopicListController.buildTagUri(tag, sectionId, offset + pageSize))
 
             if offset > pageSize then

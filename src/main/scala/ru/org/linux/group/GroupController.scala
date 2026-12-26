@@ -36,12 +36,10 @@ import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.rights.AddTopicChecker
 import ru.org.linux.section.{Section, SectionController, SectionService}
 import ru.org.linux.tag.{TagInfo, TagPageController, TagRef, TagService}
-import ru.org.linux.topic.{ArchiveDao, TagTopicListController, TopicPrepareService}
-import ru.org.linux.util.ServletParameterBadValueException
+import ru.org.linux.topic.{ArchiveDao, TagTopicListController, TopicListService, TopicPrepareService}
+import ru.org.linux.util.{Page, ServletParameterBadValueException}
 
 private object GroupController:
-  private val MaxOffset = 300
-
   private val AllTopicsTab = "все"
 
   /** Вкладки фильтра списка тем форума по тегу — «все» и активные теги группы. None — вкладок нет: активные теги пусты.
@@ -200,7 +198,7 @@ class GroupController(
 
       if showDeleted && !("POST" == request.getMethod) then
         Future.successful(new ModelAndView(new RedirectView(group.getUrl))).asJava
-      else if !isFirstPage(offset) && offset > GroupController.MaxOffset then
+      else if !isFirstPage(offset) && offset > TopicListService.MaxOffset then
         Future.successful(new ModelAndView(new RedirectView(s"${group.getUrl}archive"))).asJava
       else
         val tagOpt = Option(tag)
@@ -260,13 +258,15 @@ class GroupController(
       params.put("tagTitle", t.name.capitalize)
     }
 
-    val mainTopics =
-      (
-        if !lastmod then
-          groupListDao.getGroupListTopics(group.id, offset, showIgnored, showDeleted, yearMonth, tagId)
-        else
-          groupListDao.getGroupTrackerTopics(group.id, offset, tagId)
-      ).map(topicPrepareService.prepareListItem)
+    // строка сверх страницы показывает, существует ли следующая; готовятся к показу только строки самой страницы
+    val rows =
+      if !lastmod then
+        groupListDao.getGroupListTopics(group.id, offset, showIgnored, showDeleted, yearMonth, tagId, extra = 1)
+      else
+        groupListDao.getGroupTrackerTopics(group.id, offset, tagId, extra = 1)
+
+    val page = Page.of(rows, currentUser.profile.topics)
+    val mainTopics = page.items.map(topicPrepareService.prepareListItem)
 
     yearMonth match
       case Some((year, month)) =>
@@ -279,9 +279,7 @@ class GroupController(
           Boolean.box(offset + currentUser.profile.topics < archiveDao.getArchiveCount(group.id, year, month)))
       case None =>
         params.put("url", group.getUrl)
-        params.put(
-          "hasNext",
-          Boolean.box(offset < GroupController.MaxOffset && mainTopics.size == currentUser.profile.topics))
+        params.put("hasNext", Boolean.box(page.hasMore && offset < TopicListService.MaxOffset))
 
     if yearMonth.isEmpty && offset == 0 && !lastmod then
       val stickyTopics = groupListDao.getGroupStickyTopics(group, tagId).map(topicPrepareService.prepareListItem)

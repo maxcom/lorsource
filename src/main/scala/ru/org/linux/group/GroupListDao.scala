@@ -42,10 +42,14 @@ object GroupListDao:
     */
   private val TopicListsPeriod: SQLSyntax = sqls"'1 year'::interval"
 
+/** Списки тем — страницы по `session.profile.topics` строк. Методы принимают `extra`: сколько строк сверх страницы
+  * вернуть. Строка сверх страницы — единственный верный признак того, что следующая страница существует: заполненная
+  * страница может быть и последней.
+  */
 @Repository
 class GroupListDao(springDB: SpringDB):
 
-  def getGroupTrackerTopics(groupid: Int, offset: Int, tagId: Option[Int])(using
+  def getGroupTrackerTopics(groupid: Int, offset: Int, tagId: Option[Int], extra: Int = 0)(using
       session: AnySession): Seq[TopicsListItem] =
     val period = GroupListDao.TopicListsPeriod
 
@@ -60,7 +64,7 @@ class GroupListDao(springDB: SpringDB):
 
     load(
       partFilter = partFilter,
-      topics = session.profile.topics,
+      topics = session.profile.topics + extra,
       offset = offset,
       sortByTopic = false,
       commentInterval = sqls"AND comments.postdate > CURRENT_TIMESTAMP - $period",
@@ -77,7 +81,8 @@ class GroupListDao(springDB: SpringDB):
       showIgnored: Boolean,
       showDeleted: Boolean,
       yearMonth: Option[(Int, Int)],
-      tagId: Option[Int])(using session: AnySession): Seq[TopicsListItem] =
+      tagId: Option[Int],
+      extra: Int = 0)(using session: AnySession): Seq[TopicsListItem] =
     val period = GroupListDao.TopicListsPeriod
 
     val dateInterval: SQLSyntax = yearMonth
@@ -98,7 +103,7 @@ class GroupListDao(springDB: SpringDB):
 
     load(
       partFilter = partFilter,
-      topics = session.profile.topics,
+      topics = session.profile.topics + extra,
       offset = offset,
       sortByTopic = true,
       commentInterval = SQLSyntax.empty,
@@ -109,14 +114,15 @@ class GroupListDao(springDB: SpringDB):
     )
   end getGroupListTopics
 
-  def getSectionListTopics(section: Section, offset: Int, tagId: Int)(using session: AnySession): Seq[TopicsListItem] =
+  def getSectionListTopics(section: Section, offset: Int, tagId: Int, extra: Int = 0)(using
+      session: AnySession): Seq[TopicsListItem] =
     val partFilter = SQLSyntax.join(
       Seq(sqls"AND section = ${section.id}", sqls"AND topics.id IN (SELECT msgid FROM tags WHERE tagid=${tagId})"),
       sqls" ")
 
     load(
       partFilter = partFilter,
-      topics = session.profile.topics,
+      topics = session.profile.topics + extra,
       offset = offset,
       sortByTopic = true,
       commentInterval = SQLSyntax.empty,
@@ -149,7 +155,8 @@ class GroupListDao(springDB: SpringDB):
     )
   end getGroupStickyTopics
 
-  def getTrackerTopics(filter: TrackerFilterEnum, offset: Int)(using session: AnySession): Seq[TopicsListItem] =
+  def getTrackerTopics(filter: TrackerFilterEnum, offset: Int, extra: Int = 0)(using
+      session: AnySession): Seq[TopicsListItem] =
     val sectionFilter: SQLSyntax =
       filter match
         case TrackerFilterEnum.NOTALKS =>
@@ -167,7 +174,7 @@ class GroupListDao(springDB: SpringDB):
 
     load(
       partFilter = partFilter,
-      topics = session.profile.topics,
+      topics = session.profile.topics + extra,
       offset = offset,
       sortByTopic = false,
       commentInterval = sqls"AND comments.postdate > CURRENT_TIMESTAMP - '7 days'::interval",

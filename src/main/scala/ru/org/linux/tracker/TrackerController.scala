@@ -26,8 +26,9 @@ import org.springframework.web.servlet.view.RedirectView
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.auth.IpBlockDao
 import ru.org.linux.group.GroupListDao
-import ru.org.linux.topic.{TopicPrepareService, TopicService}
+import ru.org.linux.topic.{TopicListService, TopicPrepareService, TopicService}
 import ru.org.linux.user.{UserErrorException, UserService}
+import ru.org.linux.util.Page
 
 @Controller
 class TrackerController(
@@ -77,7 +78,7 @@ class TrackerController(
       @RequestParam(value = "offset", required = false, defaultValue = "0")
       offset: Int): ModelAndView =
     MaybeAuthorized { implicit session =>
-      if offset < 0 || offset > 300 then
+      if offset < 0 || offset > TopicListService.MaxOffset then
         throw new UserErrorException("Некорректное значение offset")
 
       val defaultFilter = session.profile.trackerMode
@@ -93,11 +94,12 @@ class TrackerController(
 
       params.put("title", makeTitle(trackerFilter, defaultFilter))
 
-      val trackerTopics = groupListDao.getTrackerTopics(trackerFilter, offset).map(topicPrepareService.prepareListItem)
+      // строка сверх страницы показывает, существует ли следующая; готовятся к показу только строки самой страницы
+      val page = Page.of(groupListDao.getTrackerTopics(trackerFilter, offset, extra = 1), topics)
 
-      params.put("messages", trackerTopics.asJava)
+      params.put("messages", page.items.map(topicPrepareService.prepareListItem).asJava)
 
-      if offset < 300 && trackerTopics.size == topics then
+      if page.hasMore && offset < TopicListService.MaxOffset then
         params.put("nextLink", buildTrackerUrl(offset + topics, Some(trackerFilter).filter(_ != defaultFilter)))
 
       if offset >= topics then

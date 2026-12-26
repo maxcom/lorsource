@@ -21,6 +21,7 @@
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <%--@elvariable id="section" type="ru.org.linux.section.Section"--%>
 <%--@elvariable id="activeTags" type="java.util.List<java.lang.String>"--%>
+<%--@elvariable id="hasMore" type="java.lang.Boolean"--%>
 <jsp:include page="/WEB-INF/jsp/head.jsp"/>
 	<title>${ptitle}</title>
 
@@ -146,7 +147,7 @@
         </td>
       </c:if>
       <c:choose>
-        <c:when test="${topicListRequest.offset < 200 && fn:length(messages) == 20}">
+        <c:when test="${hasMore}">
           <td align="right" width="35%">
             <c:url var="nextUrl" value="${url}">
               <c:param name="offset" value="${topicListRequest.offset+20}"/>
