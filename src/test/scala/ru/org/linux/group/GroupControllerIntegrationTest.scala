@@ -96,7 +96,7 @@ class GroupControllerIntegrationTest extends FunSuite with SpringTestSupport:
     SecurityContextHolder.clearContext()
     super.afterEach(context)
 
-  /** Вход с заданными правами: контроллер узнаёт администратора по ROLE_ADMIN, а не по флагам в базе */
+  /** Вход с заданными правами: роли задаёт тест, флаги учётной записи в базе не важны */
   private def loginAs(user: User, profile: Profile = Profile.DEFAULT, authorities: String*): Unit =
     val granted: Seq[GrantedAuthority] = ("ROLE_ANONYMOUS" +: authorities).map(new SimpleGrantedAuthority(_))
 
@@ -126,24 +126,7 @@ class GroupControllerIntegrationTest extends FunSuite with SpringTestSupport:
       Nil
   end tabs
 
-  test("анониму — активные теги в описании форума, вкладок нет"):
-    val model = forumModel(get(TalksUrl))
-
-    assertEquals(tabs(model), Nil)
-    assertEquals(
-      model.get("activeTags").asInstanceOf[util.List[TagRef]].asScala.map(_.name).toList,
-      ActiveTags.map(_.name))
-
-  test("пользователю и модератору — как анониму: на время проверки вкладки видит только администратор"):
-    loginAs(plainUser)
-    assertEquals(tabs(forumModel(get(TalksUrl))), Nil)
-
-    loginAs(plainUser, authorities = "ROLE_MODERATOR")
-    assertEquals(tabs(forumModel(get(TalksUrl))), Nil)
-
-  test("администратору — «все» и активные теги, каждая вкладка ведёт на первую страницу"):
-    loginAs(plainUser, authorities = "ROLE_ADMIN")
-
+  test("анониму — «все» и активные теги, каждая вкладка ведёт на первую страницу"):
     val model = forumModel(get(TalksUrl))
 
     assertEquals(
@@ -155,9 +138,19 @@ class GroupControllerIntegrationTest extends FunSuite with SpringTestSupport:
         TagTab("железо", s"$TalksUrl?tag=%D0%B6%D0%B5%D0%BB%D0%B5%D0%B7%D0%BE", current = false)
       )
     )
+    assertEquals(
+      model.get("activeTags").asInstanceOf[util.List[TagRef]].asScala.map(_.name).toList,
+      ActiveTags.map(_.name))
+
+  test("пользователю и модератору — те же вкладки, что и анониму"):
+    loginAs(plainUser)
+    assertEquals(tabs(forumModel(get(TalksUrl))).map(_.label), AllTabLabels)
+
+    loginAs(plainUser, authorities = "ROLE_MODERATOR")
+    assertEquals(tabs(forumModel(get(TalksUrl))).map(_.label), AllTabLabels)
 
   test("вкладки показываются и на второй странице списка, адреса ведут на первую"):
-    loginAs(plainUser, authorities = "ROLE_ADMIN")
+    loginAs(plainUser)
 
     val model = forumModel(get(TalksUrl).param("offset", "20"))
 
@@ -166,7 +159,7 @@ class GroupControllerIntegrationTest extends FunSuite with SpringTestSupport:
 
   test("вкладки сохраняют вид «Активные» и фильтр игнорируемых, плюс в имени тега кодируется"):
     when(tagService.getTagInfo(eqTo("c++"), anyBoolean())).thenReturn(Some(TagInfo("c++", 50, 623)))
-    loginAs(plainUser, authorities = "ROLE_ADMIN")
+    loginAs(plainUser)
 
     val model = forumModel(get(TalksUrl).param("tag", "c++").param("lastmod", "true").param("showignored", "true"))
 
@@ -185,17 +178,17 @@ class GroupControllerIntegrationTest extends FunSuite with SpringTestSupport:
 
   test("тег из адреса, которого нет среди активных, — последняя активная вкладка"):
     when(tagService.getTagInfo(eqTo("foo"), anyBoolean())).thenReturn(Some(TagInfo("foo", 1, 700)))
-    loginAs(plainUser, authorities = "ROLE_ADMIN")
+    loginAs(plainUser)
 
     val tabsOfTag = tabs(forumModel(get(TalksUrl).param("tag", "foo")))
 
     assertEquals(tabsOfTag.map(_.label), AllTabLabels :+ "foo")
     assertEquals(tabsOfTag.last, TagTab("foo", s"$TalksUrl?tag=foo", current = true))
 
-  test("активных тегов нет — вкладок нет и у администратора"):
+  test("активных тегов нет — вкладок нет"):
     when(tagService.getActiveTopTags(any[Section](), any[Option[Group]](), any[Option[ForumFilter]](), any[Deadline]()))
       .thenReturn(Future.successful(Seq.empty))
-    loginAs(plainUser, authorities = "ROLE_ADMIN")
+    loginAs(plainUser)
 
     val model = forumModel(get(TalksUrl))
 
@@ -203,14 +196,14 @@ class GroupControllerIntegrationTest extends FunSuite with SpringTestSupport:
     assert(!model.containsKey("activeTags"))
 
   test("в архиве по месяцам вкладок нет"):
-    loginAs(plainUser, authorities = "ROLE_ADMIN")
+    loginAs(plainUser)
 
     val model = forumModel(get("/forum/talks/2000/1"))
 
     assertEquals(tabs(model), Nil)
 
   test("старый вид форума остаётся прежним"):
-    loginAs(plainUser, Profile.DEFAULT.copy(oldTracker = true), authorities = "ROLE_ADMIN")
+    loginAs(plainUser, Profile.DEFAULT.copy(oldTracker = true))
 
     forum(get(TalksUrl)).andExpect(status.isOk).andExpect(view().name("group"))
 end GroupControllerIntegrationTest

@@ -300,9 +300,8 @@ class GroupController(
         if activeTags.nonEmpty then
           params.put("activeTags", activeTags.asJava)
 
-        // на время проверки вкладки тегов видит только администратор; в архиве по месяцам активных тегов последнего
-        // года не показываем
-        if currentUser.administrator && yearMonth.isEmpty then
+        // в архиве по месяцам активных тегов последнего года не показываем
+        if yearMonth.isEmpty then
           GroupController
             .tagTabs(group, activeTags, tagInfo, lastmod, showIgnored)
             .foreach(tabs => params.put("tagTabs", tabs.asJava))
