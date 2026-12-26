@@ -62,11 +62,12 @@
 <jsp:include page="/WEB-INF/jsp/header.jsp"/>
 
 <h1>
-  <c:if test="${tag == null}">
+  <%-- со вкладками тегов заголовок — просто текст: выбранный тег и так виден отмеченной вкладкой --%>
+  <c:if test="${tag == null || not empty tagTabs}">
     ${section.name} «<c:out value="${group.title}"/>»
   </c:if>
 
-  <c:if test="${tag != null}">
+  <c:if test="${tag != null && empty tagTabs}">
     ${section.name}&nbsp;<a href="${group.url}">«<c:out value="${group.title}"/>»</a>
       (тег <a href="${tag.url.get()}">${tagTitle}</a>)
   </c:if>
