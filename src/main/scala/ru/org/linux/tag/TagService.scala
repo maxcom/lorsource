@@ -372,14 +372,14 @@ object TagService:
   /** Теги, активные в любом разделе, — в списке активных они лишние */
   private val ExcludedActiveTags: Seq[String] = Seq("linux")
 
-  /** Меньше этого числа блок «Активные теги» выглядит случайным набором */
-  private val MinActiveTags = 4
+  /** Меньше этого числа блок «Активные теги» не отображаем */
+  private[tag] val MinActiveTags = 3
 
   /** Активным считается тег, которым за год отмечено не меньше стольких тем */
-  private val MinActiveTagTopics = 20L
+  private[tag] val MinActiveTagTopics = 15L
 
   /** Больше этого числа тегов у OpenSearch не запрашиваем */
-  private val MaxActiveTags = 12
+  private[tag] val MaxActiveTags = 10
 
   def tagRef(tag: TagInfo, threshold: Int = 2): TagRef =
     TagRef(

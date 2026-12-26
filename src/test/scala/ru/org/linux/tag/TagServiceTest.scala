@@ -225,8 +225,9 @@ class TagServiceTest extends FunSuite:
 
     val aggregation = captor.getValue.aggregations().get("active").terms()
     assertEquals(aggregation.exclude().terms(), java.util.List.of("linux"))
+    assertEquals(aggregation.size(), java.lang.Integer.valueOf(TagService.MaxActiveTags))
 
-  test("getActiveTopTags: активный тег — не меньше 20 тем за последний год"):
+  test("getActiveTopTags: активный тег — не меньше MinActiveTagTopics тем за последний год"):
     val client = mock(classOf[OpenSearchAsyncClient])
     stubSearch(client, "active", makeSterms, "active1", "active2", "active3", "active4")
     val service = makeService(client)
@@ -236,7 +237,9 @@ class TagServiceTest extends FunSuite:
     val captor = ArgumentCaptor.forClass(classOf[SearchRequest])
     verify(client).search(captor.capture(), any[Class[Void]]())
 
-    assertEquals(captor.getValue.aggregations().get("active").terms().minDocCount(), java.lang.Long.valueOf(20L))
+    assertEquals(
+      captor.getValue.aggregations().get("active").terms().minDocCount(),
+      java.lang.Long.valueOf(TagService.MinActiveTagTopics))
 
     // окно — от сегодняшнего дня год назад
     val ranges = captor.getValue.query().bool().filter().asScala.filter(_.isRange).map(_.range())
@@ -249,9 +252,10 @@ class TagServiceTest extends FunSuite:
 
     assertEquals(from, LocalDate.now().minusYears(1).format(DateTimeFormatter.ISO_LOCAL_DATE))
 
-  test("getActiveTopTags: меньше четырёх тегов — пустой список"):
+  test("getActiveTopTags: меньше MinActiveTags тегов — пустой список"):
     val client = mock(classOf[OpenSearchAsyncClient])
-    stubSearch(client, "active", makeSterms, "active1", "active2", "active3")
+    val keys = (1 until TagService.MinActiveTags).map(i => s"active$i")
+    stubSearch(client, "active", makeSterms, keys*)
     val service = makeService(client)
 
     val result = Await.result(service.getActiveTopTags(makeSection, None, None, 500.millis.fromNow), 10.seconds)
