@@ -617,6 +617,12 @@
         <version>3.5.1</version>
         <configuration>
           <warSourceExcludes>**/*.css,**/js/*.js,**/js/lor/</warSourceExcludes>
+          <!-- WEB-INF/web.xml собранного webapp — склеенный jspc (target/web.xml): маппинги предкомпилированных JSP
+               и флаг org.eclipse.jetty.jsp.precompiled; исходный web.xml при этом не копируется. С ним работают
+               тесты (jetty:start-war) и production, Jasper в рантайме ничего не компилирует. Dev-сервер читает
+               исходный web.xml — execution default-cli у jetty-ee11-maven-plugin. Что склеенный дескриптор
+               попал в webapp, проверяет check-precompiled-webxml -->
+          <webXml>${project.build.directory}/web.xml</webXml>
         </configuration>
         <executions>
           <execution>
@@ -1162,6 +1168,30 @@
               <goal>run</goal>
             </goals>
           </execution>
+          <execution>
+            <!-- Предкомпилированные jspc классы подключены к webapp только склеенным дескриптором (webXml у
+                 war-плагина). Без него сборка проходит, классы лежат мёртвым грузом, а Jasper молча компилирует JSP
+                 в рантайне — так было с 2015 по 2026 год. Фазу package берут и mvn verify, и install_www (clean
+                 package); war-плагин объявлен выше, поэтому exploded WAR уже собран -->
+            <id>check-precompiled-webxml</id>
+            <phase>package</phase>
+            <configuration>
+              <target>
+                <loadfile property="assembled.webxml"
+                          srcfile="${project.build.directory}/${project.build.finalName}/WEB-INF/web.xml"/>
+                <fail message="WEB-INF/web.xml of the assembled webapp is not the descriptor merged by jspc (check webXml of maven-war-plugin)">
+                  <condition>
+                    <not>
+                      <contains string="${assembled.webxml}" substring="org.eclipse.jetty.jsp.precompiled"/>
+                    </not>
+                  </condition>
+                </fail>
+              </target>
+            </configuration>
+            <goals>
+              <goal>run</goal>
+            </goals>
+          </execution>
         </executions>
       </plugin>
 
@@ -1371,6 +1401,18 @@
             <goals>
               <goal>stop</goal>
             </goals>
+          </execution>
+          <execution>
+            <!-- Только для goals, вызываемых из командной строки (jetty:run-war — dev-сервер): Jetty читает исходный
+                 web.xml, а не склеенный jspc из exploded WAR, и Jasper компилирует JSP в рантайне — правка JSP видна
+                 после mvn package без рестарта. start-war в mvn verify идёт из execution start-jetty, эта конфигурация
+                 на него не действует: тесты работают с предкомпилированными JSP, как production -->
+            <id>default-cli</id>
+            <configuration>
+              <webApp>
+                <descriptor>${project.basedir}/src/main/webapp/WEB-INF/web.xml</descriptor>
+              </webApp>
+            </configuration>
           </execution>
         </executions>
         <configuration>

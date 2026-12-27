@@ -26,6 +26,11 @@ mvn jetty:stop
   Запущенный на занятом порт сервер падает с `Address already in use`; по той же причине `mvn verify` не проходит,
   пока работает dev-сервер, — тестовый Jetty занимает тот же порт.
 - Сервер миграций не запускает: после новой миграции — `mvn liquibase:update` и перезапуск.
+- Dev-сервер — единственный рантайм, где Jasper компилирует JSP в рантайме. `jetty:run-war` вызывают из командной
+  строки, поэтому он берёт execution `default-cli` плагина Jetty с `<webApp><descriptor>` — исходным
+  `WEB-INF/web.xml`. Собранный webapp (`mvn package`) несёт склеенный jspc дескриптор, с ним работают `mvn verify` и
+  production. Правка JSP поэтому видна после `mvn -DskipTests package` без рестарта, а то, что страница работает
+  предкомпилированной, проверяет только `mvn verify`.
 - В worktree порты и базу задаёт `.mvn/maven.config` и `config.properties` этого worktree (`doc/worktrees.md`);
   `jetty:stop` читает stop-порт оттуда же.
 

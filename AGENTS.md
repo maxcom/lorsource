@@ -166,9 +166,20 @@ file whose URL carries the stamp must be added there. After an edit, with the se
 - JS or SCSS: `mvn -DskipTests compile`, then reload the page. The server serves the static files straight from
   `target/lor-1.0-SNAPSHOT` and the page links to them under the new stamp — no `package`, no restart.
 - JSP: `mvn -DskipTests package`, then reload the page. Jasper notices the changed file within a few seconds;
-  no restart.
+  no restart. The dev server is the one runtime that compiles JSP at runtime (see below).
 - Scala or Java: `mvn -DskipTests package`, then restart. A **deleted** source file needs `mvn clean` first: the
   incremental build leaves its stale `.class` in `target/classes`, and the removed bean stays registered.
+
+The assembled webapp (`target/lor-1.0-SNAPSHOT`) always carries the descriptor merged by
+`jetty-ee11-jspc-maven-plugin` as its `WEB-INF/web.xml`: the servlet mappings of the precompiled JSPs plus
+`org.eclipse.jetty.jsp.precompiled`. That is what `mvn verify` (the test Jetty) and production (Tomcat) run — Jasper
+compiles nothing there. Only the dev server differs: the `default-cli` execution of `jetty-ee11-maven-plugin` points
+`<webApp><descriptor>` at the source `WEB-INF/web.xml`, which is what keeps the JSP edit flow above working.
+`check-precompiled-webxml` (maven-antrun-plugin, phase `package`) fails the build when the merged descriptor did not
+reach the webapp; without it the breakage is silent — the precompiled classes stay unused and Jasper recompiles every
+page at runtime, as it did from 2015 to 2026. The precompiled classes are tied to the Jasper generation of the build
+(`ee11.jsp.impl.version` of `jetty.version`, a Tomcat 11.0.x Jasper): another Tomcat major version in production needs
+a build with the matching Jetty ee profile.
 
 All users in the test database have password `passwd`, except `anonymous` (empty password):
 * maxcom: administrator, full permissions
