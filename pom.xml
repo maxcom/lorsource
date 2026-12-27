@@ -16,7 +16,7 @@
 
     <!-- Node is downloaded by frontend-maven-plugin into node/ solely to run the JS tests in src/test/js;
          the project has no npm dependencies. skipTests gets a default so that other plugins can honour it -->
-    <node.version>v26.13.1</node.version>
+    <node.version>v26.15.1</node.version>
     <skipTests>false</skipTests>
     <dependency.spring.version>7.1.1</dependency.spring.version>
     <micrometer.context-propagation.version>1.2.1</micrometer.context-propagation.version>
