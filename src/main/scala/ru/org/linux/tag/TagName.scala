@@ -20,7 +20,7 @@ import org.springframework.validation.Errors
 import ru.org.linux.user.UserErrorException
 
 object TagName:
-  val MaxTagsPerTopic = 5
+  val MaxTagsPerTopic = 10
   private val MinTagLength = 1
   private val MaxTagLength = 32
 
