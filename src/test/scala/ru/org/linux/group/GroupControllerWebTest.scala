@@ -43,7 +43,9 @@ class GroupControllerWebTest extends FunSuite with WebHelper:
 
     assert(doc.select(".infoblock").text().nonEmpty, "infoblock should have text")
 
-  authorized("maxcom").test("talks page contains info and edit link for moderator"): auth =>
+    assert(doc.select("a[href*=\"groupmod.jsp\"]").isEmpty, "настройки группы не показываются анониму")
+
+  authorized("maxcom").test("talks page contains info and settings button for moderator"): auth =>
     val response = basicRequest.get(uri"${MainUrl}forum/talks/").cookie(AuthCookie, auth).send(backend)
 
     assertEquals(response.code, StatusCode.Ok, "status code")
@@ -52,9 +54,9 @@ class GroupControllerWebTest extends FunSuite with WebHelper:
 
     assert(doc.select(".infoblock").text().nonEmpty, "infoblock should have text")
 
-    assertEquals("[править]", doc.select(".infoblock p").last.text(), "last paragraph should be edit link")
-
-    assertEquals("groupmod.jsp?group=8404", doc.select(".infoblock p").last.select("a").attr("href"), "edit link href")
+    val settings = doc.select("a[href*=\"groupmod.jsp\"]")
+    assertEquals(settings.size, 1, "на странице одна ссылка на настройки группы")
+    assertEquals("Настройки", settings.first().text(), "кнопка настроек в навигации")
 
   authorized("maxcom").test("group without long info shows no infoblock-small for moderator"): auth =>
     val response = basicRequest.get(uri"${MainUrl}forum/$GroupWithoutLongInfo/").cookie(AuthCookie, auth).send(backend)
@@ -65,19 +67,19 @@ class GroupControllerWebTest extends FunSuite with WebHelper:
 
     assert(doc.select(".infoblock-small").isEmpty, "infoblock-small should not be present for group without long info")
 
-  /** id группы talks: не пришпиливаем его к demo.db, берём ссылку «править» со страницы группы */
+  /** id группы talks: не пришпиливаем его к demo.db, берём кнопку «Настройки» со страницы группы */
   private def talksGroupId(auth: String): Int =
     val response = basicRequest.get(uri"${MainUrl}forum/talks/").cookie(AuthCookie, auth).send(backend)
 
     assertEquals(response.code, StatusCode.Ok, "status code")
 
     val doc = Jsoup.parse(response.body.merge, response.request.uri.toString())
-    val href = doc.select(".infoblock p").last().select("a").attr("href")
+    val href = doc.select("a[href*=\"groupmod.jsp\"]").attr("href")
 
     href
       .stripPrefix("groupmod.jsp?group=")
       .toIntOption
-      .getOrElse(fail(s"ссылка «править» не найдена на странице группы talks: $href"))
+      .getOrElse(fail(s"кнопка «Настройки» не найдена на странице группы talks: $href"))
 
   private def fetchGroupForm(auth: String, groupId: Int): Document =
     val response = basicRequest

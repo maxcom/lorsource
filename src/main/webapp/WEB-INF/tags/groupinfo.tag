@@ -29,10 +29,6 @@
     </div>
   </c:if>
 
-  <c:if test="${template.moderatorSession}">
-    <p>[<a href="groupmod.jsp?group=${group.id}">править</a>]</p>
-  </c:if>
-
   <c:if test="${not empty activeTags}">
     Активные теги: <l:tags list="${activeTags}"/>
   </c:if>

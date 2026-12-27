@@ -133,7 +133,7 @@
     </c:if>
     <a href="${group.url}archive" class="btn btn-default">Архив</a>
     <c:if test="${template.moderatorSession}">
-      <a href="groupmod.jsp?group=${group.id}" class="btn btn-default">Править</a>
+      <a href="groupmod.jsp?group=${group.id}" class="btn btn-default">Настройки</a>
     </c:if>
     <c:if test="${addable}">
       <a href="${addUrl}" class="btn btn-primary">Добавить</a>
