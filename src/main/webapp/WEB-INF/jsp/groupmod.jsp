@@ -33,6 +33,9 @@
       textareaSelector: '#form_longinfo'
     });
   });
+  $script.ready("plugins", function() {
+    $script("/js/tagsAutocomplete.js");
+  });
 </script>
 <jsp:include page="header.jsp"/>
 
@@ -67,7 +70,7 @@
   <c:if test="${currentUser.administrator}">
     <div class="control-group">
       <label for="excludedTags">Исключаемые теги</label>
-      <input id="excludedTags" type="text" name="excludedTags" value="${fn:escapeXml(group.excludedTags)}">
+      <input id="excludedTags" type="text" name="excludedTags" autocapitalize="off" data-tags-autocomplete="data-tags-autocomplete" value="${fn:escapeXml(group.excludedTags)}">
       <div class="help-block">Теги через запятую, которые не показываются в списке активных тегов группы</div>
     </div>
   </c:if>
