@@ -83,7 +83,8 @@ class LorURITest extends FunSuite:
       resolvable = true,
       title = "",
       info = "",
-      longInfo = ""
+      longInfo = "",
+      excludedTags = ""
     )
 
   override def beforeEach(context: BeforeEach): Unit =

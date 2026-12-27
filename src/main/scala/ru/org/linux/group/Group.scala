@@ -47,7 +47,8 @@ object Group:
       resolvable = rs.getBoolean("resolvable"),
       title = rs.getString("title"),
       info = rs.getString("info"),
-      longInfo = rs.getString("longinfo")
+      longInfo = rs.getString("longinfo"),
+      excludedTags = rs.getString("excluded_tags")
     )
   end buildGroup
 end Group
@@ -79,7 +80,10 @@ case class Group(
     @BeanProperty
     info: String,
     @BeanProperty
-    longInfo: String):
+    longInfo: String,
+    /** Теги (через запятую), исключаемые из списка активных тегов группы */
+    @BeanProperty
+    excludedTags: String):
   def getSectionLink: String = Section.getSectionLink(sectionId)
 
   def getUrl: String = getSectionLink + urlName + '/'

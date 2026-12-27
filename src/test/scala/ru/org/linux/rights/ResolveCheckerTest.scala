@@ -114,7 +114,8 @@ class ResolveCheckerTest extends FunSuite:
       resolvable = resolvable,
       title = "Test Group",
       info = "",
-      longInfo = ""
+      longInfo = "",
+      excludedTags = ""
     )
 
   private def makeTopic(deleted: Boolean = false): Topic =

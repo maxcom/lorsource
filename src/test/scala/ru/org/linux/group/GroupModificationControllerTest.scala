@@ -14,7 +14,7 @@
  */
 package ru.org.linux.group
 
-import ru.org.linux.group.GroupModificationController.validateUrlName
+import ru.org.linux.group.GroupModificationController.{normalizeExcludedTags, validateExcludedTags, validateUrlName}
 
 class GroupModificationControllerTest extends munit.FunSuite:
   test("valid ASCII urlName accepted") {
@@ -61,5 +61,24 @@ class GroupModificationControllerTest extends munit.FunSuite:
 
   test("plus in urlName rejected") {
     assert(validateUrlName("a+b").isDefined)
+  }
+
+  test("empty and null excludedTags accepted") {
+    assertEquals(validateExcludedTags(""), None)
+    assertEquals(validateExcludedTags(null), None)
+  }
+
+  test("valid excludedTags accepted") {
+    assertEquals(validateExcludedTags("linux, unix"), None)
+  }
+
+  test("bad excludedTags rejected") {
+    val err = validateExcludedTags("linux, тег!")
+    assert(err.isDefined)
+    assert(err.get.contains("тег!"))
+  }
+
+  test("excludedTags are normalized: lowercased, trimmed, deduped, sorted") {
+    assertEquals(normalizeExcludedTags("b, a ,A|c,, d"), "a,b,c,d")
   }
 end GroupModificationControllerTest

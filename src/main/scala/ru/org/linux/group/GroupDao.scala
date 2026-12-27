@@ -43,8 +43,10 @@ class GroupDao(springDB: SpringDB) extends StrictLogging:
       resolvable = rs.boolean("resolvable"),
       title = rs.string("title"),
       info = rs.string("info"),
-      longInfo = rs.string("longinfo")
+      longInfo = rs.string("longinfo"),
+      excludedTags = rs.string("excluded_tags")
     )
+  end buildGroup
 
   /** Получить объект группы по идентификатору.
     *
@@ -58,7 +60,8 @@ class GroupDao(springDB: SpringDB) extends StrictLogging:
   def getGroup(id: Int): Group =
     springDB.run:
       sql"""SELECT sections.moderate, vote, section, havelink, linktext, title, urlname, image,
-            groups.restrict_topics, restrict_comments, stat3, groups.id, groups.info, groups.longinfo, groups.resolvable
+            groups.restrict_topics, restrict_comments, stat3, groups.id, groups.info, groups.longinfo, groups.resolvable,
+            groups.excluded_tags
             FROM groups, sections WHERE groups.id=$id AND groups.section=sections.id"""
         .map(buildGroup)
         .single
@@ -75,7 +78,8 @@ class GroupDao(springDB: SpringDB) extends StrictLogging:
   def getGroups(section: Section): Seq[Group] =
     springDB.run:
       sql"""SELECT sections.moderate, vote, section, havelink, linktext, title, urlname, image,
-            groups.restrict_topics, restrict_comments, stat3, groups.id, groups.info, groups.longinfo, groups.resolvable
+            groups.restrict_topics, restrict_comments, stat3, groups.id, groups.info, groups.longinfo, groups.resolvable,
+            groups.excluded_tags
             FROM groups, sections WHERE sections.id=${section.id} AND groups.section=sections.id ORDER BY id"""
         .map(buildGroup)
         .list
@@ -150,6 +154,8 @@ class GroupDao(springDB: SpringDB) extends StrictLogging:
     *   можно ли ставить темам признак "тема решена"
     * @param urlName
     *   имя группы в URL
+    * @param excludedTags
+    *   теги (через запятую), исключаемые из списка активных тегов группы
     */
   def setParams(
       group: Group,
@@ -157,10 +163,11 @@ class GroupDao(springDB: SpringDB) extends StrictLogging:
       info: String,
       longInfo: String,
       resolvable: Boolean,
-      urlName: String): Unit =
+      urlName: String,
+      excludedTags: String): Unit =
     val infoOpt = Option.when(info.nonEmpty)(info)
     val longInfoOpt = Option.when(longInfo.nonEmpty)(longInfo)
     springDB.run:
       sql"""UPDATE groups SET title=$title, info=$infoOpt, longinfo=$longInfoOpt,
-            resolvable=$resolvable, urlname=$urlName WHERE id=${group.id}""".update.apply()
+            resolvable=$resolvable, urlname=$urlName, excluded_tags=$excludedTags WHERE id=${group.id}""".update.apply()
 end GroupDao

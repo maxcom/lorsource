@@ -99,6 +99,8 @@ class GroupService(groupDao: GroupDao):
     *   можно ли ставить темам признак "тема решена"
     * @param urlName
     *   имя группы в URL
+    * @param excludedTags
+    *   теги (через запятую), исключаемые из списка активных тегов группы
     */
   def setParams(
       group: Group,
@@ -106,7 +108,8 @@ class GroupService(groupDao: GroupDao):
       info: String,
       longInfo: String,
       resolvable: Boolean,
-      urlName: String): Unit =
-    groupDao.setParams(group, title, info, longInfo, resolvable, urlName)
+      urlName: String,
+      excludedTags: String): Unit =
+    groupDao.setParams(group, title, info, longInfo, resolvable, urlName, excludedTags)
     groupCache.invalidate(group.id)
 end GroupService

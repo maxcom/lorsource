@@ -34,8 +34,9 @@ import org.opensearch.client.opensearch.OpenSearchAsyncClient
 import org.opensearch.client.opensearch.core.{CountRequest, CountResponse, SearchRequest, SearchResponse}
 import org.opensearch.client.opensearch.core.search.{Hit, HitsMetadata, TotalHits, TotalHitsRelation}
 
-import ru.org.linux.group.GroupService
+import ru.org.linux.group.{Group, GroupService}
 import ru.org.linux.section.{Section, SectionScrollModeEnum, SectionService}
+import ru.org.linux.topic.TopicPermissionService
 
 class TagServiceTest extends FunSuite:
   private val system = ActorSystem("TagServiceTest")
@@ -59,6 +60,27 @@ class TagServiceTest extends FunSuite:
 
   private def makeBucket(key: String): SignificantStringTermsBucket =
     SignificantStringTermsBucket.of(b => b.key(key).docCount(10L).bgCount(100L).score(1.0))
+
+  /** Группа для запроса активных тегов: нужна секция (фильтр по группе) и urlName */
+  private def makeGroup(excludedTags: String): Group =
+    Group(
+      premoderated = false,
+      pollPostAllowed = false,
+      linksAllowed = false,
+      sectionId = Section.Forum,
+      defaultLinkText = null,
+      urlName = "talks",
+      image = null,
+      topicRestriction = TopicPermissionService.POSTSCORE_UNRESTRICTED,
+      commentsRestriction = 0,
+      id = 8404,
+      stat3 = 0,
+      resolvable = false,
+      title = "Talks",
+      info = null,
+      longInfo = null,
+      excludedTags = excludedTags
+    )
 
   private def makeTermsBucket(key: String): StringTermsBucket = StringTermsBucket.of(b => b.key(key).docCount(10L))
 
@@ -226,6 +248,22 @@ class TagServiceTest extends FunSuite:
     val aggregation = captor.getValue.aggregations().get("active").terms()
     assertEquals(aggregation.exclude().terms(), java.util.List.of("linux"))
     assertEquals(aggregation.size(), java.lang.Integer.valueOf(TagService.MaxActiveTags))
+
+  test("getActiveTopTags: теги, исключённые группой, добавляются к глобальным исключениям"):
+    val client = mock(classOf[OpenSearchAsyncClient])
+    stubSearch(client, "active", makeSterms, "active1", "active2", "active3", "active4")
+    val service = makeService(client)
+
+    val result = Await.result(
+      service.getActiveTopTags(makeSection, Some(makeGroup("foo, bar")), None, 500.millis.fromNow),
+      10.seconds)
+    assertEquals(result.map(_.name), Seq("active1", "active2", "active3", "active4"))
+
+    val captor = ArgumentCaptor.forClass(classOf[SearchRequest])
+    verify(client).search(captor.capture(), any[Class[Void]]())
+
+    val aggregation = captor.getValue.aggregations().get("active").terms()
+    assertEquals(aggregation.exclude().terms(), java.util.List.of("linux", "foo", "bar"))
 
   test("getActiveTopTags: активный тег — не меньше MinActiveTagTopics тем за последний год"):
     val client = mock(classOf[OpenSearchAsyncClient])

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.{RequestMapping, RequestMethod, R
 import org.springframework.web.servlet.ModelAndView
 
 import ru.org.linux.auth.AuthUtil.ModeratorOnly
+import ru.org.linux.tag.TagName
 
 @Controller
 class GroupModificationController(groupService: GroupService, prepareService: GroupInfoPrepareService)
@@ -55,11 +56,14 @@ class GroupModificationController(groupService: GroupService, prepareService: Gr
       @RequestParam(value = "preview", required = false)
       preview: String,
       @RequestParam(value = "resolvable", required = false)
-      resolvable: String): ModelAndView =
+      resolvable: String,
+      @RequestParam(value = "excludedTags", required = false)
+      excludedTags: String): ModelAndView =
     ModeratorOnly { currentUser =>
       val existingGroup = groupService.getGroup(id)
 
-      // title и urlName может менять только администратор; модератору игнорируем отправленные значения
+      // title, urlName и список исключаемых тегов может менять только администратор; модератору игнорируем
+      // отправленные значения
       val isAdmin = currentUser.administrator
       val effectiveTitle =
         if isAdmin then
@@ -71,6 +75,11 @@ class GroupModificationController(groupService: GroupService, prepareService: Gr
           urlName
         else
           existingGroup.urlName
+      val effectiveExcludedTags =
+        if isAdmin then
+          GroupModificationController.normalizeExcludedTags(excludedTags)
+        else
+          existingGroup.excludedTags
 
       // сохраняем введённые значения в копии группы, чтобы вернуть их в форму
       val group = existingGroup.copy(
@@ -78,7 +87,8 @@ class GroupModificationController(groupService: GroupService, prepareService: Gr
         info = info,
         longInfo = longInfo,
         urlName = effectiveUrlName,
-        resolvable = resolvable != null)
+        resolvable = resolvable != null,
+        excludedTags = effectiveExcludedTags)
 
       if preview != null then
         new ModelAndView(
@@ -86,7 +96,9 @@ class GroupModificationController(groupService: GroupService, prepareService: Gr
           Map[String, Any]("group" -> group, "groupInfo" -> prepareService.prepareGroupInfo(group), "preview" -> true)
             .asJava)
       else
-        val validationError = GroupModificationController.validateUrlName(effectiveUrlName)
+        val validationError = GroupModificationController
+          .validateUrlName(effectiveUrlName)
+          .orElse(GroupModificationController.validateExcludedTags(effectiveExcludedTags))
 
         if validationError.isDefined then
           new ModelAndView(
@@ -96,11 +108,19 @@ class GroupModificationController(groupService: GroupService, prepareService: Gr
               "groupInfo" -> prepareService.prepareGroupInfo(group),
               "error" -> validationError.get).asJava)
         else
-          groupService.setParams(group, effectiveTitle, info, longInfo, resolvable != null, effectiveUrlName)
+          groupService.setParams(
+            group,
+            effectiveTitle,
+            info,
+            longInfo,
+            resolvable != null,
+            effectiveUrlName,
+            effectiveExcludedTags)
 
           logger.info("Настройки группы {} изменены {}", existingGroup.urlName, currentUser.user.nick)
 
           new ModelAndView("action-done", "message", "Параметры изменены")
+        end if
       end if
     }
 end GroupModificationController
@@ -116,7 +136,19 @@ object GroupModificationController:
     else
       None
 
+  /** Теги исключения хранятся нормализованными: trim, нижний регистр, без дублей, через запятую.
+    *
+    * @param tags
+    *   список тегов через запятую (null и пустая строка — пустой список)
+    */
+  def normalizeExcludedTags(tags: String): String = TagName.parseTags(tags).toVector.sorted.mkString(",")
+
+  /** Некорректные теги недопустимы: проверяется уже нормализованный список */
+  def validateExcludedTags(tags: String): Option[String] =
+    TagName.parseTags(tags).find(!TagName.isGoodTag(_)).map(tag => s"Некорректный тег: '$tag'")
+
   private def isUrlNameChar(c: Char): Boolean =
     (c >= 'a' && c <= 'z') ||
       (c >= 'A' && c <= 'Z') ||
       (c >= '0' && c <= '9') || c == '-' || c == '_'
+end GroupModificationController

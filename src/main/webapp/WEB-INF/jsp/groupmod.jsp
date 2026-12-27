@@ -53,6 +53,10 @@
   <label>Строка описания: <input type="text" name="info" size="70" value="${fn:escapeXml(group.info)}"></label><br>
   <label>Имя для URL: <input type="text" name="urlName" size="70" value="${fn:escapeXml(group.urlName)}"<c:if test="${not currentUser.administrator}"> readonly</c:if>></label><br>
   <label>Можно помечать темы как решенные: <input type="checkbox" name="resolvable" <c:if test="${group.resolvable}">checked="checked"</c:if>></label><br>
+  <c:if test="${currentUser.administrator}">
+    <label>Исключаемые теги: <input type="text" name="excludedTags" size="70" value="${fn:escapeXml(group.excludedTags)}"></label><br>
+    <div class="help-block">Теги через запятую, которые не показываются в списке активных тегов группы</div>
+  </c:if>
   <label>Подробное описание:</label><br>
   <div class="control-group" data-format-mode="markdown">
     <div class="markup-tabs">

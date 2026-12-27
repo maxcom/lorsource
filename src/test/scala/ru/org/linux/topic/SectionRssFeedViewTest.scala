@@ -150,7 +150,8 @@ class SectionRssFeedViewTest extends FunSuite:
         defaultLinkText = "",
         topicRestriction = 0,
         commentsRestriction = 0,
-        resolvable = false
+        resolvable = false,
+        excludedTags = ""
       ),
       section = section,
       markupType = MarkupType.Lorcode,

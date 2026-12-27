@@ -291,6 +291,10 @@ class TagService(
       .minus(1, java.time.temporal.ChronoUnit.YEARS)
       .format(DateTimeFormatter.ISO_LOCAL_DATE)
 
+    // настройка группы дополняет глобальный список исключений; exclude не занимает место в size агрегации
+    val groupExcludedTags = group.map(_.excludedTags).getOrElse("").split(',').map(_.trim).filter(_.nonEmpty).toSeq
+    val excludedTags = ExcludedActiveTags ++ groupExcludedTags
+
     val filters =
       Seq(
         Query.of(q => q.term(TermQuery.of(t => t.field("is_comment").value(FieldValue.of("false"))))),
@@ -309,7 +313,7 @@ class TagService(
             st.field("tag")
               .size(MaxActiveTags)
               .minDocCount(MinActiveTagTopics)
-              .exclude(TermsExclude.of(e => e.terms(ExcludedActiveTags.asJava))))
+              .exclude(TermsExclude.of(e => e.terms(excludedTags.asJava))))
       )
       .build()
 

@@ -56,7 +56,8 @@ class AddTopicCheckerTest extends FunSuite:
       resolvable = false,
       title = "Test Group",
       info = "",
-      longInfo = ""
+      longInfo = "",
+      excludedTags = ""
     )
 
   private def makeUser(

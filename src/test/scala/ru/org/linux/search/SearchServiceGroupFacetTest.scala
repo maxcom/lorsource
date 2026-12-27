@@ -54,7 +54,8 @@ class SearchServiceGroupFacetTest extends FunSuite:
       resolvable = false,
       title = title,
       info = "",
-      longInfo = ""
+      longInfo = "",
+      excludedTags = ""
     )
 
   private def makeServices: (Section, SectionService, GroupService) =
