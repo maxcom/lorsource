@@ -283,7 +283,7 @@
       </form>
     </c:if>
 
-    <c:if test="${template.moderatorSession and not user.anonymous}">
+    <c:if test="${template.moderatorSession and not user.anonymous and not viewByOwner}">
         <a href="/people/${user.nick}/profile?reset-password" class="btn btn-small btn-danger">Сбросить пароль</a>
     </c:if>
 

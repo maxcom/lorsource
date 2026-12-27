@@ -80,7 +80,7 @@ class AddTopicControllerWebTest extends FunSuite with WebHelper:
         Map(
           "nick" -> TestUser,
           "password" -> TestPassword,
-          "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001",
+          "h-captcha-response" -> TestCaptcha,
           "section" -> Section.News.toString,
           "group" -> TestGroupNews.toString,
           "title" -> "Новость без аутентификации"

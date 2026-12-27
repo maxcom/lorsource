@@ -19,14 +19,27 @@ import java.time.Instant
 import scala.jdk.CollectionConverters.MapHasAsJava
 
 import com.typesafe.scalalogging.StrictLogging
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.util.UriComponentsBuilder
 
 import ru.org.linux.auth.{AccessViolationException, SecretTokenService}
-import ru.org.linux.auth.AuthUtil.ModeratorOnlyCtx
+import ru.org.linux.auth.AuthUtil.ModeratorOnly
 import ru.org.linux.util.StringUtil
+
+object ResetPasswordController:
+  /** Сброс пароля модератором — форма подтверждения и `usermod.jsp?action=reset-password` — защита чужой учётной
+    * записи: новый пароль никому не показывается, а вход по cookie прекращается. Применённый к самому себе, он
+    * оставляет модератора с неизвестным паролем и без входа, поэтому оба обработчика проверяют одно и то же.
+    */
+  def requireNotSelf(user: User, moderator: User): Unit =
+    if user.id == moderator.id then
+      throw new AccessViolationException(
+        "Свой пароль меняется в настройках профиля («Профиль» → «Новый пароль»). Если старый пароль неизвестен — " +
+          "нажмите «Получить забытый пароль» на своей странице профиля")
+end ResetPasswordController
 
 @Controller
 class ResetPasswordController(
@@ -42,8 +55,10 @@ class ResetPasswordController(
   def showModeratorForm(
       @PathVariable
       nick: String): ModelAndView =
-    ModeratorOnlyCtx {
+    ModeratorOnly { moderator =>
       val user = userService.getUser(nick)
+
+      ResetPasswordController.requireNotSelf(user, moderator.user)
 
       val modelAndView = new ModelAndView("confirm-password-reset")
 
@@ -91,6 +106,12 @@ class ResetPasswordController(
           "message" -> "Установлен новый пароль",
           "bigMessage" -> ("Ваш новый пароль: " + StringUtil.escapeHtml(password))).asJava)
   end resetPassword
+
+  /** Отказ в доступе — страница 403, как у остальных инструментов модератора. Без своего обработчика его показала бы
+    * форма сброса по коду: AccessViolationException — подкласс UserErrorException.
+    */
+  @ExceptionHandler(Array(classOf[AccessViolationException])) @ResponseStatus(HttpStatus.FORBIDDEN)
+  def handleAccessViolation(ex: AccessViolationException) = new ModelAndView("errors/code403", "exception", ex)
 
   @ExceptionHandler(Array(classOf[UserNotFoundException], classOf[UserErrorException]))
   def handleUserError(ex: Exception) = new ModelAndView("reset-password-form", "error", ex.getMessage)

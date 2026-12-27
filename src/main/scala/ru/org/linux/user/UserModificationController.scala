@@ -257,6 +257,8 @@ class UserModificationController(
       if user.anonymous then
         throw new AccessViolationException(s"Пользователю ${user.nick} нельзя сбросить пароль")
 
+      ResetPasswordController.requireNotSelf(user, moderator.user)
+
       userService.resetPassword(user, moderator.user)
 
       logger.info(s"Пароль ${user.nick} сброшен модератором ${moderator.user.nick}")
