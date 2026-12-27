@@ -166,20 +166,9 @@
   </c:choose>
 </c:if>
 
-<%-- фильтр списка тем по тегу: на всех страницах списка, каждая кнопка ведёт на первую страницу, сохраняя вид
-     («Активные») и фильтр игнорируемых; кнопки прокрутки по краям добавляет tag-filter.js --%>
-<c:if test="${not empty tagTabs}">
-  <nav class="tag-filter" aria-label="Фильтр по тегам">
-    <ul class="tag-filter__nav">
-      <c:forEach items="${tagTabs}" var="tab">
-        <li class="tag-filter__item">
-          <a class="btn btn-small<c:if test="${tab.current}"> btn-selected</c:if><c:if test="${not tab.current}"> btn-default</c:if>"
-             href="${fn:escapeXml(tab.url)}"<c:if test="${tab.current}"> aria-current="page"</c:if>><c:out value="${tab.label}"/></a>
-        </li>
-      </c:forEach>
-    </ul>
-  </nav>
-</c:if>
+<%-- фильтр списка тем по тегу (tag-filter.tag): кнопки ведут на первую страницу, сохраняя вид «Активные» и фильтр
+     игнорируемых --%>
+<lor:tag-filter tabs="${tagTabs}"/>
 
 <div class=tracker>
     <c:forEach var="msg" items="${topicsList}">

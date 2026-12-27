@@ -255,6 +255,10 @@ reaches the user — name the fact and who is allowed («топик удален
   (`DemoDb.PlainUser`), not a fixed nick: a kept account may be blocked in the next slice, and logging in as a blocked
   user leaves the session unauthorized
 - Integration tests require the database; OpenSearch tests use Testcontainers (Docker required)
+- A Mockito mock answers `null` to a method that returns a Scala `Option`, not `None`: `Option.flatMap` over that answer
+  gives a `null` Option, and the next `.isEmpty`/`.map` is an NPE. Stub the empty answer in `beforeEach`
+  (`when(tagService.getTagInfo(any[String](), anyBoolean())).thenReturn(None)` in `TopicListControllerIntegrationTest`);
+  a test that needs a value overrides it
 - The security chain of `springapp-security.xml` runs only in the webapp on the test Jetty: `*WebTest` exercise it,
   `*IntegrationTest` contexts do not load it (`RequestOriginWiringTest` checks the XML as text)
 - Assert the view name a controller returns (`view().name(...)`): MockMvc does not render JSPs, and on the server a

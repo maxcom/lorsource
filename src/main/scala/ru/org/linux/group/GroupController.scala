@@ -14,8 +14,6 @@
  */
 package ru.org.linux.group
 
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 import java.util
 import java.util.concurrent.CompletionStage
 
@@ -35,61 +33,9 @@ import ru.org.linux.auth.{AccessViolationException, AnySession}
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.rights.AddTopicChecker
 import ru.org.linux.section.{Section, SectionController, SectionService}
-import ru.org.linux.tag.{TagInfo, TagPageController, TagRef, TagService}
+import ru.org.linux.tag.{TagInfo, TagPageController, TagService}
 import ru.org.linux.topic.{ArchiveDao, TagTopicListController, TopicListService, TopicPrepareService}
 import ru.org.linux.util.{Page, ServletParameterBadValueException}
-
-private object GroupController:
-  private val AllTopicsTab = "все"
-
-  /** Вкладки фильтра списка тем форума по тегу — «все» и активные теги группы. None — вкладок нет: активные теги пусты.
-    *
-    * Тег из адреса, которого нет среди активных, показываем последней вкладкой: иначе ни одна вкладка не отмечена и не
-    * видно, чем отфильтрован список.
-    */
-  private def tagTabs(
-      group: Group,
-      activeTags: Seq[TagRef],
-      currentTag: Option[TagInfo],
-      lastmod: Boolean,
-      showIgnored: Boolean): Option[Seq[TagTab]] =
-    if activeTags.isEmpty then
-      None
-    else
-      val tags =
-        activeTags ++
-          currentTag.filterNot(tag => activeTags.exists(_.name == tag.name)).map(tag => TagRef(tag.name, None))
-
-      Some(
-        TagTab(AllTopicsTab, tagFilterUrl(group.getUrl, None, lastmod, showIgnored), currentTag.isEmpty) +:
-          tags.map { tag =>
-            TagTab(
-              tag.name,
-              tagFilterUrl(group.getUrl, Some(tag.name), lastmod, showIgnored),
-              currentTag.exists(_.name == tag.name))
-          })
-
-  /** Адрес первой страницы списка с фильтром по тегу; вид «Активные» и фильтр игнорируемых сохраняются.
-    *
-    * Имя тега кодируется как в форме («c++» → c%2B%2B): `<spring:param>` оставляет плюс как есть, и контейнер
-    * превращает его в пробел — по такой ссылке тег не находится.
-    */
-  private def tagFilterUrl(groupUrl: String, tag: Option[String], lastmod: Boolean, showIgnored: Boolean): String =
-    // вид «Активные» и фильтр игнорируемых попадают в адрес только когда они включены
-    val flags = Seq("lastmod" -> lastmod, "showignored" -> showIgnored).collect { case (name, true) =>
-      name -> "true"
-    }
-
-    val params = tag.map("tag" -> _).toSeq ++ flags
-
-    val query = params.map((name, value) => s"$name=${URLEncoder.encode(value, StandardCharsets.UTF_8)}").mkString("&")
-
-    if query.isEmpty then
-      groupUrl
-    else
-      s"$groupUrl?$query"
-  end tagFilterUrl
-end GroupController
 
 @Controller
 class GroupController(
@@ -298,11 +244,14 @@ class GroupController(
         if activeTags.nonEmpty then
           params.put("activeTags", activeTags.asJava)
 
-        // в архиве по месяцам активных тегов последнего года не показываем
+        // в архиве по месяцам активных тегов последнего года не показываем; адреса вкладок хранят вид «Активные» и
+        // фильтр игнорируемых — они попадают в адрес только когда включены
         if yearMonth.isEmpty then
-          GroupController
-            .tagTabs(group, activeTags, tagInfo, lastmod, showIgnored)
-            .foreach(tabs => params.put("tagTabs", tabs.asJava))
+          val kept = Seq("lastmod" -> lastmod, "showignored" -> showIgnored).collect { case (name, true) =>
+            name -> "true"
+          }
+
+          TagTab.tabs(group.getUrl, activeTags, tagInfo, kept).foreach(tabs => params.put("tagTabs", tabs.asJava))
 
         if !currentUser.profile.oldTracker then
           new ModelAndView("group-new", params)

@@ -13,7 +13,7 @@
  *    limitations under the License.
  */
 
-// Фильтр тем форума по тегу (js/lor/tag-filter.js): кнопки в одну строку, стрелки прокрутки по краям появляются, только
+// Фильтр тем по тегу (js/lor/tag-filter.js): кнопки в одну строку, стрелки прокрутки по краям появляются, только
 // когда есть куда листать, текущая кнопка после загрузки не стоит под стрелкой
 
 'use strict';
@@ -287,21 +287,29 @@ describe('initTagFilter', () => {
 });
 
 describe('скрипт и разметка', () => {
-  const jsp = fs.readFileSync(path.join(project, 'src/main/webapp/WEB-INF/jsp/group-new.jsp'), 'utf8');
+  const tag = fs.readFileSync(path.join(project, 'src/main/webapp/WEB-INF/tags/tag-filter.tag'), 'utf8');
   const scss = fs.readFileSync(path.join(project, 'src/main/webapp/sass/_tracker.scss'), 'utf8');
   const block = scss.slice(scss.indexOf('.tag-filter {'), scss.indexOf('.comments {'));
 
-  test('блок фильтра и лента в group-new.jsp — те, что ищет скрипт', () => {
-    assert.ok(jsp.includes('<nav class="tag-filter" '));
-    assert.ok(jsp.includes('<ul class="tag-filter__nav">'));
+  test('блок фильтра и лента в tag-filter.tag — те, что ищет скрипт', () => {
+    assert.ok(tag.includes('<nav class="tag-filter" '));
+    assert.ok(tag.includes('<ul class="tag-filter__nav">'));
+  });
+
+  test('фильтр подключают список группы форума и ленты раздела, группы и форума', () => {
+    for (const page of ['group-new.jsp', 'view-news.jsp']) {
+      const jsp = fs.readFileSync(path.join(project, 'src/main/webapp/WEB-INF/jsp', page), 'utf8');
+      assert.ok(jsp.includes('<lor:tag-filter tabs="${tagTabs}"/>'), page);
+      assert.ok(jsp.includes('id="tagTabs"'), page);
+    }
   });
 
   test('текущая кнопка отмечена aria-current, по ней скрипт её находит', () => {
-    assert.ok(jsp.includes('<c:if test="${tab.current}"> aria-current="page"</c:if>'));
+    assert.ok(tag.includes('<c:if test="${tab.current}"> aria-current="page"</c:if>'));
   });
 
   test('пункты ленты — с классом, и общие отступы списка в #bd для них сброшены', () => {
-    assert.ok(jsp.includes('<li class="tag-filter__item">'));
+    assert.ok(tag.includes('<li class="tag-filter__item">'));
     assert.match(block, /#bd \.tag-filter__item \{[^}]*margin: 0;[^}]*padding: 0;/s);
   });
 

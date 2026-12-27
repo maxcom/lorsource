@@ -33,11 +33,11 @@ import org.springframework.web.servlet.{ModelAndView, View}
 import org.springframework.web.servlet.view.RedirectView
 
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
-import ru.org.linux.group.{Group, GroupNotFoundException, GroupService}
+import ru.org.linux.group.{Group, GroupNotFoundException, GroupService, TagTab}
 import ru.org.linux.rights.AddTopicChecker
 import ru.org.linux.section.{Section, SectionController, SectionNotFoundException, SectionService}
 import ru.org.linux.site.{BadInputException, ScriptErrorException}
-import ru.org.linux.tag.{TagPageController, TagService}
+import ru.org.linux.tag.{TagInfo, TagPageController, TagService}
 import ru.org.linux.topic.TopicListController.{calculatePTitle, ForumFilter, ForumFilters}
 import ru.org.linux.user.UserErrorException
 import ru.org.linux.util.{DateUtil, Page, ServletParameterException, StringUtil}
@@ -100,12 +100,14 @@ class TopicListController(
   private def mainTopicsFeedHandler(
       section: Section,
       topicListForm: TopicListForm,
-      group: Option[Group]): Future[ModelAndView] =
+      group: Option[Group],
+      tagInfo: Option[TagInfo]): Future[ModelAndView] =
     MaybeAuthorized { implicit currentUserOpt =>
       val deadline = TagPageController.Timeout.fromNow
 
       checkRequestConditions(section, group)
 
+      // в архиве по месяцам активных тегов последнего года нет
       val activeTagsF =
         if topicListForm.yearMonth.isEmpty then
           tagService.getActiveTopTags(section, group, topicListForm.filter, deadline)
@@ -114,7 +116,10 @@ class TopicListController(
 
       val modelAndView = new ModelAndView("view-news")
 
-      modelAndView.addObject("ptitle", calculatePTitle(section, group, topicListForm))
+      // выбранный тег виден отмеченной вкладкой фильтра, поэтому в заголовке страницы (navtitle) его нет
+      modelAndView.addObject(
+        "ptitle",
+        calculatePTitle(section, group, topicListForm) + tagInfo.map(tag => s" (тег ${tag.name})").getOrElse(""))
 
       modelAndView.addObject("topicListRequest", topicListForm)
 
@@ -146,7 +151,7 @@ class TopicListController(
       val topics = topicListService.getTopicsFeed(
         section,
         group,
-        None,
+        tagInfo.map(_.name),
         topicListForm.offset,
         topicListForm.yearMonth,
         count,
@@ -173,12 +178,15 @@ class TopicListController(
           case None =>
             addTopicChecker.checkTopicPosting(section)
 
+      // с выбранным тегом фильтра новая тема начинается с него
       val addUrl =
         group match
           case Some(group) if postingCheck.permitted =>
-            AddTopicController.getAddUrl(group)
+            AddTopicController.getAddUrl(group, tagInfo.map(_.name).orNull)
           case None if postingCheck.permitted =>
-            AddTopicController.getAddUrl(section)
+            tagInfo
+              .map(tag => AddTopicController.getAddUrl(section, tag.name))
+              .getOrElse(AddTopicController.getAddUrl(section))
           case _ =>
             ""
 
@@ -188,13 +196,34 @@ class TopicListController(
       if section.premoderated then
         modelAndView.addObject("uncommitedCount", topicService.getUncommitedCount(section))
 
+      // адреса листания и вкладок тега построены от одного адреса ленты: группы или раздела; у форума это лента форума.
+      // Тег и включённый фильтр ленты форума сохраняются, отступ листания — только в адресах «предыдущие / следующие»
+      val baseUrl = group.map(_.getUrl).getOrElse(section.getNewsViewerLink)
+      val kept = topicListForm.filter.map(f => "filter" -> f.id).toSeq
+
+      if offsetNavigation then
+        modelAndView.addObject("url", TagTab.filterUrl(baseUrl, tagInfo.map(_.name), kept))
+
       activeTagsF.map { activeTags =>
-        if activeTags.nonEmpty then
-          modelAndView.addObject("activeTags", activeTags.asJava)
+        TagTab.tabs(baseUrl, activeTags, tagInfo, kept).foreach(tabs => modelAndView.addObject("tagTabs", tabs.asJava))
 
         modelAndView
       }
     }
+
+  /** Лента с фильтром по тегу из параметра `tag`. Тега нет в базе — 404, как у списка тем группы форума. */
+  private def tagFeed(
+      section: Section,
+      topicListForm: TopicListForm,
+      group: Option[Group],
+      tag: String): Future[ModelAndView] =
+    val tagOpt = Option(tag)
+    val tagInfo = tagOpt.flatMap(name => tagService.getTagInfo(name, skipZero = true))
+
+    if tagOpt.isDefined && tagInfo.isEmpty then
+      Future.successful(new ModelAndView("errors/code404"))
+    else
+      mainTopicsFeedHandler(section, topicListForm, group, tagInfo)
 
   @RequestMapping(path = Array(
     "/{section:(?:news)|(?:polls)|(?:articles)|(?:gallery)}/",
@@ -203,17 +232,17 @@ class TopicListController(
       @PathVariable("section")
       sectionName: String,
       @RequestParam(value = "offset", defaultValue = "0")
-      offset: Int): CompletionStage[ModelAndView] =
+      offset: Int,
+      @RequestParam(value = "tag", required = false)
+      tag: String): CompletionStage[ModelAndView] =
     val section = sectionService.getSectionByName(sectionName)
 
-    val topicListForm = TopicListForm.ofOffset(offset)
-
-    mainTopicsFeedHandler(section, topicListForm, None)
+    tagFeed(section, TopicListForm.ofOffset(offset), None, tag)
       .map { modelAndView =>
-        modelAndView.addObject("url", section.getNewsViewerLink)
         modelAndView.addObject("rssLink", s"section-rss.jsp?section=${section.id}")
       }
       .asJava
+  end topics
 
   private def parseFilter(
       @Nullable
@@ -226,18 +255,18 @@ class TopicListController(
       @RequestParam(value = "offset", defaultValue = "0")
       offset: Int,
       @RequestParam(value = "filter", required = false)
-      filter: String): CompletionStage[ModelAndView] =
+      filter: String,
+      @RequestParam(value = "tag", required = false)
+      tag: String): CompletionStage[ModelAndView] =
     val section = sectionService.getSection(Section.Forum)
 
     val topicListForm = TopicListForm.ofOffset(offset).copy(filter = parseFilter(filter))
 
-    mainTopicsFeedHandler(section, topicListForm, None)
+    tagFeed(section, topicListForm, None, tag)
       .map { modelAndView =>
         if filter == null then
-          modelAndView.addObject("url", section.getNewsViewerLink)
           modelAndView.addObject("rssLink", s"section-rss.jsp?section=${section.id}")
         else
-          modelAndView.addObject("url", section.getNewsViewerLink + s"?filter=$filter")
           modelAndView.addObject("rssLink", s"section-rss.jsp?section=${section.id}&filter=$filter")
       }
       .asJava
@@ -252,18 +281,14 @@ class TopicListController(
       @RequestParam(value = "offset", defaultValue = "0")
       offset: Int,
       @PathVariable("group")
-      groupName: String): CompletionStage[ModelAndView] =
+      groupName: String,
+      @RequestParam(value = "tag", required = false)
+      tag: String): CompletionStage[ModelAndView] =
     val section = sectionService.getSectionByName(sectionName)
 
     val group = groupService.getGroup(section, groupName)
 
-    val topicListForm = TopicListForm.ofOffset(offset)
-
-    mainTopicsFeedHandler(section, topicListForm, Some(group))
-      .map { modelAndView =>
-        modelAndView.addObject("url", group.getUrl)
-      }
-      .asJava
+    tagFeed(section, TopicListForm.ofOffset(offset), Some(group), tag).asJava
   end topicsByGroup
 
   @RequestMapping(path = Array("/{section}/archive/{year:\\d{4}}/{month}"))
@@ -280,7 +305,7 @@ class TopicListController(
       if sectionObject.premoderated then
         val topicListForm = TopicListForm.orYearMonth(year, month)
 
-        mainTopicsFeedHandler(sectionObject, topicListForm, None)
+        mainTopicsFeedHandler(sectionObject, topicListForm, None, tagInfo = None)
       else
         Future.successful(new ModelAndView(new RedirectView(sectionObject.getSectionLink)))
     )

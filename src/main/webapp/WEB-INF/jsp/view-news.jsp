@@ -16,11 +16,10 @@
 <%@ page contentType="text/html; charset=utf-8"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
 <%@ taglib tagdir="/WEB-INF/tags" prefix="lor" %>
-<%@ taglib prefix="l" uri="http://www.linux.org.ru" %>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <%--@elvariable id="section" type="ru.org.linux.section.Section"--%>
-<%--@elvariable id="activeTags" type="java.util.List<java.lang.String>"--%>
+<%--@elvariable id="tagTabs" type="java.util.List<ru.org.linux.group.TagTab>"--%>
 <%--@elvariable id="hasMore" type="java.lang.Boolean"--%>
 <jsp:include page="/WEB-INF/jsp/head.jsp"/>
 	<title>${ptitle}</title>
@@ -120,11 +119,8 @@
   </c:if>
 </nav>
 
-<c:if test="${not empty activeTags}">
-  <div class="infoblock" style="font-size: medium">
-    Активные теги: <l:tags list="${activeTags}"/>
-  </div>
-</c:if>
+<%-- фильтр ленты по тегу (tag-filter.tag): кнопки ведут на первую страницу, сохраняя фильтр ленты форума --%>
+<lor:tag-filter tabs="${tagTabs}"/>
 
 <c:forEach var="msg" items="${messages}">
   <lor:news preparedMessage="${msg.preparedTopic}" messageMenu="${msg.topicMenu}" multiPortal="${group==null}" moderateMode="false"/>
@@ -143,7 +139,7 @@
       </c:if>
       <c:if test="${topicListRequest.offset == 20}">
         <td width="35%" align="left">
-          <a href="${url}">← предыдущие</a>
+          <a href="${fn:escapeXml(url)}">← предыдущие</a>
         </td>
       </c:if>
       <c:choose>
