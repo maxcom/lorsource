@@ -49,30 +49,44 @@
 
 <form id="groupModForm" action="groupmod.jsp" method="POST">
   <input type="hidden" name="group" value="${group.id}">
-  <label>Заголовок: <input type="text" name="title" size="70" value="${fn:escapeXml(group.title)}"<c:if test="${not currentUser.administrator}"> readonly</c:if>></label><br>
-  <label>Строка описания: <input type="text" name="info" size="70" value="${fn:escapeXml(group.info)}"></label><br>
-  <label>Имя для URL: <input type="text" name="urlName" size="70" value="${fn:escapeXml(group.urlName)}"<c:if test="${not currentUser.administrator}"> readonly</c:if>></label><br>
-  <label>Можно помечать темы как решенные: <input type="checkbox" name="resolvable" <c:if test="${group.resolvable}">checked="checked"</c:if>></label><br>
+  <div class="control-group">
+    <label for="title">Заголовок</label>
+    <input id="title" type="text" name="title" value="${fn:escapeXml(group.title)}"<c:if test="${not currentUser.administrator}"> readonly</c:if>>
+  </div>
+  <div class="control-group">
+    <label for="info">Строка описания</label>
+    <input id="info" type="text" name="info" value="${fn:escapeXml(group.info)}">
+  </div>
+  <div class="control-group">
+    <label for="urlName">Имя для URL</label>
+    <input id="urlName" type="text" name="urlName" value="${fn:escapeXml(group.urlName)}"<c:if test="${not currentUser.administrator}"> readonly</c:if>>
+  </div>
+  <div class="control-group">
+    <label><input type="checkbox" name="resolvable" <c:if test="${group.resolvable}">checked="checked"</c:if>> Можно помечать темы как решенные</label>
+  </div>
   <c:if test="${currentUser.administrator}">
-    <label>Исключаемые теги: <input type="text" name="excludedTags" size="70" value="${fn:escapeXml(group.excludedTags)}"></label><br>
-    <div class="help-block">Теги через запятую, которые не показываются в списке активных тегов группы</div>
+    <div class="control-group">
+      <label for="excludedTags">Исключаемые теги</label>
+      <input id="excludedTags" type="text" name="excludedTags" value="${fn:escapeXml(group.excludedTags)}">
+      <div class="help-block">Теги через запятую, которые не показываются в списке активных тегов группы</div>
+    </div>
   </c:if>
-  <label>Подробное описание:</label><br>
   <div class="control-group" data-format-mode="markdown">
+    <label for="form_longinfo">Подробное описание</label>
     <div class="markup-tabs">
       <ul class="markup-tabs__nav">
         <li class="markup-tabs__tab active" data-tab="editor">Markdown</li>
       </ul>
       <div class="markup-tabs__content">
         <div class="markup-tabs__panel active" data-panel="editor">
-          <textarea rows="20" cols="70" name="longinfo" id="form_longinfo"><c:out value="${group.longInfo}" escapeXml="true"/></textarea>
+          <textarea name="longinfo" id="form_longinfo"><c:out value="${group.longInfo}" escapeXml="true"/></textarea>
         </div>
       </div>
     </div>
     <div class="help-block"><lor:markup-help mode="markdown"/></div>
   </div>
   <div class="form-actions">
-    <input type="submit" value="Изменить">
+    <button type="submit" class="btn btn-primary">Изменить</button>
     <button type="submit" name="preview" class="btn btn-default">Предпросмотр</button>
   </div>
 </form>
