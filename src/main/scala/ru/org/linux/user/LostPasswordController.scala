@@ -78,7 +78,15 @@ class LostPasswordController(
               if !userPermissionService.canResetPasswordByCode(user) then
                 throw new AccessViolationException("Пароль этого пользователя нельзя сбросить через email")
               else if user.isModerator && !currentUser.moderator then
-                throw new AccessViolationException("этот пароль могут сбросить только модераторы")
+                // Пароль модератора сбрасывается по email только по запросу вошедшего модератора — защита учётной
+                // записи от захвата через почту. Аноним, который просит сбросить пароль модератора, чаще всего сам
+                // модератор, оставшийся без входа (забыл пароль), — ему объясняют, как выйти из положения
+                if currentUser.authorized then
+                  throw new AccessViolationException("этот пароль могут сбросить только модераторы")
+                else
+                  throw new AccessViolationException(
+                    "Пароль модератора нельзя сбросить без входа на сайт. Попросите другого модератора открыть вашу " +
+                      "страницу профиля и нажать «Получить забытый пароль» — письмо с кодом придёт на ваш email")
               else if !currentUser.moderator && !userPermissionService.canResetPassword(user) then
                 throw new AccessViolationException("Нельзя запрашивать пароль чаще одного раза в день!")
               else
