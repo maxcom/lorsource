@@ -37,7 +37,7 @@
 <jsp:include page="header.jsp"/>
 
 <h1>
-  Правка группы <c:out value="${group.title}"/>
+  Правка группы «<c:out value="${group.title}"/>»
   <c:if test="${preview}"> - Предпросмотр</c:if>
 </h1>
 
