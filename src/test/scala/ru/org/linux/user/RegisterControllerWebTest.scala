@@ -149,8 +149,7 @@ class RegisterControllerWebTest extends FunSuite with WebHelper with SpringTestS
     basicRequest
       .body(
         Map("action" -> "new", "nick" -> nick, "passwd" -> TestPassword, "activation" -> code) ++
-          Option.when(captcha)("h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001") ++
-          Option.when(rememberMe)("rememberMe" -> "true"))
+          Option.when(captcha)("h-captcha-response" -> TestCaptcha) ++ Option.when(rememberMe)("rememberMe" -> "true"))
       .followRedirects(false)
       .post(MainUrl.addPath("activate.jsp"))
       .send(backend)

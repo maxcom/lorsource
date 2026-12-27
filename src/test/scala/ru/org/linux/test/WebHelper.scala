@@ -71,6 +71,11 @@ trait WebHelper extends FunFixtures:
   def TestUser: String = DemoDb.PlainUser
   val TestPassword = "passwd"
 
+  /** Код hCaptcha, который всегда верен с тестовым секретным ключом (captcha.private в config.properties.dist).
+    * Проверка всё равно обращается к hcaptcha.com (CaptchaService.checkCaptcha) — тестам с ним нужна сеть.
+    */
+  val TestCaptcha = "10000000-aaaa-bbbb-cccc-000000000001"
+
   val GalleryGroup = 19393 // раздел «Галерея» (imagepost: формы add.jsp и edit.jsp — multipart)
   val GalleryImage = "src/test/resources/images/i_want_to_be_a_hero__apng_animated__by_tamalesyatole-d5ht8eu.png"
 
@@ -109,7 +114,7 @@ trait WebHelper extends FunFixtures:
   def loginRequest(user: String, password: String, rememberMe: Boolean = false) =
     basicRequest
       .body(
-        Map("nick" -> user, "passwd" -> password, "h-captcha-response" -> "10000000-aaaa-bbbb-cccc-000000000001") ++
+        Map("nick" -> user, "passwd" -> password, "h-captcha-response" -> TestCaptcha) ++
           Option.when(rememberMe)("rememberMe" -> "true"))
       .followRedirects(false)
       .post(MainUrl.addPath("login_process"))
