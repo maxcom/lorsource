@@ -212,6 +212,10 @@ them read `doc/markup-editor.md`; before changing `history.jsp` or `history-diff
   package`, installs `deploy/tomcat-opt.service` + `deploy/nginx.conf`, production Liquibase, rsync to
   `/var/lib/tomcat/webapps/ROOT`.
 - `deploy/` — production configs: Tomcat `server.xml`, systemd unit, nginx.
+- `sql/year-stats.sh <db> <year>` — the site's statistics for a year (top authors, topics, tags, reactions) as
+  Markdown for a forum post; runs against a copy of the production database with the credentials of psql (`PGHOST`,
+  `PGUSER`, `PGPASSWORD`) and writes `stats-<year>.md`. Nicks come out as `@nick` mentions, so posting the result
+  notifies everyone in the lists.
 
 ## Code Style
 
