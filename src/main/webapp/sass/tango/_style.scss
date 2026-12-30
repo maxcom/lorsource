@@ -247,7 +247,15 @@ p {
 }
 
 #ft {
-    padding: 1.5em;
+    padding: 1.5em 0;
+    margin-left: 0.5rem;
+    margin-right: 0.5rem;
+
+    @include respond-to(tablet-and-desktops) {
+      margin-left: 1.5rem;
+      margin-right: 1.5rem;
+    }
+
     border-top: 1px dashed;
 }
 
