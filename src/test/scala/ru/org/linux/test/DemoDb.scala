@@ -212,4 +212,18 @@ object DemoDb:
         .apply()
         .getOrElse(throw new AssertionError("в тестовой базе нет группы форума без расширенного описания"))
 
+  /** Группа раздела «Форум» без описаний вообще (ни info, ни longinfo): на её странице нет блока `.infoblock`.
+    */
+  lazy val ForumGroupWithoutInfo: String =
+    run:
+      sql"""SELECT urlname FROM groups
+            WHERE section = ${Section.Forum}
+              AND (info IS NULL OR info = '') AND (longinfo IS NULL OR longinfo = '')
+            ORDER BY id
+            LIMIT 1"""
+        .map(rs => rs.string("urlname"))
+        .single
+        .apply()
+        .getOrElse(throw new AssertionError("в тестовой базе нет группы форума без описаний"))
+
 end DemoDb

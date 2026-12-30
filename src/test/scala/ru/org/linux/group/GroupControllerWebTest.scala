@@ -67,6 +67,18 @@ class GroupControllerWebTest extends FunSuite with WebHelper:
 
     assert(doc.select(".infoblock-small").isEmpty, "infoblock-small should not be present for group without long info")
 
+  /** Группа без описаний вообще (и info, и longinfo пусты) не показывает пустой блок с фоном: страница ищется в
+    * demo.db, а не пришпиливается к urlname — по той же причине, что и GroupWithoutLongInfo выше.
+    */
+  test("group without any info shows no infoblock"):
+    val response = basicRequest.get(uri"${MainUrl}forum/${DemoDb.ForumGroupWithoutInfo}/").send(backend)
+
+    assertEquals(response.code, StatusCode.Ok, "status code")
+
+    val doc = Jsoup.parse(response.body.merge, response.request.uri.toString())
+
+    assert(doc.select(".infoblock").isEmpty, "infoblock should not be present for group without any info")
+
   /** id группы talks: не пришпиливаем его к demo.db, берём кнопку «Настройки» со страницы группы */
   private def talksGroupId(auth: String): Int =
     val response = basicRequest.get(uri"${MainUrl}forum/talks/").cookie(AuthCookie, auth).send(backend)
