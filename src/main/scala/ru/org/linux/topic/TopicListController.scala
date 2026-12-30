@@ -35,7 +35,7 @@ import org.springframework.web.servlet.view.RedirectView
 import ru.org.linux.auth.AuthUtil.MaybeAuthorized
 import ru.org.linux.group.{Group, GroupNotFoundException, GroupService, TagTab}
 import ru.org.linux.rights.AddTopicChecker
-import ru.org.linux.section.{Section, SectionController, SectionNotFoundException, SectionService}
+import ru.org.linux.section.{Section, SectionNotFoundException, SectionService}
 import ru.org.linux.site.{BadInputException, ScriptErrorException}
 import ru.org.linux.tag.{TagInfo, TagPageController, TagService}
 import ru.org.linux.topic.TopicListController.{calculatePTitle, ForumFilter, ForumFilters}
@@ -130,9 +130,7 @@ class TopicListController(
       modelAndView.addObject("section", section)
       modelAndView.addObject("archiveLink", section.getArchiveLink)
 
-      if section.id != Section.Forum then
-        modelAndView.addObject("groupList", SectionController.groupsSorted(groupService.getGroups(section)).asJava)
-      else
+      if section.id == Section.Forum then
         modelAndView.addObject("filters", ForumFilters.asJava)
         modelAndView.addObject("filter", topicListForm.filter.getOrElse(""))
 

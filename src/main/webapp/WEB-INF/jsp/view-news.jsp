@@ -27,13 +27,6 @@
 <c:if test="${rssLink != null}">
   <link rel="alternate" href="${rssLink}" type="application/rss+xml">
 </c:if>
-<script type="text/javascript">
-  <!--
-  function goto(mySelect) {
-    window.location.href = mySelect.options[mySelect.selectedIndex].value;
-  }
-  -->
-</script>
 <jsp:include page="/WEB-INF/jsp/header.jsp"/>
 
 <h1>${navtitle}</h1>
@@ -90,32 +83,6 @@
 
   <c:if test="${empty addUrl}">
     <a class="btn btn-primary disabled" title="${fn:escapeXml(addUrlReason)}"><i class="icon-lock"></i> Добавить</a>
-  </c:if>
-
-  <c:if test="${fn:length(groupList)>1 and offsetNavigation}">
-  <div class="nav-buttons">
-    <form>
-      <select name=group onchange="goto(this);" title="Быстрый переход" class="btn btn-default">
-        <c:choose>
-          <c:when test="${group == null}">
-            <option value="${section.newsViewerLink}" selected>Все темы</option>
-          </c:when>
-          <c:otherwise>
-            <option value="${section.newsViewerLink}">Все темы</option>
-          </c:otherwise>
-        </c:choose>
-
-        <c:forEach items="${groupList}" var="item">
-          <c:if test="${item.id == group.id}">
-            <option value="${item.url}" selected><c:out value="${item.title}"/></option>
-          </c:if>
-          <c:if test="${item.id != group.id}">
-            <option value="${item.url}"><c:out value="${item.title}"/></option>
-          </c:if>
-        </c:forEach>
-      </select>
-    </form>
-  </div>
   </c:if>
 </nav>
 
