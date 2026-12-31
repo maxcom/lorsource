@@ -188,72 +188,6 @@
 <div class="comment" id="comments" style="padding-top: 0.5em">
 
 <%--
-<c:if test="${showAdsense}">
-<style>
-@media screen and (max-width: 480px) {
-  .yandex-adaptive {
-    min-height: 250px;
-    width: 100%;
-  }
-}
-
-@media screen and (min-width: 481px) {
-  .yandex-adaptive {
-      min-height: 150px;
-      width: 100%;
-      max-height: 150px;
-      height: 150px;
-  }
-}
-
-@media screen and (min-width: 1024px) {
-  .yandex-adaptive { min-height: 120px; width: 100% }
-}
-
-</style>
-<div id="yandex_rtb" class="yandex-adaptive"></div>
-<script type="text/javascript">
-    if (window.matchMedia("(min-width: 1024px)").matches) {
-        <!-- Yandex.RTB R-A-337082-5 -->
-        (function (w, d, n, s, t) {
-            w[n] = w[n] || [];
-            w[n].push(function () {
-                Ya.Context.AdvManager.render({
-                    blockId: "R-A-337082-5",
-                    renderTo: "yandex_rtb",
-                    async: true
-                });
-            });
-            t = d.getElementsByTagName("script")[0];
-            s = d.createElement("script");
-            s.type = "text/javascript";
-            s.src = "//an.yandex.ru/system/context.js";
-            s.async = true;
-            t.parentNode.insertBefore(s, t);
-        })(this, this.document, "yandexContextAsyncCallbacks");
-    } else {
-        <!-- Yandex.RTB R-A-337082-2 -->
-        (function (w, d, n, s, t) {
-                w[n] = w[n] || [];
-                w[n].push(function () {
-                    Ya.Context.AdvManager.render({
-                        blockId: "R-A-337082-2",
-                        renderTo: "yandex_rtb",
-                        async: true
-                    });
-                });
-                t = d.getElementsByTagName("script")[0];
-                s = d.createElement("script");
-                s.type = "text/javascript";
-                s.src = "//an.yandex.ru/system/context.js";
-                s.async = true;
-                t.parentNode.insertBefore(s, t);
-            })(this, this.document, "yandexContextAsyncCallbacks");
-    }
-</script>
-  <p>
-</c:if>
---%>
 
 <div style="text-align: center; margin-top: 0.5em; height: 125px; margin-bottom: 0.5em" id="interpage">
 </div>
@@ -272,6 +206,7 @@
     init_interpage_adv(ads);
   });
 </script>
+--%>
 
 <c:if test="${threadMode}">
   <div class=nav>
