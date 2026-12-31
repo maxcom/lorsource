@@ -176,8 +176,7 @@ The assembled webapp (`target/lor-1.0-SNAPSHOT`) always carries the descriptor m
 compiles nothing there. Only the dev server differs: the `default-cli` execution of `jetty-ee11-maven-plugin` points
 `<webApp><descriptor>` at the source `WEB-INF/web.xml`, which is what keeps the JSP edit flow above working.
 `check-precompiled-webxml` (maven-antrun-plugin, phase `package`) fails the build when the merged descriptor did not
-reach the webapp; without it the breakage is silent — the precompiled classes stay unused and Jasper recompiles every
-page at runtime, as it did from 2015 to 2026. The precompiled classes are tied to the Jasper generation of the build
+reach the webapp. The precompiled classes are tied to the Jasper generation of the build
 (`ee11.jsp.impl.version` of `jetty.version`, a Tomcat 11.0.x Jasper): another Tomcat major version in production needs
 a build with the matching Jetty ee profile.
 
@@ -219,7 +218,7 @@ them read `doc/markup-editor.md`; before changing `history.jsp` or `history-diff
 
 ## Code Style
 
-- All source files carry the Apache License header (see existing files; `Copyright 1998-2026 Linux.org.ru`)
+- All source files carry the Apache License header (see existing files; `Copyright 1998-2027 Linux.org.ru`)
 - Max line length 120 (Scalafmt, `.scalafmt.conf`); package structure `ru.org.linux.*`
 - Scala compiles with **`-Werror -Wunused:all`** — unused imports/locals/params fail the build
 
@@ -371,7 +370,7 @@ deploy/                             # production configs: Tomcat, systemd unit, 
 
 * **Wait for Approval:** Do not push changes without explicit user confirmation.
 * **Commits are allowed:** Create local commits without asking for confirmation — approval is only required for `git push`.
-* Update the copyright year in all modified files to 2026.
+* Update the copyright year in all modified files to 2027.
 
 ### Commit Message
 
