@@ -35,6 +35,8 @@ object ImageUtilTest:
   private val SmallPngFixture = new File("src/main/webapp/tango/img/android.png")
   // cwebp -lossless -resize 1280 720 sql/demo-images/screenshot/original.png -o screenshot.webp
   private val WebpFixture = new File("src/test/resources/images/screenshot.webp")
+  // magick sql/demo-images/screenshot/original.png -resize 1280x720 -depth 8 -strip -quality 70 screenshot.avif
+  private val AvifFixture = new File("src/test/resources/images/screenshot.avif")
 
 class ImageUtilTest extends FunSuite:
   import ImageUtilTest.*
@@ -49,16 +51,39 @@ class ImageUtilTest extends FunSuite:
       body(ImageUtil.normalizeImage(source, target, MaxDimension), target)
     }
 
-  test("WebP разрешён для топиков и сохраняет размеры при чтении оригинала"):
-    val param = ImageUtil.imageInfo(WebpFixture)
-    assertEquals(param.getExtension, "webp")
-    assertEquals((param.getWidth, param.getHeight), (1280, 720))
+  for (extension, fixture) <- Seq("webp" -> WebpFixture, "avif" -> AvifFixture) do
+    test(s"$extension разрешён для топиков и сохраняет размеры при чтении оригинала"):
+      val param = ImageUtil.imageInfo(fixture)
+      assertEquals(param.getExtension, extension)
+      assertEquals((param.getWidth, param.getHeight), (1280, 720))
 
-    val info = new ImageInfo(WebpFixture.getPath)
-    assertEquals((info.getWidth, info.getHeight), (1280, 720))
-    assertEquals(info.getSize.toLong, WebpFixture.length)
+      val info = new ImageInfo(fixture.getPath)
+      assertEquals((info.getWidth, info.getHeight), (1280, 720))
+      assertEquals(info.getSize.toLong, fixture.length)
 
-    intercept[BadImageException](ImageUtil.imageCheck(WebpFixture))
+      intercept[BadImageException](ImageUtil.imageCheck(fixture))
+
+  test("HEIC нельзя загрузить как AVIF через общий ImageIO-плагин"):
+    // magick -size 400x400 xc:gray -type TrueColor -depth 8 -strip -quality 60 square.heic
+    val heic = new File("src/test/resources/images/square.heic")
+    intercept[BadImageException](ImageUtil.imageInfo(heic))
+
+  test("AVIF с основной маркой mif1 и совместимой маркой avif разрешён"):
+    withTempFile("avif-") { file =>
+      val bytes = Files.readAllBytes(AvifFixture.toPath)
+      // В ftyp тестового файла avif указана и как основная марка, и в списке совместимых.
+      "mif1".getBytes(StandardCharsets.US_ASCII).copyToArray(bytes, 8)
+      Files.write(file.toPath, bytes)
+      assertEquals(ImageUtil.imageInfo(file).getExtension, "avif")
+      assertEquals(ImageUtil.readGalleryImage(file).getWidth, 1280)
+    }
+
+  test("AVIF с оборванным заголовком отклоняется при проверке и при декодировании"):
+    withTempFile("avif-") { file =>
+      Files.write(file.toPath, Files.readAllBytes(AvifFixture.toPath).take(64))
+      intercept[BadImageException](ImageUtil.imageInfo(file))
+      intercept[BadImageException](ImageUtil.readGalleryImage(file))
+    }
 
   test("оборванный WebP отклоняется при проверке заголовка или при декодировании"):
     val bytes = Files.readAllBytes(WebpFixture.toPath)

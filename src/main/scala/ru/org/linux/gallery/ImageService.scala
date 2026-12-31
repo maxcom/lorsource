@@ -16,12 +16,14 @@
 package ru.org.linux.gallery
 
 import java.io.{File, FileNotFoundException, IOException}
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, NoSuchFileException, Path}
+import java.nio.file.attribute.{BasicFileAttributes, FileTime}
 import java.time.{Duration, Instant}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
+import com.github.benmanes.caffeine.cache.{Cache, Caffeine}
 import com.google.common.base.Preconditions
 import com.typesafe.scalalogging.StrictLogging
 import org.jspecify.annotations.Nullable
@@ -45,6 +47,20 @@ class ImageService(imageDao: ImageDao, userService: UserService, siteConfig: Sit
   private val galleryPath = new File(siteConfig.getUploadPath + "/images")
   private val htmlPath = siteConfig.getUploadPath
 
+  private case class AvifKey(filename: String, fileKey: AnyRef, size: Long, modified: FileTime)
+  private val avifInfo: Cache[AvifKey, ImageInfo] = Caffeine.newBuilder().maximumSize(4096).build()
+
+  /** NightMonkeys читает AVIF целиком даже для получения размеров. При показе топика проверяем атрибуты файла одним
+    * запросом и повторно используем размеры, пока оригинал не изменился.
+    */
+  private def originalInfo(filename: String): ImageInfo =
+    if filename.endsWith(".avif") then
+      val attrs = Files.readAttributes(Path.of(filename), classOf[BasicFileAttributes])
+      val key = AvifKey(filename, attrs.fileKey(), attrs.size(), attrs.lastModifiedTime())
+      avifInfo.get(key, _ => new ImageInfo(filename))
+    else
+      new ImageInfo(filename)
+
   /** Пометить изображение удалённым (`images.deleted`). Историю правки и `lastmod` топика записывает вызывающий —
     * [[ru.org.linux.topic.TopicService.modifyTopic]], в той же транзакции, что и остальные правки топика.
     */
@@ -66,13 +82,13 @@ class ImageService(imageDao: ImageDao, userService: UserService, siteConfig: Sit
 
       try
         val mediumImageInfo = new ImageInfo(htmlPath + mediumName)
-        val fullInfo = new ImageInfo(htmlPath + image.original)
+        val fullInfo = originalInfo(htmlPath + image.original)
         val medURI = siteConfig.getSecureUrl + mediumName
         val fullURI = siteConfig.getSecureUrl + image.original
 
         Some(PreparedImage(medURI, mediumImageInfo, fullURI, fullInfo, image, lazyLoad))
       catch
-        case e: FileNotFoundException =>
+        case e @ (_: FileNotFoundException | _: NoSuchFileException) =>
           logger.error(s"Image not found! id=${image.id}: ${e.getMessage}")
           None
         case NonFatal(e) =>

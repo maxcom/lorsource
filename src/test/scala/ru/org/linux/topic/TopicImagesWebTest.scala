@@ -136,21 +136,35 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
   private def fileInputs(page: Document): List[String] =
     page.select("input[type=file]").asScala.map(_.attr("name")).toList
 
-  authorized().test("WebP: оригинал доступен до и после сохранения, уменьшенные копии остаются JPEG"): auth =>
-    val webp = new File("src/test/resources/images/screenshot.webp")
+  for extension <- Seq("webp", "avif") do
+    authorized().test(s"$extension: оригинал доступен до и после сохранения, уменьшенные копии остаются JPEG"): auth =>
+      checkGalleryUpload(auth, extension)
+
+  authorized().test("HEIC с расширением .avif отклоняется при предпросмотре"): auth =>
+    val upload = multipartFile("images[0]", new File("src/test/resources/images/square.heic")).fileName("shot.avif")
+    val preview = form(postAdd(auth, part("preview", "preview"), upload))
+    assert(preview.select(".error").text().contains("Некорректное изображение"))
+    assertEquals(preview.select("""input[name="uploadedImages[0]"]""").attr("value"), "")
+
+  /** Проверяет загрузку с предпросмотром, сохранение оригинала и все размеры JPEG-превью. */
+  private def checkGalleryUpload(auth: String, extension: String): Unit =
+    val screenshot = new File(s"src/test/resources/images/screenshot.$extension")
+    val mimeType = s"image/$extension"
 
     def checkOriginal(url: Uri): Unit =
       val response = basicRequest.get(url).cookie(AuthCookie, auth).response(asByteArrayAlways).send(backend)
       assertEquals(response.code, StatusCode.Ok)
-      assertEquals(response.contentType, Some("image/webp"))
-      assert(response.body.sameElements(Files.readAllBytes(webp.toPath)))
+      assertEquals(response.contentType, Some(mimeType))
+      assert(response.body.sameElements(Files.readAllBytes(screenshot.toPath)))
 
     // Формат определяет содержимое файла, даже если расширение неверное.
-    val preview = form(postAdd(auth, part("preview", "preview"), multipartFile("images[0]", webp).fileName("shot.jpg")))
+    val upload = multipartFile("images[0]", screenshot).fileName("shot.jpg")
+    val preview = form(postAdd(auth, part("preview", "preview"), upload))
     assert(preview.select(".error").isEmpty, preview.select(".error").text())
-    assert(preview.select("input[type=file]").attr("accept").contains("image/webp"))
+    val accept = preview.select("input[type=file]").attr("accept").split(",").toSet
+    assert(accept.contains(mimeType) && accept.contains(s".$extension"))
     val uploaded = preview.select("""input[name="uploadedImages[0]"]""").attr("value")
-    assert(uploaded.endsWith(".webp"), uploaded)
+    assert(uploaded.endsWith(s".$extension"), uploaded)
     val previewUrl = uri"${MainUrl}gallery/preview/$uploaded"
     checkOriginal(previewUrl)
     assertEquals(basicRequest.get(previewUrl).send(backend).code, StatusCode.Forbidden)
@@ -158,10 +172,13 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
     val topicId = createdTopicId(form(postAdd(auth, part("uploadedImages[0]", uploaded))))
     try
       val id = activeImageIds(topicId).head
+      val original = uri"${MainUrl}images/$id/original.$extension"
+      val topic = Jsoup.parse(topicPage(auth, topicId), MainUrl.toString)
+      assertEquals(originalLinks(topic), List(original.toString))
       val edit = getPage(auth, uri"${MainUrl}edit.jsp?msgid=$topicId")
-      assert(edit.select(".edit-image-slots").attr("data-accept").contains("image/webp"))
-      assert(!edit.select(s"a[href$$='/images/$id/original.webp']").isEmpty)
-      checkOriginal(uri"${MainUrl}images/$id/original.webp")
+      assertEquals(edit.select(".edit-image-slots").attr("data-accept").split(",").toSet, accept)
+      assert(!edit.select(s"a[href$$='/images/$id/original.$extension']").isEmpty)
+      checkOriginal(original)
 
       for width <- Image.Sizes do
         val scaled = basicRequest
@@ -175,6 +192,7 @@ class TopicImagesWebTest extends FunSuite with WebHelper with SpringTestSupport:
     finally
       deleteTopic(auth, topicId)
     end try
+  end checkGalleryUpload
 
   authorized().test("edit.jsp: у каждого сохранённого изображения чекбокс «удалить», ссылки delete_image нет"): auth =>
     val topicId = createGalleryTopic(auth, TestTitle, image, image)

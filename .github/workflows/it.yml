@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   build:
+    timeout-minutes: 360
     runs-on: ubuntu-latest
     container: maven:3.9.14-eclipse-temurin-25
     services:
@@ -29,7 +30,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      - name: Initialize database	
+      - name: Install dependencies and initialize database
         env:
           PGHOST: postgres
           PGUSER: postgres
@@ -38,7 +39,9 @@ jobs:
           apt-get update
           # libatomic1: the Node binary that runs the JS tests (downloaded by frontend-maven-plugin) is linked
           # against libatomic.so.1, which the maven image does not ship
-          apt-get install --yes --no-install-recommends postgresql-client libatomic1
+          apt-get install --yes --no-install-recommends postgresql-client libatomic1 libheif1 libheif-plugin-aomdec
+          # Temurin looks for libheif.so in /usr/lib and skips Ubuntu's multiarch directory.
+          ln -s /usr/lib/*-linux-gnu/libheif.so.1 /usr/lib/libheif.so
           createuser -d -S -R maxcom
           createuser -D -S -R linuxweb
           createuser -D -S -R jamwiki

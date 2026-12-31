@@ -34,6 +34,7 @@ import ru.org.linux.user.UserService
 @Configuration @EnableWebMvc
 class ImagesResourcesConfiguration(siteConfig: SiteConfig) extends WebMvcConfigurer with StrictLogging:
   private val CachePeriod = 31556926
+  private val GalleryExtensions = Seq("jpg", "png", "gif", "webp", "avif")
 
   override def addResourceHandlers(registry: ResourceHandlerRegistry): Unit =
     val base = new File(siteConfig.getUploadPath).toURI.toString
@@ -41,16 +42,12 @@ class ImagesResourcesConfiguration(siteConfig: SiteConfig) extends WebMvcConfigu
     logger.info(s"Base data path for uploads: $base")
 
     registry
-      .addResourceHandler("/images/*/*.jpg", "/images/*/*.png", "/images/*/*.gif", "/images/*/*.webp")
+      .addResourceHandler(GalleryExtensions.map(ext => s"/images/*/*.$ext")*)
       .addResourceLocations(s"$base/images/")
       .setCachePeriod(CachePeriod)
 
     registry
-      .addResourceHandler(
-        "/gallery/preview/*.jpg",
-        "/gallery/preview/*.png",
-        "/gallery/preview/*.gif",
-        "/gallery/preview/*.webp")
+      .addResourceHandler(GalleryExtensions.map(ext => s"/gallery/preview/*.$ext")*)
       .addResourceLocations(s"$base/gallery/preview/")
       .setCachePeriod(CachePeriod)
 
