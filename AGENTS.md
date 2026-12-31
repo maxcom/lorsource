@@ -233,6 +233,7 @@ them read `doc/markup-editor.md`; before changing `history.jsp` or `history-diff
   exception (`IllegalArgumentException` instead of `AssertionError`)
 - `if then` / `if then else` without parens; indentation-based `match`; `end` markers where clarity benefits — scalafmt inserts them for constructs of 20+ lines when a file is formatted (not for a body that is a single expression, such as `AuthorizedOnly { … }`) and keeps hand-written ones
 - Date ranges: compute boundaries with `LocalDate`/`ZonedDateTime` (e.g. `YearMonth.atDay(1).atStartOfDay(zone)`), convert to `OffsetDateTime` only at the JDBC boundary — `OffsetDateTime.plusMonths` keeps the old offset and leaves a one-hour hole when the zone offset changes across a month boundary
+- A test of code that decides with `date.plusMonths(n)` must not derive its boundary input as `now.minusMonths(n)` with a small margin: at the end of a month the two are not inverses (31 Dec − 6 months = 30 Jun, but 30 Jun + 6 months = 30 Dec), so the input lands on the wrong side of the threshold and the test fails on a few days of the year — `DeregisterCheckerTest` did on 31 Dec. Count such dates from the first day of a month, where no day is clamped
 - Prefer `given`/`using`, extension methods, enums over sealed trait ADTs
 - Constants: `UpperCamelCase`
 
