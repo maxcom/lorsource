@@ -15,7 +15,7 @@
 package ru.org.linux.rights
 
 import java.sql.Timestamp
-import java.time.{Instant, ZoneId}
+import java.time.{Instant, ZonedDateTime, ZoneId}
 import java.time.temporal.ChronoUnit
 
 import munit.{FunSuite, Location}
@@ -27,11 +27,24 @@ import ru.org.linux.user.{Profile, User, UserService}
 class DeregisterCheckerTest extends FunSuite:
   private val checker = DeregisterChecker(userDao = null)
 
-  /** Дата регистрации на `months` месяцев и `minutes` минут раньше текущего момента. */
-  private def registeredAt(months: Int, minutes: Int): Timestamp =
-    Timestamp.from(Instant.now().atZone(ZoneId.systemDefault()).minusMonths(months).minusMinutes(minutes).toInstant)
+  /** Первое число текущего месяца в зоне сервера — якорь дат на границе шести месяцев. Проверка считает срок вперёд
+    * (`registrationDate.plusMonths(6)`), поэтому и даты отсчитываются от первого числа. Обратный отсчёт от текущего
+    * момента для этого не годится: `minusMonths` усекает день в конце месяца (31 декабря − 6 месяцев = 30 июня), а
+    * `plusMonths` его не возвращает, и 31 декабря дата «шесть месяцев и минуту назад» оказывалась старше шести месяцев.
+    */
+  private val firstDayOfMonth: ZonedDateTime = Instant.now().atZone(ZoneId.systemDefault()).withDayOfMonth(1)
 
-  private def check(user: User, registrationDate: Timestamp = registeredAt(months = 20, minutes = 0)): Permission =
+  /** Регистрация меньше шести месяцев назад: через шесть месяцев наступает начало следующего месяца, позже сейчас. */
+  private val youngerThanSixMonths: Timestamp = Timestamp.from(firstDayOfMonth.plusMonths(1).minusMonths(6).toInstant)
+
+  /** Регистрация не меньше шести месяцев назад: через шесть месяцев наступило первое число текущего месяца. */
+  private val sixMonthsOrOlder: Timestamp = Timestamp.from(firstDayOfMonth.minusMonths(6).toInstant)
+
+  /** Дата регистрации на `months` месяцев раньше текущего момента — для сроков заведомо меньше шести месяцев. */
+  private def registeredAt(months: Int): Timestamp =
+    Timestamp.from(Instant.now().atZone(ZoneId.systemDefault()).minusMonths(months).toInstant)
+
+  private def check(user: User, registrationDate: Timestamp = registeredAt(months = 20)): Permission =
     checker.check(registrationDate)(using session(user))
 
   private def assertRestricted(permission: Permission, reason: String)(using Location): Unit =
@@ -74,12 +87,10 @@ class DeregisterCheckerTest extends FunSuite:
   // === check ===
 
   test("old account is permitted"):
-    assert(check(makeUser(), registeredAt(months = 6, minutes = 1)).permitted)
+    assert(check(makeUser(), sixMonthsOrOlder).permitted)
 
   test("account younger than six months is restricted"):
-    assertRestricted(
-      check(makeUser(), registeredAt(months = 6, minutes = -1)),
-      "с момента регистрации прошло меньше 6 месяцев")
+    assertRestricted(check(makeUser(), youngerThanSixMonths), "с момента регистрации прошло меньше 6 месяцев")
 
   test("account without regdate is permitted: it predates the field"):
     assert(check(makeUser(), registrationDate = null).permitted)
@@ -95,7 +106,7 @@ class DeregisterCheckerTest extends FunSuite:
 
   test("young account is explained before the role"):
     assertRestricted(
-      check(makeUser(canmod = true), registeredAt(months = 3, minutes = 0)),
+      check(makeUser(canmod = true), registeredAt(months = 3)),
       "с момента регистрации прошло меньше 6 месяцев")
 
   test("frozen account is restricted"):
