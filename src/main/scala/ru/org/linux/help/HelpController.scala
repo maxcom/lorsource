@@ -62,5 +62,6 @@ object HelpController:
       "lorcode.md" -> "Разметка сообщений (LORCODE)",
       "markdown.md" -> "Разметка сообщений (Markdown)",
       "rules.md" -> "Правила форума",
-      "welcome.md" -> "Добро пожаловать на Linux.org.ru"
+      "welcome.md" -> "Добро пожаловать на Linux.org.ru",
+      "rules-news.md" -> "Правила размещения новостей"
     )
