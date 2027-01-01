@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  ~ Copyright 1998-2026 Linux.org.ru
+  ~ Copyright 1998-2027 Linux.org.ru
   ~    Licensed under the Apache License, Version 2.0 (the "License");
   ~    you may not use this file except in compliance with the License.
   ~    You may obtain a copy of the License at
@@ -19,18 +19,20 @@
        xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd"
         >
 
+  <!-- Моки — через MockFactory, а не org.mockito.Mockito: у Mockito.mock есть перегрузка mock(T*) (пустой varargs
+       для вывода типа), и Spring, выбирающий фабричный метод по строковому аргументу, останавливается на ней -->
   <bean id="tagDao" name="mockTagDao"
-        class="org.mockito.Mockito" factory-method="mock">
+        class="ru.org.linux.test.MockFactory" factory-method="mock">
     <constructor-arg value="ru.org.linux.tag.TagDao"/>
 
   </bean>
   <bean id="tagService" name="mockTagService"
-        class="org.mockito.Mockito" factory-method="mock">
+        class="ru.org.linux.test.MockFactory" factory-method="mock">
     <constructor-arg value="ru.org.linux.tag.TagService"/>
   </bean>
 
   <bean id="userTagDao" name="mockUserTagDao"
-        class="org.mockito.Mockito" factory-method="mock">
+        class="ru.org.linux.test.MockFactory" factory-method="mock">
     <constructor-arg value="ru.org.linux.user.UserTagDao"/>
   </bean>
 
@@ -40,7 +42,7 @@
 
   <bean id="userTagService" class="ru.org.linux.user.UserTagService"/>
   <bean id="tagModificationService" name="mockTagModificationService"
-        class="org.mockito.Mockito" factory-method="mock">
+        class="ru.org.linux.test.MockFactory" factory-method="mock">
     <constructor-arg value="ru.org.linux.tag.TagModificationService"/>
   </bean>
 

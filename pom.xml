@@ -54,6 +54,10 @@
     <sttp.version>4.2.0</sttp.version>
     <flexmark.version>0.64.8</flexmark.version>
     <jackson.version>2.23.1</jackson.version>
+    <!-- Inline mock maker Mockito 5 подгружается в JVM как java agent. С JDK 21 агент, подключающийся сам,
+         сопровождается предупреждением и в будущих JDK перестанет работать, поэтому тестовые JVM получают его
+         явно: dependency:properties вычисляет путь к jar, surefire и failsafe добавляют его через argLine -->
+    <mockito.version>5.25.0</mockito.version>
 
     <!-- Порты dev-сервера (jetty:run-war) и Jetty интеграционных тестов; stop-порт читает jetty:stop. Одноимённых
          user-property у плагина нет, поэтому переопределить их можно только отсюда: worktree подставляет свои значения
@@ -289,7 +293,7 @@
     <dependency>
       <groupId>org.mockito</groupId>
       <artifactId>mockito-core</artifactId>
-      <version>2.28.2</version>
+      <version>${mockito.version}</version>
       <scope>test</scope>
     </dependency>
 
@@ -1243,7 +1247,7 @@
         <configuration>
           <!-- ImageUtil работает через java.awt (Graphics2D): без headless macOS считает тестовую JVM
                GUI-приложением — в Dock появляется иконка java и перехватывается фокус -->
-          <argLine>-Djava.awt.headless=true</argLine>
+          <argLine>-javaagent:${org.mockito:mockito-core:jar} -Djava.awt.headless=true</argLine>
           <trimStackTrace>false</trimStackTrace>
           <redirectTestOutputToFile>true</redirectTestOutputToFile>
           <includes>
@@ -1272,7 +1276,7 @@
               <goal>verify</goal>
             </goals>
             <configuration>
-              <argLine>-Djava.awt.headless=true</argLine>
+              <argLine>-javaagent:${org.mockito:mockito-core:jar} -Djava.awt.headless=true</argLine>
               <includes>
                 <include>**/*IntegrationTest.java</include>
                 <include>**/*WebTest.java</include>
@@ -1347,6 +1351,13 @@
                </artifactItems>
               <outputDirectory>${project.build.directory}/${project.build.finalName}/js/</outputDirectory>
             </configuration>
+          </execution>
+          <execution>
+            <!-- Путь к каждому jar-зависимости кладётся в свойство вида group:artifact:jar (см. mockito.version) -->
+            <id>dependency-paths</id>
+            <goals>
+              <goal>properties</goal>
+            </goals>
           </execution>
         </executions>
       </plugin>

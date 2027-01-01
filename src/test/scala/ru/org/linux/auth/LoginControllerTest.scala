@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2026 Linux.org.ru
+ * Copyright 1998-2027 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -116,7 +116,7 @@ class LoginControllerTest extends FunSuite:
 
     assert(result.isDone)
     assertEquals(result.getNow(0), 42)
-    Mockito.verifyZeroInteractions(scheduler)
+    Mockito.verifyNoInteractions(scheduler)
   }
 
   test("delayResponse fails the stage with the original exception when the delay is zero") {
@@ -127,7 +127,7 @@ class LoginControllerTest extends FunSuite:
 
     assert(result.isCompletedExceptionally)
     assertEquals(intercept[ExecutionException](result.get()).getCause, failure)
-    Mockito.verifyZeroInteractions(scheduler)
+    Mockito.verifyNoInteractions(scheduler)
   }
 
   test("delayResponse delivers the result only when the scheduler runs the deferred completion") {

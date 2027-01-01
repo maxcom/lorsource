@@ -88,6 +88,12 @@ Test stdout/stderr is redirected to files (`redirectTestOutputToFile`), not the 
 `target/surefire-reports/<Class>-output.txt` (unit) and `target/failsafe-reports/<Class>-output.txt` (integration)
 when debugging.
 
+Mockito (5.x) creates mocks through the inline mock maker and must be a Java agent of the test JVM: since JDK 21 the JDK
+warns about an agent that attaches itself and is going to forbid it. Surefire and Failsafe pass it in `argLine`
+(`-javaagent:${org.mockito:mockito-core:jar}`; `dependency:properties` computes the path) — keep it when editing those
+lines. A JVM started without it, such as a test run from an IDE, falls back to self-attaching: that works only while
+the JDK still allows it, with a warning in the output.
+
 **JS tests:** `src/test/js/*.test.js` (`node:test`, no npm) run in `mvn test` right before Surefire and without Maven
 with `node/node --test src/test/js/` — the Node the first build downloads into `node/`. How the tests load code that
 needs a DOM, where their report goes and what a Linux build host needs: `doc/js-build.md` (JS tests and Node).
@@ -274,6 +280,11 @@ reaches the user — name the fact and who is allowed («топик удален
   gives a `null` Option, and the next `.isEmpty`/`.map` is an NPE. Stub the empty answer in `beforeEach`
   (`when(tagService.getTagInfo(any[String](), anyBoolean())).thenReturn(None)` in `TopicListControllerIntegrationTest`);
   a test that needs a value overrides it
+- A mock that is a bean of a test XML context is created by `ru.org.linux.test.MockFactory` (`factory-method="mock"`,
+  the class name in `constructor-arg`), not by `org.mockito.Mockito`: Spring picks a factory method by the argument
+  types, a String argument fits the varargs `mock(T*)` — the empty varargs Mockito uses for type inference — as well
+  as `mock(Class[T])`, and the first one it tries rejects the argument. In Scala `Mockito.mock(classOf[X])` is resolved
+  by the compiler and needs no such care
 - The security chain of `springapp-security.xml` runs only in the webapp on the test Jetty: `*WebTest` exercise it,
   `*IntegrationTest` contexts do not load it (`RequestOriginWiringTest` checks the XML as text)
 - Assert the view name a controller returns (`view().name(...)`): MockMvc does not render JSPs, and on the server a
