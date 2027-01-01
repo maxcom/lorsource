@@ -1,5 +1,5 @@
 <%--
-  ~ Copyright 1998-2026 Linux.org.ru
+  ~ Copyright 1998-2027 Linux.org.ru
   ~    Licensed under the Apache License, Version 2.0 (the "License");
   ~    you may not use this file except in compliance with the License.
   ~    You may obtain a copy of the License at
@@ -105,7 +105,7 @@ CloudTips (СБП, T-Pay, банковские карты): <a href="https://pay
   Мы работаем на:
   <ul>
     <li>AlmaLinux OS 9.x;</li>
-    <li>СУБД PostgreSQL 16;</li>
+    <li>СУБД PostgreSQL 18;</li>
     <li>OpenJDK 25;</li>
     <li>Scala 3.10;</li>
     <li>Apache Tomcat 11.0;</li>

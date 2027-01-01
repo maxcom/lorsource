@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Copyright 1998-2026 Linux.org.ru
+# Copyright 1998-2027 Linux.org.ru
 #    Licensed under the Apache License, Version 2.0 (the "License");
 #    you may not use this file except in compliance with the License.
 #    You may obtain a copy of the License at
@@ -18,7 +18,7 @@
 # The rules of the snapshot are in doc/demo-db.md; the SQL lives in make-demo-db.sql next to
 # this script.
 #
-# The dump is restored into a throwaway postgres:16 container, so the host needs nothing but
+# The dump is restored into a throwaway postgres:18 container, so the host needs nothing but
 # docker: pg_restore, psql and pg_dump of the target major version come from the image, and
 # the raw production data disappears together with the container. The directory of the dump
 # is mounted read-only; the input file is never modified.
@@ -26,10 +26,12 @@
 set -eu
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
-IMAGE=postgres:16
+IMAGE=postgres:18
 DB=lor
 CHECK_DB=demo_check
-PGDATA=/var/lib/postgresql/data
+# The official postgres:18 image keeps the cluster in the version-specific /var/lib/postgresql/18/docker
+# (used here only to measure the free space with df; no volume is mounted)
+PGDATA=/var/lib/postgresql/18/docker
 
 # The roles created by init-db.sh and it.yml. Only they may remain in the resulting dump.
 STANDARD_ROLES="postgres maxcom linuxweb jamwiki"
@@ -217,7 +219,7 @@ fi
 # refused here, before any time is spent on the restore.
 if ! docker exec "$CONTAINER" pg_restore -l "/input/$DUMP_NAME" > "$WORK/toc" 2> "$WORK/toc.err"; then
   cat "$WORK/toc.err" >&2
-  die "pg_restore cannot read $DUMP: expected a pg_dump archive made by pg_dump 16 or older"
+  die "pg_restore cannot read $DUMP: expected a pg_dump archive made by pg_dump 18 or older"
 fi
 
 grep -E '^; +(dbname|Format|Dumped from database version|Dumped by pg_dump version):' "$WORK/toc" |

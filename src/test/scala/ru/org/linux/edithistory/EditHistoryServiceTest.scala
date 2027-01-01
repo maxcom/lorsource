@@ -1,5 +1,5 @@
 /*
- * Copyright 1998-2026 Linux.org.ru
+ * Copyright 1998-2027 Linux.org.ru
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
  *    You may obtain a copy of the License at
@@ -384,7 +384,7 @@ class EditHistoryServiceTest extends FunSuite:
     assertEquals(edit.titleDiff, null)
     assert(edit.hasInlineDiff)
 
-  // порядок тегам задаёт база, и при en_US.utf8 (postgres:16 в CI) он не совпадает с порядком строк в Java: `-20`
+  // порядок тегам задаёт база, и при en_US.utf8 (postgres:18 в CI) он не совпадает с порядком строк в Java: `-20`
   // стоит после `1984`
   test("removedTagStandsWhereItStoodBeforeTheEdit"):
     val t = topic(112)

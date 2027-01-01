@@ -6,7 +6,7 @@ Java 25 + Scala 3.10 web application (WAR) for Linux.org.ru. Mixed-language code
 (`src/main/scala`), some Java (`src/main/java`), JSP views (`src/main/webapp/WEB-INF/jsp`). All tests are Scala.
 
 Stack: Maven (≥3.9.13, enforcer-checked; `./mvnw` wrapper available), Spring Framework 7.x + Spring Security 7.x — two
-different pom properties, `dependency.spring.version` and `spring.security.version` — ScalikeJDBC 4.x, PostgreSQL 16,
+different pom properties, `dependency.spring.version` and `spring.security.version` — ScalikeJDBC 4.x, PostgreSQL 18,
 OpenSearch 3.x (client `opensearch-java`), embedded ActiveMQ, Apache Pekko for async, Log4j2.
 
 **Important:** Spring beans are wired via XML in `src/main/webapp/WEB-INF/` (`applicationContext.xml`,
@@ -119,7 +119,7 @@ needs a DOM, where their report goes and what a Linux build host needs: `doc/js-
   tests without a Spring context, `springDB.run` otherwise) or create it as a fixture. The accounts `maxcom`, `svu`,
   `edo`, `JB`, `Shaman007`, `ivlad` are always in the slice (`--keep-user` defaults), but their score and `blocked`
   flag vary from slice to slice.
-- The collation of the database differs between environments: the `postgres:16` image (CI, devcontainer) initializes
+- The collation of the database differs between environments: the `postgres:18` image (CI, devcontainer) initializes
   the cluster with `en_US.utf8`, a database created otherwise may have another one (`C` in a Homebrew PostgreSQL). Under
   `en_US.utf8` punctuation is ignored first, so `ORDER BY value` puts `1984` before `-20`; under `C` it is the other way
   round. The order of an SQL `ORDER BY` is therefore not the order of Java strings: a test that needs rows in the order
@@ -141,9 +141,9 @@ needs a DOM, where their report goes and what a Linux build host needs: `doc/js-
   builds `clean package`, and the zero delay would reach production. The war plugin does not remove stale files, so the
   execution `remove-test-config` (`prepare-package`) deletes the file from the exploded WAR before every build and
   `install_www` excludes it from rsync as well.
-- CI (`.github/workflows/it.yml`): PostgreSQL 16 service container + Temurin JDK 25, runs `mvn verify`.
+- CI (`.github/workflows/it.yml`): PostgreSQL 18 service container + Temurin JDK 25, runs `mvn verify`.
 
-### Devcontainer (Docker Compose: Maven + PostgreSQL 16 + OpenSearch 3.6)
+### Devcontainer (Docker Compose: Maven + PostgreSQL 18 + OpenSearch 3.6)
 
 ```bash
 devcontainer up                # also runs init-db.sh: creates users, rebuilds DB 'lor' from sql/demo.db,

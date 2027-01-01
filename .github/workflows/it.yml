@@ -16,7 +16,7 @@ jobs:
     container: maven:3.9.14-eclipse-temurin-25
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         options: >-
           --health-cmd pg_isready
           --health-interval 10s

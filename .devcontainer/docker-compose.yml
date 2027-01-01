@@ -23,7 +23,7 @@ services:
         condition: service_healthy
 
   postgres:
-    image: postgres:16
+    image: postgres:18
     environment:
       POSTGRES_PASSWORD: postgres
     healthcheck:
@@ -32,7 +32,8 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      # postgres:18 хранит кластер в /var/lib/postgresql/18/docker (VOLUME образа — /var/lib/postgresql)
+      - postgres-data:/var/lib/postgresql
 
   opensearch:
     image: opensearchproject/opensearch:3.6.0

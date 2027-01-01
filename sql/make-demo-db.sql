@@ -1,5 +1,5 @@
 --
--- Copyright 1998-2026 Linux.org.ru
+-- Copyright 1998-2027 Linux.org.ru
 --    Licensed under the Apache License, Version 2.0 (the "License");
 --    you may not use this file except in compliance with the License.
 --    You may obtain a copy of the License at
@@ -16,7 +16,7 @@
 -- Приводит восстановленную копию production к виду demo.db: публичные данные за один месяц,
 -- их авторы без личных данных и права роли приложения. Правила описаны в doc/demo-db.md.
 --
--- Запускается скриптом make-demo-db.sh внутри контейнера postgres:16:
+-- Запускается скриптом make-demo-db.sh внутри контейнера postgres:18:
 --   psql -X -U maxcom -d lor -v ON_ERROR_STOP=1 [-v month=YYYY-MM] [-v tz=Europe/Moscow] \
 --        [-v keep_users=nick1,nick2] [-v dry_run=1] -f make-demo-db.sql
 -- Переменные, не переданные вызывающему, получают значения по умолчанию (см. ниже).
